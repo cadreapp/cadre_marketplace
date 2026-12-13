@@ -25,7 +25,7 @@
 
 ## Global Constraints
 
-- colette-club's `plugins/engineering-review/` is frozen from this increment: the copy is byte-identical to the source except `plugin.json`'s `homepage` and `repository`, which become `https://github.com/djeusette/cadre_marketplace`. Its version stays `0.21.0`.
+- colette-club's `plugins/engineering-review/` is frozen from this increment: the copy is byte-identical to the source except `plugin.json`'s `homepage` and `repository`, which become `https://github.com/cadreapp/cadre_marketplace`. Its version stays `0.21.0`.
 - `engineering-review` depends on `security-audit` only, by bare name, resolved in this marketplace.
 - `security-audit` is listed with `{"source": "github", "repo": "cloudflare/security-audit-skill", "sha": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8"}`, the same full sha colette-club pins.
 - The break-check spec is not copied.
@@ -77,7 +77,7 @@
 - [ ] **Step 1: Extract.** `git -C ~/Code/colette-marketplace fetch origin`, check `origin/main` is still the source sha (else use the new head and name it), then `git -C ~/Code/colette-marketplace archive <sha> plugins/engineering-review | tar -x -C .`.
 - [ ] **Step 2: Run the Python tests and `check_plugin.py`.** Expected red: `test_the_plugin_depends_on_the_pinned_security_audit_skill` (no `security-audit` entry), `test_real_plugin_passes` (no `engineering-review` entry), the README tests (`security-audit`, "runs the repository's tests and checks") and `check_plugin`'s manifest check (no `engineering-review` entry).
 - [ ] **Step 3: Make them green.**
-  - `plugin.json`: `homepage` and `repository` → `https://github.com/djeusette/cadre_marketplace`.
+  - `plugin.json`: `homepage` and `repository` → `https://github.com/cadreapp/cadre_marketplace`.
   - `marketplace.json`: after cadre, colette-club's `engineering-review` and `security-audit` entries as they are there, with `"source": "./plugins/engineering-review"`.
   - `README.md` "Plugins", after the cadre bullet: an `engineering-review` bullet that names the principles, `review-companion`, `break-check`, that the review loads the skills the repository's `AGENTS.md` Skills table lists, runs the repository's tests and checks, runs Cloudflare's `security-audit` skill as its security layer, and that installing it installs `security-audit`; a `security-audit` bullet linking Cloudflare's repo and saying it is pinned to one commit.
 - [ ] **Step 4: Check the copy is verbatim.** After `git add plugins/engineering-review`, `diff <(git -C ~/Code/colette-marketplace ls-tree -r <sha> plugins/engineering-review) <(git ls-tree -r "$(git write-tree)" plugins/engineering-review)` differs on the `plugin.json` line alone, so every other file has the same blob and mode. `diff <(git -C ~/Code/colette-marketplace show <sha>:plugins/engineering-review/.claude-plugin/plugin.json) plugins/engineering-review/.claude-plugin/plugin.json` shows only `homepage` and `repository`.

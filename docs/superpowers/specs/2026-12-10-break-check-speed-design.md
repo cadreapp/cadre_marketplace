@@ -318,7 +318,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Deployable alone:** no repo profile has a server yet, so every run stays cold; partition claims apply at once, which only refuses what a shared database would have made flaky.
 - **Consumers:** every repo, through partition claims.
 - **Code files:** about 10 — `scripts/break_check/profile.rb`, `run.rb` (becoming the scheduler), `cli.rb`, `workspace.rb` (becoming `TreeWorker`), new files for the interfaces, `ColdExecutor`, `ServerExecutor` and the partition claims, `plugin.json`, `marketplace.json` (the kit, fixtures and tests are tests). Larger than the preferred size because the interfaces and the server mode come in together: the plan may put the refactor behind the interfaces, with no change in behaviour, in its own PR first *(my call)*.
-- [x] PR djeusette/cadre_marketplace#56, djeusette/cadre_marketplace#57
+- [x] PR cadreapp/cadre_marketplace#56, cadreapp/cadre_marketplace#57
 
 ### Increment 2b — The ExUnit server (cadre marketplace)
 
@@ -326,7 +326,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Deployable alone:** unused until a profile names it.
 - **Consumers:** none yet.
 - **Code files:** about 5 — `exunit.exs`, `.break-check.json`, the CI workflow, `plugin.json`, `marketplace.json`.
-- [x] PR djeusette/cadre_marketplace#58
+- [x] PR cadreapp/cadre_marketplace#58
 
 ### Increment 3 — cadre and colette-api use the ExUnit server (cadre, colette-api)
 
@@ -334,7 +334,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Deployable alone:** each repo's PR is its own; colette-api's after cadre's has run for a while *(my call)*.
 - **Consumers:** every session in those repos that runs breaks.
 - **Code files:** 1 per repo — `.break-check.json` (plus `mix.exs` if a database-preparing alias is needed).
-- [ ] PR djeusette/cadre#, colette-club/colette-api#
+- [ ] PR cadreapp/cadre#, colette-club/colette-api#
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 

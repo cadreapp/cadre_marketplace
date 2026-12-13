@@ -2109,7 +2109,7 @@ class BreakCheckTest(unittest.TestCase):
             self.assertIn(code, skill.split("## Exit codes", 1)[1].split("\n## ", 1)[0])
         for heading in ("## Contents", "## The command line", "## Internals", "## .break-check.json", "## Its tests", "## Reference implementation"):
             self.assertIn(f"\n{heading}\n", contract)
-        for text in ("RESTORED <file> FROM A KILLED RUN", "[.break-check.json](#break-checkjson)", "`{files}`", "`{partition}`", "`default`", "`scripts/break_check/`", "`diff.rb`", "`scripts/test_break_check/`", "djeusette/cadre#159", "git-ignores", "a line without one reads as the file's `default` profile", "`<runner> --table [BASE]`"):
+        for text in ("RESTORED <file> FROM A KILLED RUN", "[.break-check.json](#break-checkjson)", "`{files}`", "`{partition}`", "`default`", "`scripts/break_check/`", "`diff.rb`", "`scripts/test_break_check/`", "cadreapp/cadre#159", "git-ignores", "a line without one reads as the file's `default` profile", "`<runner> --table [BASE]`"):
             self.assertIn(text, contract)
         self.assertNotIn("known gaps", skill.lower())
         self.assertNotIn("known gaps", contract.lower())

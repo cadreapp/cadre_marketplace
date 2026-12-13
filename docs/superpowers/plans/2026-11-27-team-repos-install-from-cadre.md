@@ -22,7 +22,7 @@
   "cadre": {
     "source": {
       "source": "github",
-      "repo": "djeusette/cadre_marketplace"
+      "repo": "cadreapp/cadre_marketplace"
     },
     "autoUpdate": true
   }
@@ -65,7 +65,7 @@ A command for a plugin that isn't installed at user scope fails with "not found 
 After a repo's PR merges, in that repo's checkout, once `.claude/settings.json` there holds `engineering-review@cadre`:
 
 ```bash
-claude plugin marketplace add djeusette/cadre_marketplace
+claude plugin marketplace add cadreapp/cadre_marketplace
 claude plugin install engineering-review@cadre --scope project
 claude plugin uninstall engineering-review@colette-club --scope project
 claude plugin uninstall security-audit@colette-club --scope project
@@ -80,7 +80,7 @@ From the PR's worktree, before the review:
 ```bash
 export CLAUDE_CONFIG_DIR=<scratchpad>/verify-<repo> LANG=en_US.UTF-8
 ~/.local/bin/claude plugin marketplace add anthropics/claude-plugins-official
-~/.local/bin/claude plugin marketplace add djeusette/cadre_marketplace
+~/.local/bin/claude plugin marketplace add cadreapp/cadre_marketplace
 ~/.local/bin/claude plugin install engineering-review@cadre --scope project
 git diff --exit-code .claude/settings.json
 ~/.local/bin/claude plugin list
@@ -185,7 +185,7 @@ assert marketplace == "claude-plugins-official" or
   After "For a row naming a plugin skill, enable its plugin under `enabledPlugins` in `.claude/settings.json`.", the same paragraph gains: "`.claude/settings.json` enables the published `@cadre` plugins, not this checkout's `plugins/`."
 - [x] Step 6: every check in `AGENTS.md` "Checks", and `ruby script/check_version_bumps.rb origin/main` prints `OK` (no plugin changes).
 - [x] Step 7.
-- [x] Step 8: once all eight PRs are open, Increment 6's status line becomes `- [x] PRs colette-club/colette-api#<n>, colette-club/colette-app#<n>, colette-club/rooms-app#<n>, colette-club/admin-app#<n>, djeusette/kinfield#<n>, djeusette/cadre#<n>, colette-club/colette-marketplace#<n>, #<n>`, committed on this branch and pushed. Append the increment's note to `move-progress.md` in `/Users/djeusette/Library/Application Support/Claude/side-session-notes/local_5986f0d0-b560-4215-a9f8-8216ee396103/`.
+- [x] Step 8: once all eight PRs are open, Increment 6's status line becomes `- [x] PRs colette-club/colette-api#<n>, colette-club/colette-app#<n>, colette-club/rooms-app#<n>, colette-club/admin-app#<n>, djeusette/kinfield#<n>, cadreapp/cadre#<n>, colette-club/colette-marketplace#<n>, #<n>`, committed on this branch and pushed. Append the increment's note to `move-progress.md` in `/Users/djeusette/Library/Application Support/Claude/side-session-notes/local_5986f0d0-b560-4215-a9f8-8216ee396103/`.
 
 ### Each PR's review
 
@@ -199,7 +199,7 @@ assert marketplace == "claude-plugins-official" or
 In scratch `CLAUDE_CONFIG_DIR`s, 2026-11-27, Claude Code 2.1.331:
 
 - `claude plugin install engineering-review@cadre --scope project` in a repo whose settings enable the four ids and declare the cadre marketplace installs engineering-review 0.22.0, security-audit `c1c8a8c1`, cadre 0.35.1 and superpowers 7.0.2 at project scope, and leaves the settings unchanged. With only `engineering-review@cadre`, `cadre@cadre` and superpowers listed, it appended `"security-audit@cadre": true`. It rewrites a file whose `extraKnownMarketplaces` comes before `enabledPlugins` with `enabledPlugins` first (colette-app).
-- Without `claude plugin marketplace add djeusette/cadre_marketplace` first, the install fails ("not found in marketplace cadre"): the project's `extraKnownMarketplaces` is honoured only after the folder is trusted, which the CLI alone doesn't do.
+- Without `claude plugin marketplace add cadreapp/cadre_marketplace` first, the install fails ("not found in marketplace cadre"): the project's `extraKnownMarketplaces` is honoured only after the folder is trusted, which the CLI alone doesn't do.
 - `claude plugin uninstall engineering-review@colette-club --scope project` after the switch removes the old copy and leaves the settings alone. `--scope user` removes the key from the user's settings. A plugin not installed at that scope fails harmlessly.
 - A git worktree under `.claude/worktrees/` lists the main checkout's project installs as enabled.
 

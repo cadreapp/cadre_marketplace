@@ -1,13 +1,13 @@
 {
   "name": "engineering-review",
-  "version": "0.27.0",
+  "version": "0.27.1",
   "description": "Language-agnostic engineering principles, a break check that proves each branch a change adds or changes has a test, and a review companion that supports human code review with explained findings, recommendations and diagrams.",
   "author": {
     "name": "Colette Club",
     "url": "https://github.com/colette-club"
   },
-  "homepage": "https://github.com/djeusette/cadre_marketplace",
-  "repository": "https://github.com/djeusette/cadre_marketplace",
+  "homepage": "https://github.com/cadreapp/cadre_marketplace",
+  "repository": "https://github.com/cadreapp/cadre_marketplace",
   "license": "MIT",
   "keywords": ["code-review", "clean-code", "concurrency", "testing", "documentation", "database", "conventions"],
   "dependencies": ["security-audit", "cadre"]

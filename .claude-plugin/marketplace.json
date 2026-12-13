@@ -3,7 +3,7 @@
   "description": "Claude Code plugins for Cadre, which shows where every milestone stands, on every repo, in deploy order.",
   "owner": {
     "name": "David Jeusette",
-    "url": "https://github.com/djeusette"
+    "url": "https://github.com/cadreapp"
   },
   "allowCrossMarketplaceDependenciesOn": [
     "claude-plugins-official"
@@ -13,7 +13,7 @@
       "name": "cadre",
       "source": "./plugins/cadre",
       "description": "Run Cadre from Claude Code: register a feature's milestones, start them, connect repos and deploy them, tracked across repos in deploy order.",
-      "version": "0.41.0",
+      "version": "0.41.1",
       "author": {
         "name": "Colette Club"
       },
@@ -28,7 +28,7 @@
       "name": "engineering-review",
       "source": "./plugins/engineering-review",
       "description": "Language-agnostic engineering principles, a break check that proves each branch a change adds or changes has a test, and a review companion that supports human code review with explained findings, recommendations and diagrams.",
-      "version": "0.27.0",
+      "version": "0.27.1",
       "author": {
         "name": "Colette Club"
       },

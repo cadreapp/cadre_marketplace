@@ -6,7 +6,7 @@ require "tmpdir"
 
 ROOT =File.expand_path("../../..", __dir__)
 PLUGIN = File.join(ROOT, "plugins", "cadre")
-INSTALL = 'gh release download -R djeusette/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre'
+INSTALL = 'gh release download -R cadreapp/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre'
 
 module Sections
   # The text under a heading, up to the next heading of the same level or above.
@@ -34,7 +34,7 @@ class ManifestTest < Minitest::Test
 
   def test_readme_installs_cadre_with_superpowers
     readme = File.read(File.join(ROOT, "README.md"))
-    install = "/plugin marketplace add anthropics/claude-plugins-official\n/plugin marketplace add djeusette/cadre_marketplace\n/plugin install cadre@cadre"
+    install = "/plugin marketplace add anthropics/claude-plugins-official\n/plugin marketplace add cadreapp/cadre_marketplace\n/plugin install cadre@cadre"
     [install, "installs `superpowers` from `claude-plugins-official` with it"].each { |text| assert_includes readme, text }
     assert_includes readme.sub(/^- \*\*cadre\*\* — .*$/, ""), "cadre's skills need superpowers 7.0 or later"
     refute_includes readme, "needs no other plugin"
@@ -45,13 +45,13 @@ class ManifestTest < Minitest::Test
 
   def test_marketplace_is_cadre_and_links_its_repo
     assert_equal "cadre", marketplace["name"]
-    assert_equal "https://github.com/djeusette/cadre_marketplace", manifest["repository"]
+    assert_equal "https://github.com/cadreapp/cadre_marketplace", manifest["repository"]
   end
 
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.41.0", manifest["version"]
+    assert_equal "0.41.1", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 

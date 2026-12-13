@@ -11,7 +11,7 @@
     "cadre": {
       "source": {
         "source": "github",
-        "repo": "djeusette/cadre_marketplace"
+        "repo": "cadreapp/cadre_marketplace"
       },
       "autoUpdate": true
     }
