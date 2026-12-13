@@ -8,7 +8,7 @@ The successor of colette-club's `docs/superpowers/specs/2026-11-25-break-check-d
 
 ## Intent
 
-The break check proves each branch a change adds has a real test. It works, and it is cheap once a runner exists: cadre's runner (djeusette/cadre#159, `script/break_check.rb`, about 2,100 lines with its tests) costs 44 % of the old tokens per break. But the skill today asks each repository to write its own runner, in its own language, from `contract.md`. That is the expensive part, done once per repo, and nine slightly different runners would drift from the contract and from each other.
+The break check proves each branch a change adds has a real test. It works, and it is cheap once a runner exists: cadre's runner (cadreapp/cadre#159, `script/break_check.rb`, about 2,100 lines with its tests) costs 44 % of the old tokens per break. But the skill today asks each repository to write its own runner, in its own language, from `contract.md`. That is the expensive part, done once per repo, and nine slightly different runners would drift from the contract and from each other.
 
 David decided (2026-11-27): one runner, shipped in `engineering-review`, used by every team repo. Each repo keeps only its settings.
 
@@ -64,7 +64,7 @@ David chose 1.
 - Refuses (exit 2, naming what is wrong) when `.break-check.json` is missing or invalid, when the profile it names isn't there, and when Ruby is older than 3.2.
 - Its tests run in the cadre marketplace's CI, beside `engineering-review`'s Python tests, and in `AGENTS.md`'s "Checks".
 - In the cadre marketplace, the runner's own code is broken with the worktree's copy, `ruby plugins/engineering-review/scripts/break_check.rb --profile minitest`, so a change to the runner is checked by the runner it ships. Increment 1 commits this repo's `.break-check.json` with that `minitest` profile *(my call: the builder check found the runner had nothing to break-check itself with until increment 5)*.
-- **The port's proofs.** The ported Minitest tests come over unchanged and must pass. They count as the port's proof, since cadre's runner proved those branches in djeusette/cadre#159 and the port changes their paths, not their code (David's call, 2026-11-27). Every branch the port adds or changes, such as the profile loader, gets a break through the runner.
+- **The port's proofs.** The ported Minitest tests come over unchanged and must pass. They count as the port's proof, since cadre's runner proved those branches in cadreapp/cadre#159 and the port changes their paths, not their code (David's call, 2026-11-27). Every branch the port adds or changes, such as the profile loader, gets a break through the runner.
 
 ### `.break-check.json`
 
@@ -167,7 +167,7 @@ The stacks: ExUnit (cadre, colette-api, kinfield's umbrella with its two partiti
 - **Deployable alone:** the shared runner shipped in 1; cadre's ledger format is unchanged, so its proofs stay fresh.
 - **Consumers:** anyone with a cadre branch that calls `ruby script/break_check.rb`: after a merge of `main` they call the plugin's runner, as the skill says.
 - **Code files:** cadre's `script/break_check.rb` and `script/break_check/` (deleted), `.break-check.json`; the tests and README go with them.
-- [x] PR djeusette/cadre#173
+- [x] PR cadreapp/cadre#173
 
 ### Increment 3 — The five known gaps (cadre marketplace)
 

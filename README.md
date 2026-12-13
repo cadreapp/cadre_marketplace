@@ -6,7 +6,7 @@ Claude Code plugins (marketplace name: `cadre`): cadre runs [Cadre](https://www.
 
 ```
 /plugin marketplace add anthropics/claude-plugins-official
-/plugin marketplace add djeusette/cadre_marketplace
+/plugin marketplace add cadreapp/cadre_marketplace
 /plugin install cadre@cadre
 ```
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Not tracked in Cadre: the person chose not to register design validation, so the pull request has no `Cadre:` line. Cadre's part shipped as djeusette/cadre#180 (deployed v160, 2026-12-01); cadre_cli's part is its own pull request, in either order with this one.
+Not tracked in Cadre: the person chose not to register design validation, so the pull request has no `Cadre:` line. Cadre's part shipped as cadreapp/cadre#180 (deployed v160, 2026-12-01); cadre_cli's part is its own pull request, in either order with this one.
 
 **Goal:** before Claude Code starts a milestone, or builds from a tracked plan, on a project whose design waits for approvals, the cadre skill says so with the counts and both links, and waits for the person's word to go on.
 
@@ -10,7 +10,7 @@ Not tracked in Cadre: the person chose not to register design validation, so the
 
 **Tech Stack:** Markdown skill text, Ruby minitest (`plugins/cadre/test/plugin_test.rb`).
 
-**Spec:** `docs/superpowers/specs/2026-11-20-design-validation-design.md` in djeusette/cadre, increment 4.
+**Spec:** `docs/superpowers/specs/2026-11-20-design-validation-design.md` in cadreapp/cadre, increment 4.
 
 **Base:** branch `design-validation-4`, worktree `.worktrees/design-validation-4`, cut from `main` at `d5339d5`. PR base: `main`.
 

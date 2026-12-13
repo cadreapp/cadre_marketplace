@@ -381,4 +381,4 @@
 - [ ] **Step 2: Run every check, then ask David** to push `break-check-speed-2b` and open the PR on `main`.
   - Title: `Break check speed (2b/8): the ExUnit server`. The description follows `cadre:pr-description`, its Break checks from `--table origin/main`, posted as comments when the description would pass 65,536 characters.
   - On the PR's first CI run, confirm the `exunit-server` job found OTP 29.0.6 and Elixir 1.20.4 for ubuntu-latest. If it didn't, pin the nearest build `setup-beam` offers, and say so in the PR.
-  - Once the PR is open, mark increment 2b's status line in the spec `- [x] PR djeusette/cadre_marketplace#<n>`.
+  - Once the PR is open, mark increment 2b's status line in the spec `- [x] PR cadreapp/cadre_marketplace#<n>`.

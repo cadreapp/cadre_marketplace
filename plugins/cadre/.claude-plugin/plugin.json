@@ -1,13 +1,13 @@
 {
   "name": "cadre",
-  "version": "0.41.0",
+  "version": "0.41.1",
   "description": "Run Cadre from Claude Code: register a feature's milestones, start them, connect repos and deploy them, tracked across repos in deploy order.",
   "author": {
     "name": "Colette Club",
     "url": "https://github.com/colette-club"
   },
-  "homepage": "https://github.com/djeusette/cadre_marketplace",
-  "repository": "https://github.com/djeusette/cadre_marketplace",
+  "homepage": "https://github.com/cadreapp/cadre_marketplace",
+  "repository": "https://github.com/cadreapp/cadre_marketplace",
   "license": "MIT",
   "keywords": [
     "cadre",

@@ -133,7 +133,7 @@ Each task below gives the repo's specifics; these steps are the same in each.
 - contract.md line 52 says "This one is the cadre marketplace's, which breaks the runner's own code:", which stops being true. It becomes "This one holds a single profile:", and the example gains `"env": { "SEED": "0" }`, which the fixed-order rule under it asks for (no test pins either). Version 0.24.1 in both files.
 - The check runs once per new or changed profile: `--profile unittest` on a `check_plugin.py` branch, `--profile minitest` on a `script/check_version_bumps.rb` branch, each with its `doesn't compile` break.
 - Checks: the five in `AGENTS.md`'s Checks.
-- PR: `djeusette/cadre_marketplace`, base `main`.
+- PR: `cadreapp/cadre_marketplace`, base `main`.
 
 - [x] **Done:** the recipe ran; the check caught its `unittest` and `minitest` branches and read their syntax breaks as `doesn't compile`; committed on `claude/break-check-5-859881`.
 

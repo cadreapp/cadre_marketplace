@@ -36,7 +36,7 @@
 
 - [x] **Step 1:** Worktree `~/Code/colette-marketplace/.claude/worktrees/cadre-marketplace-move-8` on `cadre-marketplace-move-8`, clean and at `origin/main`.
 - [x] **Step 2:** `git rm -r -q plugins/engineering-review docs/superpowers/specs/2026-11-25-break-check-design.md`. In `marketplace.json`, drop the `engineering-review` and `security-audit` entries and add both names to `renames`, after `colette`.
-- [x] **Step 3:** README: drop the `engineering-review` bullet; the cadre line becomes: "`cadre`, `engineering-review` and `security-audit` moved to their own marketplace, [djeusette/cadre_marketplace](https://github.com/djeusette/cadre_marketplace). `cadre` replaces the former `colette` plugin: `cadre:brainstorming` brainstorms a feature and `cadre:writing-plans` plans it." ("`cadre` replaces", not "It replaces", since the sentence before names three plugins.) AGENTS.md: the sentence "`.claude/settings.json` enables `engineering-review` and `security-audit` from the cadre marketplace, not from this checkout's `plugins/`." goes: with the checkout's copy gone it only restates the settings. `.gitignore`: drop the Python and Eval run output sections.
+- [x] **Step 3:** README: drop the `engineering-review` bullet; the cadre line becomes: "`cadre`, `engineering-review` and `security-audit` moved to their own marketplace, [cadreapp/cadre_marketplace](https://github.com/cadreapp/cadre_marketplace). `cadre` replaces the former `colette` plugin: `cadre:brainstorming` brainstorms a feature and `cadre:writing-plans` plans it." ("`cadre` replaces", not "It replaces", since the sentence before names three plugins.) AGENTS.md: the sentence "`.claude/settings.json` enables `engineering-review` and `security-audit` from the cadre marketplace, not from this checkout's `plugins/`." goes: with the checkout's copy gone it only restates the settings. `.gitignore`: drop the Python and Eval run output sections.
 - [x] **Step 4:** `rg -n --hidden -g '!docs/**' -g '!.git' 'engineering-review|security-audit|break-check'` prints exactly eight lines: `.claude/settings.json`'s two `@cadre` keys, `AGENTS.md`'s two Skills rows, the README's cadre line, the two `renames` lines and `elixir-phoenix-conventions`' SKILL.md line. `~/.local/bin/claude plugin validate . --strict` passes. `ruby test/agent_skills_test.rb` is green.
 - [x] **Step 5:** Commit: `chore: remove engineering-review and security-audit, now in the cadre marketplace`.
 - [x] **Step 6:** Verify, review, push, PR: colette-club/colette-marketplace#51.
@@ -51,7 +51,7 @@
 
 In a scratch `CLAUDE_CONFIG_DIR`, with a clone made by `git clone https://github.com/colette-club/colette-marketplace <clone>` (its `main`):
 
-1. `claude plugin marketplace add <clone>`, `claude plugin marketplace add djeusette/cadre_marketplace`, `claude plugin install engineering-review@colette-club --scope user`, `claude plugin install engineering-review@cadre --scope user` (each install brings its dependencies: `security-audit`, plus `cadre` for `@cadre`).
+1. `claude plugin marketplace add <clone>`, `claude plugin marketplace add cadreapp/cadre_marketplace`, `claude plugin install engineering-review@colette-club --scope user`, `claude plugin install engineering-review@cadre --scope user` (each install brings its dependencies: `security-audit`, plus `cadre` for `@cadre`).
 2. `git -C <clone> fetch <worktree> cadre-marketplace-move-8`, check out `FETCH_HEAD`, `claude plugin marketplace update colette-club`.
 3. `claude plugin list` twice: the first applies the rename and still prints `✔ enabled`.
 
