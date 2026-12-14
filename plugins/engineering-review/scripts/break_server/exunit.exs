@@ -435,10 +435,35 @@ defmodule BreakServer.Processes do
   end
 end
 
+defmodule BreakServer.Telemetry do
+  @moduledoc false
+
+  @doc """
+  The ids of the `:telemetry` handlers attached now, none when the app has
+  no `:telemetry`. The library detaches a handler that raises for good.
+  """
+  def handler_ids do
+    if Code.ensure_loaded?(:telemetry),
+      do: MapSet.new(:telemetry.list_handlers([]), & &1.id),
+      else: MapSet.new()
+  end
+
+  @doc """
+  `:ok` when every handler of `handler_ids` is still attached;
+  `{:detached, id}` otherwise, the least id gone in term order.
+  """
+  def detached(handler_ids) do
+    case handler_ids |> MapSet.difference(handler_ids()) |> Enum.sort() do
+      [] -> :ok
+      [id | _] -> {:detached, id}
+    end
+  end
+end
+
 defmodule BreakServer do
   @moduledoc false
 
-  alias BreakServer.{Manifest, Plan, Processes, Restore}
+  alias BreakServer.{Manifest, Plan, Processes, Restore, Telemetry}
 
   # What `mix test` 1.20 requires test files with, under the project's own
   # `test_elixirc_options` (lib/mix/compilers/test.ex).
@@ -609,18 +634,25 @@ defmodule BreakServer do
   # the compile's and the re-check's warnings and every cycle's files;
   # :error once a file fails: the compiler has printed its error;
   # `{:cold, reason}` when a cycle stopped the compile. A process of the
-  # app's supervision tree that fell meanwhile, whatever the outcome, ends
-  # the server unanswered: a cold run, compiling before the app starts,
-  # never meets that.
+  # app's supervision tree that fell meanwhile, or a `:telemetry` handler
+  # detached meanwhile, whatever the outcome, ends the server unanswered: a
+  # cold run, compiling before the app starts, never meets that.
   defp compile([], _start, _recheck), do: {:ok, [], []}
 
   defp compile(files, %{ebins: ebins} = start, recheck) do
     processes = processes(ebins.app)
+    handlers = Telemetry.handler_ids()
     outcome = compile_cycles(files, start, recheck)
 
-    case Processes.fallen(processes) do
-      :ok -> outcome
-      {:fallen, path} -> die("#{inspect(path)} died during the compile")
+    case {Processes.fallen(processes), Telemetry.detached(handlers)} do
+      {:ok, :ok} ->
+        outcome
+
+      {{:fallen, path}, _handlers} ->
+        die("#{inspect(path)} died during the compile")
+
+      {:ok, {:detached, id}} ->
+        die("telemetry handler #{inspect(id)} detached during the compile")
     end
   end
 

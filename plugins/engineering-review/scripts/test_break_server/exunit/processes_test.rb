@@ -84,6 +84,30 @@ class ProcessesTest < Minitest::Test
     end
   end
 
+  # The app attaches SlowTick.handle/4 to the event the Ticker emits every
+  # 20 ms. While SlowTick is absent the handler raises, and :telemetry
+  # detaches it for good; the Ticker lives on. The fixture has no deps, so
+  # src/telemetry.erl stands in for the library, with its contract.
+  def test_a_telemetry_handler_detached_during_the_compile_is_a_death
+    fresh_copy do |root|
+      compile(root) do
+        add_ticking_app(root, tick: ":telemetry.execute([:fixture, :tick], %{}, %{})",
+          start: %(:ok = :telemetry.attach("slow tick", [:fixture, :tick], &BreakFixture.SlowTick.handle/4, nil)))
+        add_telemetry_stand_in(root)
+      end
+      worker = server(root)
+      brk = BreakCheck::Break.new(name: "slow tick grows", file: SLOW_TICK,
+        from: "def value, do: 1", to: "def value, do: 2", tests: ["test/slow_tick_test.exs"])
+
+      run = broken_run(worker, brk)
+
+      assert_equal :died, run.status, run.output
+      assert_includes run.output, %(telemetry handler "slow tick" detached during the compile)
+      refute_includes run.output, "died during the compile"
+      refute_includes run.output, "Running ExUnit"
+    end
+  end
+
   def test_an_app_with_no_supervisor_tree_is_served
     worker = server(compiled_copy)
     brk = fixture_break("platforms drop vercel", file: "breaks.json")
@@ -135,8 +159,9 @@ class ProcessesTest < Minitest::Test
     EX
   end
 
-  def add_ticking_app(root)
-    write_app(root, <<~CHILDREN)
+  # The Ticker runs `tick` every 20 ms; `start` runs as the app starts.
+  def add_ticking_app(root, tick: "BreakFixture.SlowTick.value()", start: "")
+    write_app(root, <<~CHILDREN, start:)
       [
         %{
           id: :ticks,
@@ -159,7 +184,7 @@ class ProcessesTest < Minitest::Test
 
         @impl true
         def handle_info(:tick, state) do
-          BreakFixture.SlowTick.value()
+          #{tick}
           Process.send_after(self(), :tick, 20)
           {:noreply, state}
         end
@@ -170,6 +195,8 @@ class ProcessesTest < Minitest::Test
         Process.sleep(500)
 
         def value, do: 1
+
+        def handle(_event, _measurements, _metadata, _config), do: :ok
       end
     EX
     File.write(File.join(root, "test/slow_tick_test.exs"), <<~EXS)
@@ -179,6 +206,31 @@ class ProcessesTest < Minitest::Test
         test "value is one", do: assert(BreakFixture.SlowTick.value() == 1)
       end
     EXS
+  end
+
+  # The telemetry library's handler table, as far as the server reads it: a
+  # handler that raises is detached, and list_handlers/1 gives maps with
+  # an id.
+  def add_telemetry_stand_in(root)
+    FileUtils.mkdir_p(File.join(root, "src"))
+    File.write(File.join(root, "src/telemetry.erl"), <<~'ERL')
+      -module(telemetry).
+      -export([attach/4, list_handlers/1, execute/3]).
+
+      attach(Id, Event, Function, Config) ->
+          persistent_term:put({?MODULE, Id}, {Event, Function, Config}).
+
+      list_handlers([]) ->
+          [#{id => Id, event_name => Event, function => Function, config => Config}
+           || {{?MODULE, Id}, {Event, Function, Config}} <- persistent_term:get()].
+
+      execute(Event, Measurements, Metadata) ->
+          [try Function(Event, Measurements, Metadata, Config)
+           catch _:_ -> persistent_term:erase({?MODULE, Id})
+           end
+           || {{?MODULE, Id}, {E, Function, Config}} <- persistent_term:get(), E =:= Event],
+          ok.
+    ERL
   end
 
   # Compiles the copy after the block's edit, in a later second than its
