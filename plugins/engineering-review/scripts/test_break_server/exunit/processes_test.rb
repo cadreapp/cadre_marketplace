@@ -14,18 +14,41 @@ class ProcessesTest < Minitest::Test
   # 500 ms: a compile of it leaves it absent long enough for the Ticker to
   # call it and fall. Its supervisor, :ticks, restarts it without falling
   # itself, so only a walk below the app's supervisor finds the Ticker gone.
+  # The server's shadow lives under its TMPDIR, and goes with its death.
   def test_an_app_process_that_dies_during_the_compile_is_a_death
     fresh_copy do |root|
       compile(root) { add_ticking_app(root) }
-      worker = server(root)
+      tmp = Dir.mktmpdir("exunit_tmp")
+      worker = server(root, env: {"TMPDIR" => tmp})
       brk = BreakCheck::Break.new(name: "slow tick grows", file: SLOW_TICK,
         from: "def value, do: 1", to: "def value, do: 2", tests: ["test/slow_tick_test.exs"])
+      shadows = shadows(tmp)
 
       run = broken_run(worker, brk)
 
       assert_equal :died, run.status, run.output
       assert_includes run.output, "[:ticks, BreakFixture.Ticker] died during the compile"
       refute_includes run.output, "Running ExUnit"
+      assert_equal 1, shadows.size, "no shadow under #{tmp} while the server ran"
+      assert_empty shadows(tmp)
+    ensure
+      FileUtils.rm_rf(tmp) if tmp
+    end
+  end
+
+  # :mute says it is a supervisor and never answers which_children. The
+  # walk gives up on it well before the request's 60 s.
+  def test_a_supervisor_that_does_not_answer_is_a_death
+    fresh_copy do |root|
+      compile(root) { add_mute_app(root) }
+      worker = server(root)
+      started = BreakCheck.clock
+
+      run = broken_run(worker, fixture_break("add adds one", file: "breaks.json"))
+
+      assert_equal :died, run.status, run.output
+      assert_includes run.output, "the supervisor at [:mute] did not answer which_children"
+      assert_operator BreakCheck.clock - started, :<, 30
     end
   end
 
@@ -75,7 +98,11 @@ class ProcessesTest < Minitest::Test
 
   private
 
-  def add_ticking_app(root)
+  def shadows(tmp) = Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
+
+  # The app's start: `start` runs first, then the app's supervisor starts
+  # with `children`.
+  def write_app(root, children, start: "")
     mix = File.join(root, "mix.exs")
     File.write(mix, File.read(mix).sub("[extra_applications: [:logger]]", "[mod: {BreakFixture.App, []}, extra_applications: [:logger]]"))
     File.write(File.join(root, "lib/break_fixture/app.ex"), <<~EX)
@@ -84,16 +111,40 @@ class ProcessesTest < Minitest::Test
 
         @impl true
         def start(_type, _args) do
-          ticks = %{
-            id: :ticks,
-            type: :supervisor,
-            start: {Supervisor, :start_link, [[BreakFixture.Ticker], [strategy: :one_for_one, max_restarts: 1000]]}
-          }
-
-          Supervisor.start_link([ticks], strategy: :one_for_one)
+          #{start}
+          Supervisor.start_link(#{children.chomp}, strategy: :one_for_one)
         end
       end
     EX
+  end
+
+  def add_mute_app(root)
+    write_app(root, "[%{id: :mute, type: :supervisor, start: {BreakFixture.Mute, :start_link, []}}]")
+    File.write(File.join(root, "lib/break_fixture/mute.ex"), <<~EX)
+      defmodule BreakFixture.Mute do
+        use GenServer
+
+        def start_link, do: GenServer.start_link(__MODULE__, nil)
+
+        @impl true
+        def init(nil), do: {:ok, nil}
+
+        @impl true
+        def handle_call(_request, _from, state), do: {:noreply, state}
+      end
+    EX
+  end
+
+  def add_ticking_app(root)
+    write_app(root, <<~CHILDREN)
+      [
+        %{
+          id: :ticks,
+          type: :supervisor,
+          start: {Supervisor, :start_link, [[BreakFixture.Ticker], [strategy: :one_for_one, max_restarts: 1000]]}
+        }
+      ]
+    CHILDREN
     File.write(File.join(root, "lib/break_fixture/ticker.ex"), <<~EX)
       defmodule BreakFixture.Ticker do
         use GenServer

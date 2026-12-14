@@ -377,43 +377,62 @@ end
 defmodule BreakServer.Processes do
   @moduledoc false
 
+  @which_children_timeout 5_000
+
   @doc """
-  Every process under `app`'s supervisor, walked down, each with its path
-  of child ids. Keyed by pid, as the children of a `DynamicSupervisor` or a
-  `Task.Supervisor` all have the id `:undefined`. An app with no supervisor
-  gives `%{}`.
+  `{:ok, snapshot}`: every process under `app`'s supervisor, walked down,
+  each with its path of child ids. Keyed by pid, as the children of a
+  `DynamicSupervisor` or a `Task.Supervisor` all have the id `:undefined`.
+  An app with no supervisor gives `%{}`. `{:unanswered, path}` when the
+  supervisor at `path` exits or doesn't list its children within 5 s.
   """
   def snapshot(app) do
     case :application.get_supervisor(app) do
       {:ok, supervisor} -> children(supervisor, [])
-      :undefined -> %{}
+      :undefined -> {:ok, %{}}
     end
   end
 
   @doc """
   `:ok` when every process of `snapshot` is alive; `{:fallen, path}`
-  otherwise, the path of the outermost one gone.
+  otherwise, the path of the outermost one gone: the shortest, the least
+  in term order among those as short.
   """
   def fallen(snapshot) do
     case for({pid, path} <- snapshot, not Process.alive?(pid), do: path) do
       [] -> :ok
-      paths -> {:fallen, Enum.min(paths)}
+      paths -> {:fallen, Enum.min_by(paths, &{length(&1), &1})}
+    end
+  end
+
+  defp children(supervisor, path) do
+    case which_children(supervisor) do
+      {:ok, children} -> Enum.reduce_while(children, {:ok, %{}}, &child(&1, &2, path))
+      :error -> {:unanswered, path}
     end
   end
 
   # A child being restarted has no pid to record.
-  defp children(supervisor, path) do
-    for {id, pid, type, _modules} <- Supervisor.which_children(supervisor),
-        is_pid(pid),
-        reduce: %{} do
-      processes ->
-        child_path = path ++ [id]
-        processes |> Map.put(pid, child_path) |> Map.merge(below(pid, type, child_path))
+  defp child({id, pid, type, _modules}, {:ok, processes}, path) when is_pid(pid) do
+    child_path = path ++ [id]
+
+    case below(pid, type, child_path) do
+      {:ok, below} -> {:cont, {:ok, processes |> Map.put(pid, child_path) |> Map.merge(below)}}
+      unanswered -> {:halt, unanswered}
     end
   end
 
+  defp child(_restarting, processes, _path), do: {:cont, processes}
+
   defp below(supervisor, :supervisor, path), do: children(supervisor, path)
-  defp below(_worker, :worker, _path), do: %{}
+  defp below(_worker, :worker, _path), do: {:ok, %{}}
+
+  # Supervisor.which_children/1 waits forever.
+  defp which_children(supervisor) do
+    {:ok, :gen_server.call(supervisor, :which_children, @which_children_timeout)}
+  catch
+    :exit, _reason -> :error
+  end
 end
 
 defmodule BreakServer do
@@ -591,12 +610,22 @@ defmodule BreakServer do
   defp compile([], _start, _recheck), do: {:ok, [], []}
 
   defp compile(files, %{ebins: ebins} = start, recheck) do
-    processes = Processes.snapshot(ebins.app)
+    processes = processes(ebins.app)
     outcome = compile_cycles(files, start, recheck)
 
     case Processes.fallen(processes) do
       :ok -> outcome
       {:fallen, path} -> die("#{inspect(path)} died during the compile")
+    end
+  end
+
+  defp processes(app) do
+    case Processes.snapshot(app) do
+      {:ok, processes} ->
+        processes
+
+      {:unanswered, path} ->
+        die("the supervisor at #{inspect(path)} did not answer which_children")
     end
   end
 
