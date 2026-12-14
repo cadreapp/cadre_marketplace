@@ -441,16 +441,18 @@ defmodule BreakServer.Telemetry do
 
   @doc """
   The ids of the `:telemetry` handlers attached now, none when the app has
-  no `:telemetry`. The library detaches a handler that raises for good.
+  no `:telemetry` or hasn't started it: no handler can be attached then.
+  The library detaches a handler that raises for good.
   """
   def handler_ids, do: handler_ids(:telemetry)
 
   # Through a variable, as the compiler would warn about a module the app
   # may not have.
   defp handler_ids(telemetry) do
-    if Code.ensure_loaded?(telemetry),
-      do: MapSet.new(telemetry.list_handlers([]), & &1.id),
-      else: MapSet.new()
+    if Code.ensure_loaded?(telemetry) and
+         List.keymember?(Application.started_applications(), telemetry, 0),
+       do: MapSet.new(telemetry.list_handlers([]), & &1.id),
+       else: MapSet.new()
   end
 
   @doc """
@@ -723,7 +725,7 @@ defmodule BreakServer do
 
   defp compiled_or_cold(%{cold: reason}, _manifest, _warnings), do: {:cold, reason}
 
-  # A failed compile answers 1, unless a cycle stopped it first, as the
+  # A failed compile answers 1, unless a cycle recorded a stop, as the
   # type check that follows a stop can fail too: once stopped, only a cold
   # run can say what the compile does.
   defp failed_or_cold(%{cold: nil}), do: :error

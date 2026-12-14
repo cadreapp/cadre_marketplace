@@ -86,12 +86,17 @@ class ProcessesTest < Minitest::Test
   # The app attaches SlowTick.handle/4 to the event the Ticker emits every
   # 20 ms. While SlowTick is absent the handler raises, and :telemetry
   # detaches it for good; the Ticker lives on. The fixture has no deps, so
-  # src/telemetry.erl stands in for the library, with its contract.
+  # src/telemetry.erl stands in for the library, with its contract, and the
+  # app starts a :telemetry application for it.
   def test_a_telemetry_handler_detached_during_the_compile_is_a_death
     fresh_copy do |root|
       compile(root) do
         add_ticking_app(root, tick: ":telemetry.execute([:fixture, :tick], %{}, %{})",
-          start: %(:ok = :telemetry.attach("slow tick", [:fixture, :tick], &BreakFixture.SlowTick.handle/4, nil)))
+          start: <<~START)
+            :ok = :application.load({:application, :telemetry, [description: ~c"stand-in", vsn: ~c"0.0.0", modules: [:telemetry], registered: [], applications: [:kernel, :stdlib]]})
+            :ok = Application.start(:telemetry)
+            :ok = :telemetry.attach("slow tick", [:fixture, :tick], &BreakFixture.SlowTick.handle/4, nil)
+          START
         add_telemetry_stand_in(root)
       end
       worker = server(root)
@@ -104,6 +109,23 @@ class ProcessesTest < Minitest::Test
       assert_includes run.output, %(telemetry handler "slow tick" detached during the compile)
       refute_includes run.output, "died during the compile"
       refute_includes run.output, "Running ExUnit"
+    end
+  end
+
+  # A :telemetry module whose application isn't started has no handler
+  # table: the library's list_handlers/1 raises then, as this stand-in's
+  # does. No handler can be attached, so the request is served.
+  def test_a_telemetry_module_whose_app_is_not_started_is_served
+    fresh_copy do |root|
+      compile(root) { add_unstarted_telemetry_stand_in(root) }
+      worker = server(root)
+      brk = fixture_break("platforms drop vercel", file: "breaks.json")
+
+      served = verdict(worker, brk, "exunit")
+      cold = cold(brk)
+
+      assert_equal :caught, cold.result, cold.reason
+      assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
     end
   end
 
@@ -229,6 +251,18 @@ class ProcessesTest < Minitest::Test
            end
            || {{?MODULE, Id}, {E, Function, Config}} <- persistent_term:get(), E =:= Event],
           ok.
+    ERL
+  end
+
+  # The library's list_handlers/1 reads the table its started application
+  # owns.
+  def add_unstarted_telemetry_stand_in(root)
+    FileUtils.mkdir_p(File.join(root, "src"))
+    File.write(File.join(root, "src/telemetry.erl"), <<~'ERL')
+      -module(telemetry).
+      -export([list_handlers/1]).
+
+      list_handlers([]) -> ets:tab2list(telemetry_handler_table).
     ERL
   end
 end
