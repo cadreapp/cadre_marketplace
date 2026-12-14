@@ -70,7 +70,8 @@ defmodule BreakServer.Manifest do
   compile and runtime warnings mix stored for it; for each external
   resource, the source files that read it; and, from each module's record,
   its export digest (`exports`) and its kind (`kinds`: `:module`,
-  `:protocol` or `{:impl, protocol}`). A shape this server doesn't know is
+  `:protocol` or `{:impl, protocol}`); and the `infer_signatures` option mix
+  compiled with, from its deps config (the manifest's eighth element). A shape this server doesn't know is
   an error naming the running Elixir version.
   """
   def load(path) do
@@ -84,6 +85,7 @@ defmodule BreakServer.Manifest do
        %{
          sources: sources,
          externals: externals(sources),
+         infer_signatures: elem(manifest, 7).infer_signatures,
          exports: Map.new(modules, fn {module, record} -> {module, module_export(record)} end),
          kinds: Map.new(modules, fn {module, record} -> {module, module_kind(record)} end)
        }}
@@ -92,7 +94,7 @@ defmodule BreakServer.Manifest do
     end
   end
 
-  defp known_shape?({@version, modules, records, _, _, _, _, _, _, _, _})
+  defp known_shape?({@version, modules, records, _, _, _, _, %{infer_signatures: _}, _, _, _})
        when is_map(modules) and is_map(records) do
     Enum.all?(Map.values(modules), &match?({:module, _, _, _, _, _}, &1)) and
       Enum.all?(Map.values(records), &match?({:source, _, _, _, _, _, _, _, _, _, _, _}, &1))
@@ -440,10 +442,16 @@ defmodule BreakServer do
     end
   end
 
-  # The md5 of each module mix built, loaded. One that won't load, as when
-  # its @on_load fails, is an error naming it.
+  # The md5 of each module in the app's ebin, loaded: those mix built from
+  # sources, and the rest, Erlang's from `src/` among them, that the manifest
+  # doesn't name. A request swaps the ebin for a shadow, so a module not
+  # loaded now could not be loaded during a compile. One that won't load, as
+  # when its @on_load fails, is an error naming it.
   defp md5s(%{sources: sources}) do
-    modules = for {_file, %{modules: modules}} <- sources, module <- modules, do: module
+    built = for {_file, %{modules: modules}} <- sources, module <- modules, do: module
+    app = Mix.Project.config()[:app]
+    Application.ensure_loaded(app)
+    modules = Enum.uniq(built ++ Application.spec(app, :modules))
     Enum.reduce_while(modules, {:ok, %{}}, &put_md5/2)
   end
 
@@ -555,7 +563,7 @@ defmodule BreakServer do
       each_cycle: fn -> each_cycle(cycles, start, recheck) end
     ]
 
-    previous = Code.compiler_options(request_compiler_options())
+    previous = Code.compiler_options(request_compiler_options(manifest))
 
     try do
       switch_ebin(ebins.app, ebins.shadow)
@@ -688,11 +696,18 @@ defmodule BreakServer do
   # compiles with them (the server reads `warnings_as_errors` itself), and
   # the server's own on top: a request recompiles modules that exist, and
   # implementations of protocols consolidated at start, which mix,
-  # compiling before it consolidates, never warns about.
-  defp request_compiler_options do
+  # compiling before it consolidates, never warns about. `infer_signatures`
+  # is the value mix compiled with, from its manifest: mix derives it from
+  # the project's option (`[:elixir | list]`, or by default `[:elixir]` plus
+  # the apps it depends on), which `elixirc_options` alone wouldn't give.
+  defp request_compiler_options(%{infer_signatures: infer_signatures}) do
     elixirc_options()
     |> Keyword.take(Code.available_compiler_options())
-    |> Keyword.merge(ignore_module_conflict: true, ignore_already_consolidated: true)
+    |> Keyword.merge(
+      ignore_module_conflict: true,
+      ignore_already_consolidated: true,
+      infer_signatures: infer_signatures
+    )
   end
 
   # As mix prints them after a compile that succeeds. Under the flag there

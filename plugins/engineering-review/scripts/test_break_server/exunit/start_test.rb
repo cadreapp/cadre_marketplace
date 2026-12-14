@@ -26,7 +26,8 @@ class StartTest < Minitest::Test
     "a module one field short" => tuple("35, %{A => #{tuple(":module", 4)}}, %{}", 8),
     "sources not a map" => tuple("35, %{}, []", 8),
     "a source not tagged source" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":sauce", 11)}}), 8),
-    "a source one field short" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":source", 10)}}), 8)
+    "a source one field short" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":source", 10)}}), 8),
+    "no infer_signatures in the deps config" => "List.to_tuple([35, %{}, %{}, [], [], [], [], %{}, [], [], []])"
   }.freeze
 
   def test_it_says_ready_and_runs_a_green_request
@@ -204,7 +205,97 @@ class StartTest < Minitest::Test
     refute_includes output, READY
   end
 
+  # The probe prints the option it compiles under; the break recompiles it.
+  def test_a_request_compiles_with_mixs_infer_signatures
+    brk = BreakCheck::Break.new(name: "probe value", file: "lib/break_fixture/options_probe.ex",
+      from: "def v, do: 1", to: "def v, do: 2", tests: ["test/options_probe_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { options_probe_files(_1) }
+        worker = server(served_root)
+
+        served = broken_run(worker, brk)
+        cold = cold_broken_run(brk, root: cold_root)
+
+        cold_line = cold.output[/^infer: .*$/]
+        refute_nil cold_line, cold.output
+        assert_equal cold_line, served.output[/^infer: .*$/], served.output
+      end
+    end
+  end
+
+  # src/ is compiled by mix into the same ebin, and not named by the manifest.
+  def test_an_erlang_module_in_the_ebin_is_found_while_a_request_compiles
+    brk = BreakCheck::Break.new(name: "caller one", file: "lib/break_fixture/erl_caller.ex",
+      from: "def v, do: 1", to: "def v, do: 2", tests: ["test/erl_caller_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { erlang_files(_1) }
+        worker = server(served_root)
+
+        served = verdict(worker, brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+        refute_includes broken_run(worker, brk).output, "fixture_erl"
+      end
+    end
+  end
+
   private
+
+  def compile_copy(root)
+    output, status = run_capped(%w[mix compile], chdir: root, env: MIX_TEST, timeout: 120)
+    ExunitHelper.touched(root)
+    assert_predicate status, :success?, output
+  end
+
+  def options_probe_files(root)
+    ExunitHelper.settle(root)
+    File.write(File.join(root, "lib/break_fixture/options_probe.ex"), <<~EX)
+      defmodule BreakFixture.OptionsProbe do
+        IO.puts("infer: \#{inspect(Code.get_compiler_option(:infer_signatures))}")
+        def v, do: 1
+      end
+    EX
+    File.write(File.join(root, "test/options_probe_test.exs"), <<~EXS)
+      defmodule BreakFixture.OptionsProbeTest do
+        use ExUnit.Case, async: true
+
+        test "the probe is one" do
+          assert BreakFixture.OptionsProbe.v() == 1
+        end
+      end
+    EXS
+    compile_copy(root)
+  end
+
+  def erlang_files(root)
+    ExunitHelper.settle(root)
+    FileUtils.mkdir_p(File.join(root, "src"))
+    File.write(File.join(root, "src/fixture_erl.erl"), "-module(fixture_erl).\n-export([one/0]).\none() -> 1.\n")
+    File.write(File.join(root, "lib/break_fixture/erl_caller.ex"), <<~EX)
+      defmodule BreakFixture.ErlCaller do
+        @one :fixture_erl.one()
+        def v, do: 1
+        def one, do: @one
+      end
+    EX
+    File.write(File.join(root, "test/erl_caller_test.exs"), <<~EXS)
+      defmodule BreakFixture.ErlCallerTest do
+        use ExUnit.Case, async: true
+
+        test "the caller is one" do
+          assert BreakFixture.ErlCaller.v() == 1
+          assert BreakFixture.ErlCaller.one() == 1
+        end
+      end
+    EXS
+    compile_copy(root)
+  end
 
   # The server spawned on `root` with nothing between it and the test; its
   # group is killed and reaped at the end, whatever happened.
