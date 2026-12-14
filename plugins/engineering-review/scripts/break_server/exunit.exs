@@ -68,27 +68,43 @@ defmodule BreakServer.Manifest do
   Reads mix's compile manifest at `path`: each source file's modules, its
   compile, export and runtime references, its external resources, and the
   compile and runtime warnings mix stored for it; for each external
-  resource, the source files that read it; and a graph from each module to
-  the modules of every source file whose references name it (`dependents`).
-  A shape this server doesn't know is an error naming the running Elixir
-  version.
+  resource, the source files that read it; and, from each module's record,
+  its export digest (`exports`) and its kind (`kinds`: `:module`,
+  `:protocol` or `{:impl, protocol}`). A shape this server doesn't know is
+  an error naming the running Elixir version.
   """
   def load(path) do
     manifest = path |> File.read!() |> :erlang.binary_to_term()
 
     if known_shape?(manifest) do
       sources = Map.new(elem(manifest, 2), fn {file, record} -> {file, source(record)} end)
+      modules = elem(manifest, 1)
 
-      {:ok, %{sources: sources, externals: externals(sources), dependents: dependents(sources)}}
+      {:ok,
+       %{
+         sources: sources,
+         externals: externals(sources),
+         exports: Map.new(modules, fn {module, record} -> {module, module_export(record)} end),
+         kinds: Map.new(modules, fn {module, record} -> {module, module_kind(record)} end)
+       }}
     else
       {:error, "unknown compile manifest shape on Elixir #{System.version()}"}
     end
   end
 
-  defp known_shape?({@version, _, records, _, _, _, _, _, _, _, _}) when is_map(records),
-    do: Enum.all?(Map.values(records), &match?({:source, _, _, _, _, _, _, _, _, _, _, _}, &1))
+  defp known_shape?({@version, modules, records, _, _, _, _, _, _, _, _})
+       when is_map(modules) and is_map(records) do
+    Enum.all?(Map.values(modules), &match?({:module, _, _, _, _, _}, &1)) and
+      Enum.all?(Map.values(records), &match?({:source, _, _, _, _, _, _, _, _, _, _, _}, &1))
+  end
 
   defp known_shape?(_manifest), do: false
+
+  # Mix's module record: kind, sources, export, recompile?, timestamp
+  # (mix/compilers/elixir.ex line 13).
+  defp module_export({:module, _kind, _sources, export, _recompile?, _timestamp}), do: export
+
+  defp module_kind({:module, kind, _sources, _export, _recompile?, _timestamp}), do: kind
 
   defp source(
          {:source, _size, _mtime, _digest, compile, export, runtime, _env, external,
@@ -110,60 +126,69 @@ defmodule BreakServer.Manifest do
       acc -> Map.update(acc, path, [file], &[file | &1])
     end
   end
-
-  defp dependents(sources) do
-    graph(
-      for {_file, source} <- sources,
-          reference <- Enum.uniq(source.compile ++ source.export ++ source.runtime),
-          module <- source.modules,
-          do: {reference, module}
-    )
-  end
-
-  defp graph(edges) do
-    graph = :digraph.new()
-
-    for {from, to} <- edges do
-      :digraph.add_vertex(graph, from)
-      :digraph.add_vertex(graph, to)
-      :digraph.add_edge(graph, from, to)
-    end
-
-    graph
-  end
 end
 
 defmodule BreakServer.Plan do
   @moduledoc false
 
   @doc """
-  `{:ok, files}`: the source files a request's `changed` paths make mix
-  compile, at least, the changed ones first. A manifest source is changed
-  itself, an external resource changes the sources that read it. With the
-  changed files, every file with a compile or export reference to a stale
-  module compiles. A stale module is a changed file's, or one whose file
-  references a stale one at compile time, through its exports or at
-  runtime.
+  `{:ok, files}`: the source files mix's first cycle compiles for a
+  request's `changed` paths, the changed ones first. A manifest source is
+  changed itself, an external resource changes the sources that read it.
+  With the changed files, to a fixed point, every file whose compile
+  references name a stale module compiles. A stale module is one a file
+  that compiles defines, or one whose file's runtime references name a
+  stale module. Export references wait for the export cycles
+  (`export_cycle/3`).
 
   `{:cold, reason}`, as only a cold run can say what the change does, for a
-  path that is no source and no external resource, or a file to compile
-  that defines one of `replaced` (the modules the server can't put back as
-  they were at its start).
+  path that is no source and no external resource, or as `refusal/3` says.
   """
   def files(%{sources: sources, externals: externals} = manifest, changed, replaced) do
     touched = Map.new(changed, &{&1, sources_touched(&1, sources, externals)})
 
     case Enum.find(changed, &(touched[&1] == [])) do
-      nil -> changed |> Enum.flat_map(&touched[&1]) |> Enum.uniq() |> plan(manifest, replaced)
-      path -> {:cold, "#{path} is not a source mix compiles"}
+      nil ->
+        changed |> Enum.flat_map(&touched[&1]) |> Enum.uniq() |> first_cycle(manifest, replaced)
+
+      path ->
+        {:cold, "#{path} is not a source mix compiles"}
     end
   end
 
   @doc """
+  The files an export cycle compiles once the files of `compiled` have:
+  every other file whose export references name one of `stale_exports`,
+  with its compile dependents as `files/3` finds them, sorted.
+  """
+  def export_cycle(manifest, compiled, stale_exports) do
+    cycle = %{compile: MapSet.new(), stale: MapSet.new(), stale_exports: stale_exports}
+
+    manifest
+    |> stale_entries(cycle, compiled)
+    |> Enum.sort()
+  end
+
+  @doc """
+  `{:cold, reason}` when one of `files` defines a module of `replaced`, one
+  the server can't put back as it was at its start; `:ok` otherwise.
+  """
+  def refusal(manifest, files, replaced) do
+    case Enum.find(modules(manifest, files), &MapSet.member?(replaced, &1)) do
+      nil -> :ok
+      module -> {:cold, "#{inspect(module)} was not loaded from its beam at start"}
+    end
+  end
+
+  @doc "The modules the manifest says `files` define."
+  def modules(%{sources: sources}, files),
+    do: for(file <- files, module <- sources[file].modules, do: module)
+
+  @doc """
   The modules mix checks again, without recompiling them, once `compiled`
-  are compiled: those of each file whose runtime references name one of
-  `compiled`, but `compiled` themselves. Mix checks export dependents too,
-  but every file with an export reference to a stale module compiles.
+  are compiled: those of each file whose export or runtime references name
+  one of `compiled`, but `compiled` themselves (mix/compilers/elixir.ex
+  lines 1245-1246).
   """
   def checked_again(%{sources: sources}, compiled) do
     compiled = MapSet.new(compiled)
@@ -179,7 +204,7 @@ defmodule BreakServer.Plan do
   The warnings mix stored for the files a compile leaves alone, which it
   prints again after each compile: every file's but those of `files`, the
   files compiled, and without the runtime ones of a file checked again,
-  which that check prints anew.
+  which that check prints anew (mix/compilers/elixir.ex line 1251).
   """
   def stored_warnings(%{sources: sources}, files, compiled) do
     compiled = MapSet.new(compiled)
@@ -194,40 +219,68 @@ defmodule BreakServer.Plan do
   end
 
   defp checked_again?(source, compiled),
-    do: Enum.any?(source.runtime, &MapSet.member?(compiled, &1))
+    do: names_any?(source.export, compiled) or names_any?(source.runtime, compiled)
 
   defp sources_touched(path, sources, externals) do
     itself = if Map.has_key?(sources, path), do: [path], else: []
     itself ++ Map.get(externals, path, [])
   end
 
-  defp plan(changed, %{sources: sources} = manifest, replaced) do
-    stale = stale_modules(changed, manifest)
-    readers = Enum.sort(for {file, source} <- sources, reads?(source, stale), do: file) -- changed
-    files = changed ++ readers
+  # Mix starts its compile with no stale export, so no export reference
+  # counts in the first cycle (mix/compilers/elixir.ex line 165, with no
+  # dependency and no source removed).
+  defp first_cycle(changed, manifest, replaced) do
+    cycle = %{
+      compile: MapSet.new(changed),
+      stale: MapSet.new(modules(manifest, changed)),
+      stale_exports: MapSet.new()
+    }
 
-    with :ok <- none_replaced(files, sources, replaced), do: {:ok, files}
+    readers = manifest |> stale_entries(cycle, MapSet.new()) |> MapSet.difference(cycle.compile)
+    files = changed ++ Enum.sort(readers)
+
+    with :ok <- refusal(manifest, files, replaced), do: {:ok, files}
   end
 
-  # Mix's closure, with export references always counted: a file that
-  # references a stale module makes every module it defines stale.
-  defp stale_modules(changed, %{sources: sources, dependents: dependents}) do
-    changed
-    |> Enum.flat_map(&sources[&1].modules)
-    |> :digraph_utils.reachable(dependents)
-    |> MapSet.new()
+  # Mix's remove_stale_entries and remove_stale_entry (mix/compilers/
+  # elixir.ex lines 595-641), per file rather than per module, over the
+  # files not in `compiled`: a file compiles when its compile references
+  # name a stale module, or its export references a stale export, and its
+  # modules go stale; a file whose runtime references name a stale module
+  # only makes its modules stale. To a fixed point; the files to compile.
+  defp stale_entries(%{sources: sources} = manifest, cycle, compiled) do
+    next =
+      sources
+      |> Map.drop(Enum.to_list(compiled))
+      |> Enum.reduce(cycle, &stale_entry/2)
+
+    if MapSet.size(next.compile) == MapSet.size(cycle.compile) and
+         MapSet.size(next.stale) == MapSet.size(cycle.stale),
+       do: next.compile,
+       else: stale_entries(manifest, next, compiled)
   end
 
-  # Whether the source's compile or export references name one of `modules`.
-  defp reads?(%{compile: compile, export: export}, modules),
-    do: Enum.any?(compile ++ export, &MapSet.member?(modules, &1))
+  defp stale_entry({file, source}, cycle) do
+    cond do
+      MapSet.member?(cycle.compile, file) ->
+        cycle
 
-  defp none_replaced(files, sources, replaced) do
-    case Enum.find(Enum.flat_map(files, &sources[&1].modules), &MapSet.member?(replaced, &1)) do
-      nil -> :ok
-      module -> {:cold, "#{inspect(module)} was not loaded from its beam at start"}
+      names_any?(source.compile, cycle.stale) or names_any?(source.export, cycle.stale_exports) ->
+        %{
+          cycle
+          | compile: MapSet.put(cycle.compile, file),
+            stale: Enum.into(source.modules, cycle.stale)
+        }
+
+      names_any?(source.runtime, cycle.stale) ->
+        %{cycle | stale: Enum.into(source.modules, cycle.stale)}
+
+      true ->
+        cycle
     end
   end
+
+  defp names_any?(references, modules), do: Enum.any?(references, &MapSet.member?(modules, &1))
 end
 
 defmodule BreakServer.Restore do
@@ -412,12 +465,17 @@ defmodule BreakServer do
     recheck = fn -> {:runtime, recheck_paths(start.manifest, before.modules), []} end
 
     try do
-      with {:ok, warnings} <- compile(files, start, recheck),
-           :ok <- print_stored_warnings(start.manifest, files, before.modules),
+      with {:ok, warnings, compiled} <- compile(files, start, recheck),
+           :ok <- print_stored_warnings(start.manifest, compiled, before.modules),
            :ok <- fail_on_warnings(warnings, start.warnings_as_errors) do
         run_tests(tests)
       else
-        :error -> 1
+        :error ->
+          1
+
+        {:cold, reason} ->
+          IO.puts(reason)
+          "cold"
       end
     after
       # A file required again finds its modules gone.
@@ -427,32 +485,44 @@ defmodule BreakServer do
   end
 
   # One compile, as mix's: the app's shadow ebin takes the real one's place
-  # on the code path and the modules of the files to compile are unloaded,
-  # so a file that needs one of them waits in the compiler for its new
-  # definition, as under mix, which deletes their beams. The last cycle puts
-  # the real ebin back before the re-check: its type check reads the
-  # signatures of the modules this request didn't compile from their beams
-  # (module/parallel_checker.ex lines 426-443). `{:ok, warnings}`, the
-  # compile's and the re-check's; :error once a file fails: the compiler
-  # has printed its error.
-  defp compile([], _start, _recheck), do: {:ok, []}
+  # on the code path and the modules of each cycle's files are unloaded, so
+  # a file that needs one of them waits in the compiler for its new
+  # definition, as under mix, which deletes their beams. After the first
+  # cycle come mix's export cycles (`each_cycle/3`). The last cycle puts the
+  # real ebin back before the re-check: its type check reads the signatures
+  # of the modules this request didn't compile from their beams
+  # (module/parallel_checker.ex lines 426-443). `{:ok, warnings, files}`,
+  # the compile's and the re-check's warnings and every cycle's files;
+  # :error once a file fails: the compiler has printed its error;
+  # `{:cold, reason}` when a cycle stopped the compile.
+  defp compile([], _start, _recheck), do: {:ok, [], []}
 
-  defp compile(files, %{manifest: manifest, ebins: ebins}, recheck) do
-    each_cycle = fn ->
-      switch_ebin(ebins.app, ebins.real)
-      recheck.()
-    end
+  defp compile(files, %{manifest: manifest, ebins: ebins} = start, recheck) do
+    {:ok, cycles} =
+      Agent.start_link(fn ->
+        %{
+          compiled: MapSet.new(files),
+          stale_exports: MapSet.new(Plan.modules(manifest, files)),
+          export_cycle_modules: MapSet.new(),
+          cold: nil
+        }
+      end)
 
-    options = [return_diagnostics: true, each_cycle: each_cycle]
+    options = [
+      return_diagnostics: true,
+      each_module: fn _file, module, _binary -> each_module(cycles, manifest, module) end,
+      each_cycle: fn -> each_cycle(cycles, start, recheck) end
+    ]
+
     previous = Code.compiler_options(request_compiler_options())
 
     try do
       switch_ebin(ebins.app, ebins.shadow)
-      unload(for file <- files, module <- manifest.sources[file].modules, do: module)
+      unload(Plan.modules(manifest, files))
 
       case Kernel.ParallelCompiler.compile(files, options) do
         {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
-          {:ok, compile ++ runtime}
+          compiled_or_cold(Agent.get(cycles, & &1), compile ++ runtime)
 
         {:error, _errors, _diagnostics} ->
           :error
@@ -462,7 +532,85 @@ defmodule BreakServer do
       # failed or raised; a second switch changes nothing.
       switch_ebin(ebins.app, ebins.real)
       Code.compiler_options(previous)
+      Agent.stop(cycles)
     end
+  end
+
+  defp compiled_or_cold(%{cold: nil, compiled: compiled}, warnings),
+    do: {:ok, warnings, MapSet.to_list(compiled)}
+
+  defp compiled_or_cold(%{cold: reason}, _warnings), do: {:cold, reason}
+
+  # Mix's each_module (mix/compilers/elixir.ex lines 1315-1322): a module
+  # compiled with the exports its manifest record holds, or with no record,
+  # is no stale export. Mix 1.20.4 drops the stale exports of a later cycle
+  # (line 1206), so one an export cycle compiled with other exports stops
+  # the compile, as only a cold run can say what follows.
+  defp each_module(cycles, manifest, module) do
+    exports = Module.get_attribute(module, :exports_md5)
+
+    Agent.update(cycles, &compiled_module(&1, module, Map.get(manifest.exports, module), exports))
+  end
+
+  defp compiled_module(cycles, module, recorded, exports)
+       when recorded == nil or recorded == exports,
+       do: %{cycles | stale_exports: MapSet.delete(cycles.stale_exports, module)}
+
+  defp compiled_module(%{cold: nil} = cycles, module, _recorded, _exports) do
+    if MapSet.member?(cycles.export_cycle_modules, module),
+      do: %{cycles | cold: "#{inspect(module)} changed its exports in an export cycle"},
+      else: cycles
+  end
+
+  defp compiled_module(cycles, _module, _recorded, _exports), do: cycles
+
+  # Mix's each_cycle (mix/compilers/elixir.ex lines 1164-1214): the files
+  # not compiled yet whose export references name a stale export compile
+  # next, with their compile dependents. Once none is left, the real ebin
+  # goes back and the closing check runs. A stop puts the ebin back too,
+  # and checks nothing.
+  defp each_cycle(cycles, %{manifest: manifest} = start, recheck) do
+    case Agent.get(cycles, & &1) do
+      %{cold: nil, compiled: compiled, stale_exports: stale_exports} ->
+        manifest
+        |> Plan.export_cycle(compiled, stale_exports)
+        |> next_cycle(cycles, start, recheck)
+
+      %{cold: _reason} ->
+        stop_compile(start)
+    end
+  end
+
+  defp next_cycle([], _cycles, %{ebins: ebins}, recheck) do
+    switch_ebin(ebins.app, ebins.real)
+    recheck.()
+  end
+
+  defp next_cycle(files, cycles, %{manifest: manifest} = start, _recheck) do
+    case Plan.refusal(manifest, files, start.replaced) do
+      :ok ->
+        modules = Plan.modules(manifest, files)
+        unload(modules)
+        Agent.update(cycles, &export_cycle(&1, files, modules))
+        {:compile, files, []}
+
+      {:cold, reason} ->
+        Agent.update(cycles, &%{&1 | cold: reason})
+        stop_compile(start)
+    end
+  end
+
+  defp export_cycle(cycles, files, modules) do
+    %{
+      cycles
+      | compiled: Enum.into(files, cycles.compiled),
+        export_cycle_modules: Enum.into(modules, cycles.export_cycle_modules)
+    }
+  end
+
+  defp stop_compile(%{ebins: ebins}) do
+    switch_ebin(ebins.app, ebins.real)
+    {:runtime, [], []}
   end
 
   # Puts `ebin` in the place of the app's entry on the code path, leaving

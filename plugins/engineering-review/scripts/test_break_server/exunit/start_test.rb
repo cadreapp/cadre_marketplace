@@ -14,12 +14,16 @@ class StartTest < Minitest::Test
   def self.tuple(head, empty) = "List.to_tuple([#{head} | List.duplicate([], #{empty})])"
 
   # Each an Elixir term the manifest is overwritten with: off by one thing
-  # from the shape the server knows, an 11-tuple of 35 whose third element
-  # maps each source file to a 12-tuple tagged :source.
+  # from the shape the server knows, an 11-tuple of 35 whose second element
+  # maps each module to a 6-tuple tagged :module, and whose third maps each
+  # source file to a 12-tuple tagged :source.
   UNKNOWN_SHAPES = {
     "an older version" => "{34, %{}, %{}}",
     "too short" => "{35, %{}, %{}}",
     "version 34 at full length" => tuple("34, %{}, %{}", 8),
+    "modules not a map" => tuple("35, [], %{}", 8),
+    "a module not tagged module" => tuple("35, %{A => #{tuple(":modul", 5)}}, %{}", 8),
+    "a module one field short" => tuple("35, %{A => #{tuple(":module", 4)}}, %{}", 8),
     "sources not a map" => tuple("35, %{}, []", 8),
     "a source not tagged source" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":sauce", 11)}}), 8),
     "a source one field short" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":source", 10)}}), 8)

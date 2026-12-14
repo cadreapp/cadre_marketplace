@@ -84,6 +84,24 @@ class WarningsTest < Minitest::Test
     assert_equal :doesnt_compile, served.result, run.output
   end
 
+  # Keeper calls Source.label/0 through a variable and only matches a
+  # %Source{}: an export reference. Source keeps its exports, so Keeper
+  # doesn't compile again; mix's closing check reads it from its beam and
+  # finds `1 <> "!"`.
+  def test_with_the_flag_an_export_dependent_that_warns_at_the_check_doesnt_compile_as_cold
+    worker = server(compiled_copy, profile: "exunit_strict")
+    brk = BreakCheck::Break.new(name: "label becomes a number", file: "lib/break_fixture/exports/source.ex",
+      from: %(def label, do: "source"), to: "def label, do: 1", tests: ["test/exports_test.exs"])
+
+    served, run = classified(worker, brk, "exunit_strict")
+    cold = cold(brk, profile: "exunit_strict")
+
+    refute_includes run.output, "compiling keeper"
+    assert_equal :doesnt_compile, cold.result, cold.reason
+    assert_equal :doesnt_compile, served.result, run.output
+    assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+  end
+
   # Shape derives Inspect. Mix compiles it before consolidating protocols,
   # so cold never warns that Inspect is already consolidated.
   def test_with_the_flag_a_derived_protocol_compiles_as_cold
