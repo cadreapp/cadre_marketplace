@@ -160,23 +160,14 @@ class RestoreTest < Minitest::Test
   # reads the path the break left.
   def test_the_code_path_is_the_same_after_each_kind_of_request
     fresh_copy do |root|
-      File.write(File.join(root, "test/code_path_test.exs"), <<~EXS)
-        defmodule BreakFixture.CodePathTest do
-          use ExUnit.Case, async: true
-
-          test "prints the code path" do
-            IO.puts("ebin: " <> Mix.Project.compile_path())
-            IO.puts("code path: " <> JSON.encode!(Enum.map(:code.get_path(), &to_string/1)))
-          end
-        end
-      EXS
+      write_code_path_test(root)
       worker = server(root)
-      first = code_path(green(worker, ["test/code_path_test.exs"]))
+      first = code_path(green(worker, [CODE_PATH_TEST]))
 
       after_breaks = [["add adds one", :caught], ["add loses its parenthesis", :doesnt_compile]].map do |name, result|
         outcome = verdict(worker, fixture_break(name, file: "breaks.json"), "exunit")
         assert_equal result, outcome.result, outcome.reason
-        code_path(green(worker, ["test/code_path_test.exs"]))
+        code_path(green(worker, [CODE_PATH_TEST]))
       end
 
       [first, *after_breaks].each { |ebin, paths| assert_includes paths, ebin }
@@ -214,12 +205,6 @@ class RestoreTest < Minitest::Test
   end
 
   private
-
-  # The ebin and the code path a green run of code_path_test.exs printed.
-  def code_path(run)
-    assert_equal :passed, run.status, run.output
-    [run.output[/^ebin: (.+)$/, 1], JSON.parse(run.output[/^code path: (.+)$/, 1])]
-  end
 
   # The `extra module` break with `prefix` put before calc.ex's module.
   def extra_module(prefix)

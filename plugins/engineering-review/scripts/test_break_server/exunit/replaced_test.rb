@@ -109,8 +109,4 @@ class ReplacedTest < Minitest::Test
       assert_includes gone.output, "cannot put BreakFixture.Helped back: it was compiled in memory and is gone"
     end
   end
-
-  private
-
-  def append_to_helper(root, code) = File.write(File.join(root, "test/test_helper.exs"), code, mode: "a")
 end

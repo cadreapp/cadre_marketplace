@@ -11,7 +11,6 @@ class ExportCycleTest < Minitest::Test
   CHAIN_B = "lib/break_fixture/exports/chain_b.ex".freeze
   CHAIN_C = "lib/break_fixture/exports/chain_c.ex".freeze
   COMPILING_KEEPER = "compiling keeper".freeze
-  CODE_PATH_TEST = "test/code_path_test.exs".freeze
 
   # Every other test here depends on these references.
   def test_the_fixtures_hold_only_export_references
@@ -167,25 +166,4 @@ class ExportCycleTest < Minitest::Test
     assert_predicate status, :success?, output
     JSON.parse(output[/^references: (.+)$/, 1])
   end
-
-  def write_code_path_test(root)
-    File.write(File.join(root, CODE_PATH_TEST), <<~EXS)
-      defmodule BreakFixture.CodePathTest do
-        use ExUnit.Case, async: true
-
-        test "prints the code path" do
-          IO.puts("ebin: " <> Mix.Project.compile_path())
-          IO.puts("code path: " <> JSON.encode!(Enum.map(:code.get_path(), &to_string/1)))
-        end
-      end
-    EXS
-  end
-
-  # The ebin and the code path a green run of code_path_test.exs printed.
-  def code_path(run)
-    assert_equal :passed, run.status, run.output
-    [run.output[/^ebin: (.+)$/, 1], JSON.parse(run.output[/^code path: (.+)$/, 1])]
-  end
-
-  def append_to_helper(root, code) = File.write(File.join(root, "test/test_helper.exs"), code, mode: "a")
 end

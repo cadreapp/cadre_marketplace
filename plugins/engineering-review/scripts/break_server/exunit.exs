@@ -712,7 +712,7 @@ defmodule BreakServer do
       :ok ->
         modules = Plan.modules(manifest, files)
         unload(modules)
-        Agent.update(cycles, &export_cycle(&1, files, modules))
+        Agent.update(cycles, &record_export_cycle(&1, files, modules))
         {:compile, files, []}
 
       {:cold, reason} ->
@@ -721,7 +721,7 @@ defmodule BreakServer do
     end
   end
 
-  defp export_cycle(cycles, files, modules) do
+  defp record_export_cycle(cycles, files, modules) do
     %{
       cycles
       | compiled: Enum.into(files, cycles.compiled),
