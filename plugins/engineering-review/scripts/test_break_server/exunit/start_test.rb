@@ -129,6 +129,23 @@ class StartTest < Minitest::Test
     end
   end
 
+  # The crash escapes `main`; the server's shadow lives under its TMPDIR.
+  def test_a_request_that_isnt_json_ends_it_and_removes_its_shadow
+    Dir.mktmpdir("exunit_tmp") do |tmp|
+      with_raw_server(compiled_copy, "TMPDIR" => tmp) do |process|
+        assert_includes lines_until(process) { _1.chomp == READY }, READY
+        shadows = Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
+
+        process.stdin.write("not json\n")
+
+        assert process.wait_for_end(30), "the output did not end within 30 s of the request"
+        assert_equal 1, process.kill&.exitstatus
+        assert_equal 1, shadows.size, "no shadow under #{tmp} while the server ran"
+        assert_empty Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
+      end
+    end
+  end
+
   def test_it_ends_when_stdin_closes_while_it_starts
     with_raw_server(compiled_copy, "BREAK_FIXTURE_SLOW_HELPER" => "1") do |process|
       assert_includes lines_until(process) { _1 == "helper loading\n" }, "helper loading"

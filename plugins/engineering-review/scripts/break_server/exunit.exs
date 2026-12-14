@@ -446,7 +446,15 @@ defmodule BreakServer do
 
   @failed_on_warnings "Compilation failed due to warnings while using the --warnings-as-errors option"
 
+  # A crash, such as a request that isn't JSON, removes the shadow on its
+  # way out; a halt removes it first.
   def main(argv) do
+    serve(argv)
+  after
+    BreakServer.Shadow.remove()
+  end
+
+  defp serve(argv) do
     with :ok <- check_arguments(argv),
          {:ok, manifest} <-
            Manifest.load(Path.join(Mix.Project.manifest_path(), "compile.elixir")),
@@ -454,10 +462,7 @@ defmodule BreakServer do
       IO.puts("@@break-check ready")
       loop(start)
     else
-      {:error, message} ->
-        IO.puts(:stderr, message)
-        BreakServer.Shadow.remove()
-        System.halt(1)
+      {:error, message} -> die(message)
     end
   end
 
@@ -840,7 +845,8 @@ defmodule BreakServer do
     end
   end
 
-  # A death: the runner reruns the request cold.
+  # Exit 1, saying why. After ready, a death: the runner reruns the request
+  # cold.
   defp die(message) do
     IO.puts(:stderr, message)
     BreakServer.Shadow.remove()
