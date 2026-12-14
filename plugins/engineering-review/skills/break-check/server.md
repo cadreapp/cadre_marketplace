@@ -111,19 +111,30 @@ Done when the kit exits 0 on a copy of the fixture. It exits 1 when a check fail
 
 A request answers `cold`, printing why, for:
 
-- a changed path mix doesn't compile, neither a manifest source nor a source's external resource: a README, `mix.exs`, config, a test file;
-- a compile cycle among the files it must compile in order, naming them;
-- a file to compile that defines a module the test helper replaced at start, compiled in memory or loaded from other code than its beam (as `Mimic.copy` in `test_helper.exs` does), naming the module.
+- a changed path mix doesn't compile, neither a manifest source nor a source's external resource, such as a README, `mix.exs`, config or a test file: `<path> is not a source mix compiles`;
+- a module set unlike mix's: a file it compiles that defines a module the manifest doesn't list for it, no longer defines one it lists, or defines one another file also defines: `<file> defines other modules than mix built: [<added>] added, [<gone>] gone`;
+- a protocol file to compile, whose consolidation a request can't redo: `<file> defines a protocol`. A protocol implementation is served;
+- an export change two levels deep: a module an export cycle recompiled whose exports changed too, which mix 1.20.4 follows no further: `<Module> changed its exports in an export cycle`;
+- a file to compile, in any cycle, that defines a module the test helper replaced at start, compiled in memory or loaded from other code than its beam (as `Mimic.copy` in `test_helper.exs` does): `<Module> was not loaded from its beam at start`.
 
-It compiles under the project's `elixirc_options`, as mix does, and recompiles at least what mix would: the changed files, and every file with a compile or export reference to a stale module, a module going stale when its file references a changed or stale one through any compile, export or runtime reference. A file compiles after any file its compile-time code reaches through runtime calls. It checks again, without recompiling, the runtime dependents mix checks again, so their warnings print as cold's.
+It recompiles what mix would, under the project's `elixirc_options`, as mix does, and with the `infer_signatures` mix compiled with, read from the manifest. First the changed files, and every file whose compile references name a stale module, a module going stale when its file compiles or its runtime references name a stale one. Then, cycle by cycle as mix's, every file whose export references name a module whose exports changed, with what its compile reaches by the same rule. All of it is one compile that waits as mix's does: the modules each cycle recompiles are unloaded, and while files compile the app's entry on the code path points at a shadow `ebin` under `$TMPDIR` that holds only the app's `.app` file, so a file that needs one of those modules waits for its new definition, in whatever order the files reach each other. A wait no file can end is mix's deadlock error, answered `1`. It then checks again, without recompiling, the export and runtime dependents mix checks again, so their warnings print as cold's. It loads every module of the app's `ebin` at start, those compiled from Erlang sources included, as none can load while the shadow stands in.
 
-It exits, a death the runner reruns cold, when it can't put a module back: a beam that won't load, an md5 unlike the start's, a module the test helper compiled in memory that changed or is gone.
+It exits, a death the runner reruns cold, when:
+
+- it can't put a module back: a beam that won't load, an md5 unlike the start's, a module the test helper compiled in memory that changed or is gone (`cannot put <Module> back: <reason>`);
+- an app process is gone during the compile, one under the app's supervisor, walked down, before the compile and no longer alive after it: `<path of child ids> died during the compile`;
+- a supervisor of that walk doesn't answer `which_children` within 5 s: `the supervisor at <path> did not answer which_children`;
+- a telemetry handler is detached during the compile, attached before it and gone after it, as the library detaches a handler that raises: `telemetry handler <id> detached during the compile`. It checks only when the app has started `:telemetry`.
+
+A cold run, compiling before the app starts, never meets those last three.
 
 Its output differs from a cold run's in lines no verdict reads: a warning's location line names the app and its version, such as `(break_fixture 0.1.0)`, since the app is loaded; a test file that doesn't compile prints no `Running ExUnit with seed` line before its error; the `Running ExUnit` line shows the `max_cases` a test file's own `ExUnit.configure` sets; and a test file that redefines a module the request compiled warns `redefining module` with `(current version defined in memory)`, where cold names the beam it loaded the module from.
 
 After each request it puts back the modules the request changed and the env of every application loaded at its start, as the test helper left them. Its limits:
 
 - It resets nothing else a request leaves behind: `:persistent_term`, `Logger.configure`, the env of an application not loaded at the server's start, ETS tables and process state of the app and its dependencies (such as Mimic's record of the modules it copied), a module mix didn't build that a test loads from a file other than its own beam (`:code.load_binary/3`). Such a leak reaches the next request. It can turn a closing run or a baseline red, which sends that chunk's breaks cold; it can also make a break read `caught` that a cold run doesn't catch, and the closing run, which passes, records the proof. Run `--cold` on a suite whose tests leave such state set.
-- It reads the manifest once at start, so a reference a break itself adds doesn't order the compile: a file whose compile-time code reaches another only through that new reference can compile before it.
 - A repository's `test --warnings-as-errors` alias isn't mirrored: the server requires test files without it, so a break that only makes a test file warn answers `0` where cold exits 1. It reads `NOT CAUGHT` on the server and reruns cold.
-- An implementation a break adds for a protocol consolidated at start goes unused, as the start's dispatch doesn't list it: the break reads `NOT CAUGHT` on the server and reruns cold. An implementation the start's dispatch lists, recompiled, is used.
+- While files compile, `Application.app_dir` and `:code.priv_dir` give the shadow's path. A file read through them is the real one, as the shadow links every other entry of the app's folder, but a module that stores the path string at compile time holds another string than cold's.
+- A process that ends normally during a compile counts as a death, as does a supervisor busy for more than 5 s: an app with short-lived supervised tasks reruns cold more often.
+- A process gone during the compile that is still in `terminate/2` when the check runs reads as alive, so that death is missed.
+- A server killed with SIGKILL leaves its shadow folder, `break_server_<OS pid>` under `$TMPDIR`, until a server with the same OS pid starts.

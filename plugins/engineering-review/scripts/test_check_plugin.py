@@ -2157,12 +2157,19 @@ class BreakCheckTest(unittest.TestCase):
         for text in ('"{scripts}/break_server/exunit.exs"', '"MIX_ENV": "test"', "`mix do cadre.claim_test_database + ash.setup + run",
                      "`--warnings-as-errors`", "`compile: \"compile --warnings-as-errors\"`", "`elixirc_options`",
                      "`Compilation failed due to warnings while using the --warnings-as-errors option`", "Elixir 1.20", "naming the Elixir version",
-                     "an uncaught exception and a stack trace", "`_build`", "its requests never write it", "make the profile's `compile_error` match that line", "`exunit_strict`", "Anything else after the script, as an argument, exits before ready", "compile cycle", "`Mimic.copy`", "a beam that won't load", "an md5 unlike the start's",
-                     "`Running ExUnit with seed`", "`(current version defined in memory)`", "ETS", "`:persistent_term`", "the env of an application not loaded at the server's start", "the env of every application loaded at its start", "make a break read `caught` that a cold run doesn't catch", "a protocol consolidated at start", "`test --warnings-as-errors` alias", "as when its `@on_load` fails, exits before ready, naming it", "under the project's `elixirc_options`, as mix does", "reads the manifest once at start", "every file with a compile or export reference to a stale module", "the runtime dependents mix checks again"):
+                     "an uncaught exception and a stack trace", "`_build`", "its requests never write it", "make the profile's `compile_error` match that line", "`exunit_strict`", "Anything else after the script, as an argument, exits before ready", "`Mimic.copy`", "a beam that won't load", "an md5 unlike the start's",
+                     "`Running ExUnit with seed`", "`(current version defined in memory)`", "ETS", "`:persistent_term`", "the env of an application not loaded at the server's start", "the env of every application loaded at its start", "make a break read `caught` that a cold run doesn't catch", "`test --warnings-as-errors` alias", "as when its `@on_load` fails, exits before ready, naming it", "under the project's `elixirc_options`, as mix does",
+                     "a module set unlike mix's", "defines other modules than mix built", "defines a protocol`", "A protocol implementation is served",
+                     "an export change two levels deep", "changed its exports in an export cycle`", "was not loaded from its beam at start`",
+                     "It recompiles what mix would", "with the `infer_signatures` mix compiled with", "one compile that waits as mix's does", "a shadow `ebin`",
+                     "mix's deadlock error", "the export and runtime dependents mix checks again", "every module of the app's `ebin` at start",
+                     "an app process is gone during the compile", "died during the compile`", "did not answer which_children`",
+                     "a telemetry handler is detached during the compile", "detached during the compile`", "only when the app has started `:telemetry`",
+                     "the shadow's path", "SIGKILL", "`terminate/2`", "ends normally during a compile counts as a death"):
             self.assertIn(text, server)
-        for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile"):
+        for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile", "a module set unlike mix's"):
             self.assertIn(text, contract)
-        for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "warnings", "stored_warnings", "kit",
+        for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "export_cycle", "processes", "warnings", "stored_warnings", "kit",
                      "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold"):
             self.assertIn(f"`{test}_test.rb`", contract)
 
