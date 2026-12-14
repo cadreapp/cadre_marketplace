@@ -8,6 +8,8 @@ class RestoreTest < Minitest::Test
 
   EBIN = "_build/test/lib/break_fixture/ebin".freeze
   CALC_BEAM = "#{EBIN}/Elixir.BreakFixture.Calc.beam".freeze
+  MADE = "lib/break_fixture/made.ex".freeze
+  MADE_CREATE = %(Module.create(BreakFixture.Made, quote(do: def(value, do: 1)), file: "elsewhere.ex", line: 1)).freeze
 
   def test_after_a_caught_break_a_green_request_passes
     worker = server(compiled_copy)
@@ -130,27 +132,35 @@ class RestoreTest < Minitest::Test
   # compile that then fails: nothing but memory says the request changed it.
   def test_a_module_built_under_another_file_is_put_back
     fresh_copy do |root|
-      made = "lib/break_fixture/made.ex"
-      create = %(Module.create(BreakFixture.Made, quote(do: def(value, do: 1)), file: "elsewhere.ex", line: 1))
-      compile(root) do
-        File.write(File.join(root, made), "#{create}\n")
-        File.write(File.join(root, "test/made_test.exs"), <<~EXS)
-          defmodule BreakFixture.MadeTest do
-            use ExUnit.Case, async: true
-
-            test "value is one", do: assert(BreakFixture.Made.value() == 1)
-          end
-        EXS
-      end
+      compile(root) { add_made(root) }
       worker = server(root)
-      brk = BreakCheck::Break.new(name: "made grows and fails", file: made, from: create,
-        to: "#{create.sub("do: 1", "do: 10")}\n\nBreakFixture.Nope.call()", tests: ["test/made_test.exs"])
+      brk = BreakCheck::Break.new(name: "made grows and fails", file: MADE, from: MADE_CREATE,
+        to: "#{MADE_CREATE.sub("do: 1", "do: 10")}\n\nBreakFixture.Nope.call()", tests: ["test/made_test.exs"])
 
       outcome = verdict(worker, brk, "exunit")
 
       assert_equal :doesnt_compile, outcome.result, outcome.reason
       after = green(worker, ["test/made_test.exs"])
       assert_equal :passed, after.status, after.output
+    end
+  end
+
+  # The compiler names the file it compiles, not the module's `file:`, so
+  # Made is the module mix built from made.ex.
+  def test_a_break_of_a_module_built_under_another_file_is_served
+    brk = BreakCheck::Break.new(name: "made grows", file: MADE, from: MADE_CREATE,
+      to: MADE_CREATE.sub("do: 1", "do: 10"), tests: ["test/made_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_made(root) } }
+
+        served = verdict(server(served_root), brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
     end
   end
 
@@ -204,6 +214,18 @@ class RestoreTest < Minitest::Test
   end
 
   private
+
+  # made.ex creates Made under another file's name.
+  def add_made(root)
+    File.write(File.join(root, MADE), "#{MADE_CREATE}\n")
+    File.write(File.join(root, "test/made_test.exs"), <<~EXS)
+      defmodule BreakFixture.MadeTest do
+        use ExUnit.Case, async: true
+
+        test "value is one", do: assert(BreakFixture.Made.value() == 1)
+      end
+    EXS
+  end
 
   # The `extra module` break with `prefix` put before calc.ex's module.
   def extra_module(prefix)

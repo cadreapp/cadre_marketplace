@@ -181,6 +181,37 @@ class ExportCycleTest < Minitest::Test
     end
   end
 
+  # Twin matches a %Source{}, and its file defines Twin.Extra only when
+  # Source has an `extra` field. Source's new field starts the export cycle
+  # that compiles Twin, and the file then defines a module mix didn't build.
+  def test_a_module_an_export_cycle_adds_answers_cold
+    fresh_copy do |root|
+      twin = "lib/break_fixture/exports/twin.ex"
+      compile(root) do
+        File.write(File.join(root, twin), <<~EX)
+          defmodule BreakFixture.Exports.Twin do
+            def source?(term), do: match?(%BreakFixture.Exports.Source{}, term)
+          end
+
+          # Through a variable, so no compile reference to Source.
+          source = :"Elixir.BreakFixture.Exports.Source"
+
+          if Map.has_key?(source.__struct__(), :extra) do
+            defmodule BreakFixture.Exports.Twin.Extra, do: def(value, do: 1)
+          end
+        EX
+      end
+      worker = server(root)
+
+      run = broken_run(worker, fixture_break("source gains a field", file: "more_breaks.json"))
+      after = green(worker, ["test/exports_test.exs"])
+
+      assert_equal :cold, run.status, run.output
+      assert_includes run.output, "#{twin} defines other modules than mix built: [BreakFixture.Exports.Twin.Extra] added, [] gone"
+      assert_equal :passed, after.status, after.output
+    end
+  end
+
   private
 
   def add_builder(root)
