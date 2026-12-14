@@ -212,7 +212,123 @@ class ExportCycleTest < Minitest::Test
     end
   end
 
+  # ChainB2 builds its struct from ChainA's as ChainB does: both change their
+  # exports in the one export cycle ChainA's new field starts. The first
+  # change the server meets stops the compile, and its reason stands.
+  def test_two_export_changes_in_one_cycle_answer_cold_with_the_first_reason
+    fresh_copy do |root|
+      compile(root) do
+        File.write(File.join(root, "lib/break_fixture/exports/chain_b2.ex"), <<~EX)
+          defmodule BreakFixture.Exports.ChainB2 do
+            # The call goes through a variable, so no compile reference.
+            chain_a = :"Elixir.BreakFixture.Exports.ChainA"
+            defstruct chain_a.__struct__() |> Map.from_struct() |> Map.to_list()
+
+            def a?(term), do: match?(%BreakFixture.Exports.ChainA{}, term)
+          end
+        EX
+      end
+      worker = server(root)
+
+      run = broken_run(worker, fixture_break("chain a gains a field", file: "more_breaks.json"))
+
+      assert_equal :cold, run.status, run.output
+      assert_match(/^BreakFixture\.Exports\.ChainB2? changed its exports in an export cycle$/, run.output)
+    end
+  end
+
+  # Fields matches a %Source{}, and reads Source's keys at compile time
+  # through a variable: an export reference, no compile one. FieldsReader
+  # reads Fields at compile time, so it compiles in the export cycle
+  # Source's new field starts, beside Fields, and waits for the new Fields,
+  # whose body sleeps first.
+  def test_a_file_in_an_export_cycle_waits_for_the_modules_that_cycle_compiles
+    brk = fixture_break("source gains a field", file: "more_breaks.json").with(tests: ["test/fields_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_fields(root) } }
+        worker = server(served_root)
+
+        served = verdict(worker, brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :not_caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
+    end
+  end
+
+  # ChainA, compiled before the stop ChainB makes, passes an atom to
+  # Calc.add/2. The type check after the stop reads Calc from its beam, so
+  # it warns as cold does.
+  def test_the_type_check_after_a_stop_reads_the_modules_it_did_not_compile
+    worker = server(compiled_copy)
+    brk = fixture_break("chain a gains a field", file: "more_breaks.json")
+    brk = brk.with(to: "#{brk.to}\n\n  def total, do: BreakFixture.Calc.add(:one, 2)")
+
+    run = broken_run(worker, brk)
+
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "BreakFixture.Exports.ChainB changed its exports in an export cycle"
+    assert_includes run.output, "incompatible types given to BreakFixture.Calc.add/2"
+  end
+
+  # ChainCaller calls a function ChainA lacks, at runtime: mix closes a
+  # compile of ChainA by checking ChainCaller again, which warns. A stop
+  # checks nothing.
+  def test_a_stop_checks_no_dependent_again
+    fresh_copy do |root|
+      compile(root) do
+        File.write(File.join(root, "lib/break_fixture/exports/chain_caller.ex"), <<~EX)
+          defmodule BreakFixture.Exports.ChainCaller do
+            def missing, do: BreakFixture.Exports.ChainA.missing()
+          end
+        EX
+      end
+      worker = server(root)
+
+      run = broken_run(worker, fixture_break("chain a gains a field", file: "more_breaks.json"))
+
+      assert_equal :cold, run.status, run.output
+      assert_includes run.output, "BreakFixture.Exports.ChainB changed its exports in an export cycle"
+      refute_includes run.output, "BreakFixture.Exports.ChainA.missing/0 is undefined"
+    end
+  end
+
   private
+
+  def add_fields(root)
+    File.write(File.join(root, "lib/break_fixture/exports/fields.ex"), <<~EX)
+      defmodule BreakFixture.Exports.Fields do
+        Process.sleep(500)
+
+        def source?(term), do: match?(%BreakFixture.Exports.Source{}, term)
+
+        # Through a variable, so no compile reference to Source.
+        source = :"Elixir.BreakFixture.Exports.Source"
+        @keys source.__struct__() |> Map.keys() |> Enum.sort()
+
+        def keys, do: @keys
+      end
+    EX
+    File.write(File.join(root, "lib/break_fixture/exports/fields_reader.ex"), <<~EX)
+      defmodule BreakFixture.Exports.FieldsReader do
+        @keys BreakFixture.Exports.Fields.keys()
+
+        def keys, do: @keys
+      end
+    EX
+    File.write(File.join(root, "test/fields_test.exs"), <<~EXS)
+      defmodule BreakFixture.FieldsTest do
+        use ExUnit.Case, async: true
+
+        test "the reader read the fields as they are" do
+          assert BreakFixture.Exports.FieldsReader.keys() == BreakFixture.Exports.Fields.keys()
+        end
+      end
+    EXS
+  end
 
   def add_builder(root)
     File.write(File.join(root, BUILDER), <<~EX)

@@ -13,6 +13,12 @@ class StartTest < Minitest::Test
   # empty lists.
   def self.tuple(head, empty) = "List.to_tuple([#{head} | List.duplicate([], #{empty})])"
 
+  # The Elixir code of an 11-tuple manifest: `version`, `modules` and
+  # `sources`, then a deps config holding infer_signatures, so only those
+  # three can make its shape unknown.
+  def self.manifest(version, modules, sources) =
+    "{#{version}, #{modules}, #{sources}, [], [], [], [], %{infer_signatures: [:elixir]}, [], [], []}"
+
   # Each an Elixir term the manifest is overwritten with: off by one thing
   # from the shape the server knows, an 11-tuple of 35 whose second element
   # maps each module to a 6-tuple tagged :module, and whose third maps each
@@ -20,13 +26,13 @@ class StartTest < Minitest::Test
   UNKNOWN_SHAPES = {
     "an older version" => "{34, %{}, %{}}",
     "too short" => "{35, %{}, %{}}",
-    "version 34 at full length" => tuple("34, %{}, %{}", 8),
-    "modules not a map" => tuple("35, [], %{}", 8),
-    "a module not tagged module" => tuple("35, %{A => #{tuple(":modul", 5)}}, %{}", 8),
-    "a module one field short" => tuple("35, %{A => #{tuple(":module", 4)}}, %{}", 8),
-    "sources not a map" => tuple("35, %{}, []", 8),
-    "a source not tagged source" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":sauce", 11)}}), 8),
-    "a source one field short" => tuple(%(35, %{}, %{"lib/a.ex" => #{tuple(":source", 10)}}), 8),
+    "version 34 at full length" => manifest(34, "%{}", "%{}"),
+    "modules not a map" => manifest(35, "[]", "%{}"),
+    "a module not tagged module" => manifest(35, "%{A => #{tuple(":modul", 5)}}", "%{}"),
+    "a module one field short" => manifest(35, "%{A => #{tuple(":module", 4)}}", "%{}"),
+    "sources not a map" => manifest(35, "%{}", "[]"),
+    "a source not tagged source" => manifest(35, "%{}", %(%{"lib/a.ex" => #{tuple(":sauce", 11)}})),
+    "a source one field short" => manifest(35, "%{}", %(%{"lib/a.ex" => #{tuple(":source", 10)}})),
     "no infer_signatures in the deps config" => "List.to_tuple([35, %{}, %{}, [], [], [], [], %{}, [], [], []])"
   }.freeze
 
@@ -115,24 +121,30 @@ class StartTest < Minitest::Test
     refute_match(/max_cases: 1$/, calc.output)
   end
 
-  def test_it_ends_on_eof_between_requests
-    with_raw_server(compiled_copy) do |process|
-      assert_includes lines_until(process) { _1.chomp == READY }, READY
-      id = "0123456789abcdef"
-      process.stdin.write(%({"id": "#{id}", "tests": ["test/calc_test.exs"], "changed": []}\n))
-      done = lines_until(process) { DONE.match(_1.chomp)&.[](1) == id }
-      assert_match(/@@break-check done #{id} 0$/, done)
+  # The server's shadow lives under its TMPDIR, and goes before the output ends.
+  def test_it_ends_on_eof_between_requests_and_removes_its_shadow
+    Dir.mktmpdir("exunit_tmp") do |tmp|
+      with_raw_server(compiled_copy, env: {"TMPDIR" => tmp}) do |process|
+        assert_includes lines_until(process) { _1.chomp == READY }, READY
+        shadows = Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
+        id = "0123456789abcdef"
+        process.stdin.write(%({"id": "#{id}", "tests": ["test/calc_test.exs"], "changed": []}\n))
+        done = lines_until(process) { DONE.match(_1.chomp)&.[](1) == id }
+        assert_match(/@@break-check done #{id} 0$/, done)
 
-      process.stdin.close
+        process.stdin.close
 
-      assert process.wait_for_end(5), "the output did not end within 5 s of EOF"
+        assert process.wait_for_end(5), "the output did not end within 5 s of EOF"
+        assert_equal 1, shadows.size, "no shadow under #{tmp} while the server ran"
+        assert_empty Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
+      end
     end
   end
 
   # The crash escapes `main`; the server's shadow lives under its TMPDIR.
   def test_a_request_that_isnt_json_ends_it_and_removes_its_shadow
     Dir.mktmpdir("exunit_tmp") do |tmp|
-      with_raw_server(compiled_copy, "TMPDIR" => tmp) do |process|
+      with_raw_server(compiled_copy, env: {"TMPDIR" => tmp}) do |process|
         assert_includes lines_until(process) { _1.chomp == READY }, READY
         shadows = Dir.children(tmp).grep(/\Abreak_server_\d+\z/)
 
@@ -147,7 +159,7 @@ class StartTest < Minitest::Test
   end
 
   def test_it_ends_when_stdin_closes_while_it_starts
-    with_raw_server(compiled_copy, "BREAK_FIXTURE_SLOW_HELPER" => "1") do |process|
+    with_raw_server(compiled_copy, env: {"BREAK_FIXTURE_SLOW_HELPER" => "1"}) do |process|
       assert_includes lines_until(process) { _1 == "helper loading\n" }, "helper loading"
 
       process.stdin.close
@@ -169,6 +181,23 @@ class StartTest < Minitest::Test
         assert_equal 1, status.exitstatus, "#{name}: #{output}"
         assert_includes output, "unknown compile manifest shape on Elixir 1.20.4", name
         refute_includes output, READY, name
+      end
+    end
+  end
+
+  # Mix writes the .app file, but `mix run --no-start` needs none: with
+  # none, only the manifest names the app's modules.
+  def test_with_no_app_file_it_serves_the_manifests_modules
+    fresh_copy do |root|
+      File.delete(File.join(root, "_build/test/lib/break_fixture/ebin/break_fixture.app"))
+      with_raw_server(root, args: ["--no-compile", "--no-start"]) do |process|
+        assert_includes lines_until(process) { _1.chomp == READY }, READY
+        id = "0123456789abcdef"
+        process.stdin.write(%({"id": "#{id}", "tests": ["test/calc_test.exs"], "changed": []}\n))
+
+        done = lines_until(process) { DONE.match(_1.chomp)&.[](1) == id }
+
+        assert_match(/@@break-check done #{id} 0$/, done)
       end
     end
   end
@@ -200,7 +229,7 @@ class StartTest < Minitest::Test
 
   # Its stdin stays open: EOF while it starts would end it first, with 0.
   def test_a_module_that_fails_to_load_stops_it_before_ready
-    with_raw_server(compiled_copy, "BREAK_FIXTURE_ON_LOAD_FAILS" => "1") do |process|
+    with_raw_server(compiled_copy, env: {"BREAK_FIXTURE_ON_LOAD_FAILS" => "1"}) do |process|
       output = read_to_end(process)
 
       assert_equal 1, process.kill&.exitstatus, output
@@ -334,14 +363,15 @@ class StartTest < Minitest::Test
     compile_copy(root)
   end
 
-  # The server spawned on `root` with nothing between it and the test; its
-  # group is killed and reaped at the end, whatever happened.
-  def with_raw_server(root, env = {})
+  # The server spawned on `root` with nothing between it and the test, `mix
+  # run` given `args`; its group is killed and reaped at the end, whatever
+  # happened.
+  def with_raw_server(root, env: {}, args: [])
     Dir.mktmpdir("exunit_raw") do |scratch|
       children = BreakCheck::Children.new(scratch)
       process = BreakCheck::ServerProcess.new(root:, children:)
       begin
-        process.spawn([MIX_TEST.merge(env), "mix", "run", SERVER])
+        process.spawn([MIX_TEST.merge(env), "mix", "run", *args, SERVER])
         yield process
       ensure
         process.kill if process.unreaped?

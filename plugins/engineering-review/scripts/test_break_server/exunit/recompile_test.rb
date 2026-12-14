@@ -168,7 +168,50 @@ class RecompileTest < Minitest::Test
     end
   end
 
+  # FarReport reads HopTwo at compile time, which reaches HopSource at
+  # runtime through HopOne, and nothing else reads HopSource. HopTwo goes
+  # stale only once HopOne has, and FarReport compiles only once HopTwo is
+  # stale. The files come in the manifest's map order, FarReport, HopTwo,
+  # then HopOne, so the first pass over them only makes HopOne stale.
+  def test_a_reader_at_the_end_of_a_runtime_chain_is_recompiled
+    brk = BreakCheck::Break.new(name: "hop source drops vercel", file: "lib/break_fixture/hop_source.ex",
+      from: "[:fly, :vercel]", to: "[:fly]", tests: ["test/far_report_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_runtime_chain(root) } }
+
+        served = verdict(server(served_root), brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
+    end
+  end
+
   private
+
+  def add_runtime_chain(root)
+    {
+      "hop_source" => "def platforms, do: [:fly, :vercel]",
+      "hop_one" => "def platforms, do: BreakFixture.HopSource.platforms()",
+      "hop_two" => "def platforms, do: BreakFixture.HopOne.platforms()",
+      "far_report" => "@platforms BreakFixture.HopTwo.platforms()\n\n  def platforms, do: @platforms"
+    }.each do |name, body|
+      module_name = name.split("_").map(&:capitalize).join
+      File.write(File.join(root, "lib/break_fixture/#{name}.ex"), "defmodule BreakFixture.#{module_name} do\n  #{body}\nend\n")
+    end
+    File.write(File.join(root, "test/far_report_test.exs"), <<~EXS)
+      defmodule BreakFixture.FarReportTest do
+        use ExUnit.Case, async: true
+
+        test "the far report lists every platform" do
+          assert BreakFixture.FarReport.platforms() == [:fly, :vercel]
+        end
+      end
+    EXS
+  end
 
   # The copy compiled with priv/greeting.txt, PrivReader and its test.
   def priv_reader_files(root)

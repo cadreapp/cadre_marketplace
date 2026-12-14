@@ -36,11 +36,14 @@ class ProcessesTest < Minitest::Test
   end
 
   # :mute says it is a supervisor and never answers which_children. The
-  # walk gives up on it well before the request's 60 s.
-  def test_a_supervisor_that_does_not_answer_is_a_death
+  # walk gives up on it well before the request's 60 s. A request that
+  # compiles nothing walks no process, so it is served.
+  def test_a_supervisor_that_does_not_answer_is_a_death_once_a_request_compiles
     fresh_copy do |root|
       compile(root) { add_mute_app(root) }
       worker = server(root)
+      green = green(worker, ["test/calc_test.exs"])
+      assert_equal :passed, green.status, green.output
       started = BreakCheck.clock
 
       run = broken_run(worker, fixture_break("add adds one", file: "breaks.json"))
@@ -118,6 +121,24 @@ class ProcessesTest < Minitest::Test
   def test_a_telemetry_module_whose_app_is_not_started_is_served
     fresh_copy do |root|
       compile(root) { add_unstarted_telemetry_stand_in(root) }
+      worker = server(root)
+      brk = fixture_break("platforms drop vercel", file: "breaks.json")
+
+      served = verdict(worker, brk, "exunit")
+      cold = cold(brk)
+
+      assert_equal :caught, cold.result, cold.reason
+      assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+    end
+  end
+
+  # A transient child that ended normally stays in its supervisor's list
+  # with no pid: there is no process of its to watch.
+  def test_a_child_that_ended_and_has_no_pid_is_served
+    fresh_copy do |root|
+      compile(root) do
+        write_app(root, "[%{id: :done, start: {Task, :start_link, [fn -> :ok end]}, restart: :transient}]")
+      end
       worker = server(root)
       brk = fixture_break("platforms drop vercel", file: "breaks.json")
 
