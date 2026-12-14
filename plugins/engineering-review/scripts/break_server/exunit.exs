@@ -21,9 +21,42 @@ defmodule BreakServer.Stdin do
         read(main)
 
       _end_of_stdin ->
+        BreakServer.Shadow.remove()
         System.halt(0)
     end
   end
+end
+
+defmodule BreakServer.Shadow do
+  @moduledoc false
+
+  @doc """
+  Makes this server's shadow of the app's folder in `_build`, under the
+  system's tmp folder: an `ebin` that holds only the app's `.app` file,
+  and a link to each of the folder's other entries, such as `priv`. With
+  the shadow `ebin` in the real one's place on the code path, no beam of
+  the app's loads, while the app's name, so its `priv_dir` and `app_dir`,
+  still resolves. Returns the shadow `ebin`.
+  """
+  def make(app, ebin) do
+    folder = Path.join(root(), Atom.to_string(app))
+    real_folder = Path.dirname(ebin)
+    app_file = "#{app}.app"
+    File.rm_rf!(root())
+    File.mkdir_p!(Path.join(folder, "ebin"))
+    File.ln_s!(Path.join(ebin, app_file), Path.join([folder, "ebin", app_file]))
+
+    for entry <- File.ls!(real_folder),
+        entry != "ebin",
+        do: File.ln_s!(Path.join(real_folder, entry), Path.join(folder, entry))
+
+    Path.join(folder, "ebin")
+  end
+
+  @doc "Removes this server's shadow, if it made one."
+  def remove, do: File.rm_rf(root())
+
+  defp root, do: Path.join(System.tmp_dir!(), "break_server_#{System.pid()}")
 end
 
 defmodule BreakServer.Manifest do
@@ -267,6 +300,7 @@ defmodule BreakServer do
     else
       {:error, message} ->
         IO.puts(:stderr, message)
+        BreakServer.Shadow.remove()
         System.halt(1)
     end
   end
@@ -289,6 +323,9 @@ defmodule BreakServer do
   # Loads the test helper as `mix test` does, with no at-exit run, and
   # records what each request goes back to.
   defp start(manifest, warnings_as_errors) do
+    app = Mix.Project.config()[:app]
+    ebin = Mix.Project.compile_path()
+    ebins = %{app: app, real: ebin, shadow: BreakServer.Shadow.make(app, ebin)}
     # Before anything slow: a parent gone while the test helper loads ends
     # the server too. Not before the checks, whose exit 1 EOF would race.
     BreakServer.Stdin.watch(self())
@@ -301,6 +338,7 @@ defmodule BreakServer do
       {:ok,
        %{
          manifest: manifest,
+         ebins: ebins,
          md5s: md5s,
          replaced: replaced(md5s),
          warnings_as_errors: warnings_as_errors,
@@ -374,7 +412,7 @@ defmodule BreakServer do
     recheck = fn -> {:runtime, recheck_paths(start.manifest, before.modules), []} end
 
     try do
-      with {:ok, warnings} <- compile(files, start.manifest, recheck),
+      with {:ok, warnings} <- compile(files, start, recheck),
            :ok <- print_stored_warnings(start.manifest, files, before.modules),
            :ok <- fail_on_warnings(warnings, start.warnings_as_errors) do
         run_tests(tests)
@@ -388,21 +426,20 @@ defmodule BreakServer do
     end
   end
 
-  # One compile, as mix's: the modules of the files to compile are unloaded
-  # and the app's ebin is off the code path, so a file that needs one of
-  # them waits in the compiler for its new definition, as under mix, which
-  # deletes their beams. The last cycle puts the path back before the
-  # re-check: its type check reads the signatures of the modules this
-  # request didn't compile from their beams (module/parallel_checker.ex
-  # lines 426-443). `{:ok, warnings}`, the compile's and the re-check's;
-  # :error once a file fails: the compiler has printed its error.
-  defp compile([], _manifest, _recheck), do: {:ok, []}
+  # One compile, as mix's: the app's shadow ebin takes the real one's place
+  # on the code path and the modules of the files to compile are unloaded,
+  # so a file that needs one of them waits in the compiler for its new
+  # definition, as under mix, which deletes their beams. The last cycle puts
+  # the real ebin back before the re-check: its type check reads the
+  # signatures of the modules this request didn't compile from their beams
+  # (module/parallel_checker.ex lines 426-443). `{:ok, warnings}`, the
+  # compile's and the re-check's; :error once a file fails: the compiler
+  # has printed its error.
+  defp compile([], _start, _recheck), do: {:ok, []}
 
-  defp compile(files, manifest, recheck) do
-    path = :code.get_path()
-
+  defp compile(files, %{manifest: manifest, ebins: ebins}, recheck) do
     each_cycle = fn ->
-      put_path_back(path)
+      switch_ebin(ebins.app, ebins.real)
       recheck.()
     end
 
@@ -410,8 +447,8 @@ defmodule BreakServer do
     previous = Code.compiler_options(request_compiler_options())
 
     try do
+      switch_ebin(ebins.app, ebins.shadow)
       unload(for file <- files, module <- manifest.sources[file].modules, do: module)
-      true = Code.delete_path(Mix.Project.compile_path())
 
       case Kernel.ParallelCompiler.compile(files, options) do
         {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
@@ -421,10 +458,18 @@ defmodule BreakServer do
           :error
       end
     after
-      put_path_back(path)
+      # The last cycle has put the real ebin back, unless the compile
+      # failed or raised; a second switch changes nothing.
+      switch_ebin(ebins.app, ebins.real)
       Code.compiler_options(previous)
     end
   end
+
+  # Puts `ebin` in the place of the app's entry on the code path, leaving
+  # every other entry and its cache alone. Mix adds the app's ebin uncached
+  # (mix/tasks/loadpaths.ex line 77, compile.all.ex line 63).
+  defp switch_ebin(app, ebin),
+    do: true = :code.replace_path(app, String.to_charlist(ebin), :nocache)
 
   # As mix's remove_and_purge (mix/compilers/elixir.ex), which also deletes
   # the beam.
@@ -433,13 +478,6 @@ defmodule BreakServer do
       :code.purge(module)
       :code.delete(module)
     end)
-  end
-
-  # The path as it was before the compile. The last cycle has put it back
-  # unless the compile failed or raised.
-  defp put_path_back(path) do
-    if :code.get_path() != path, do: true = :code.set_path(path)
-    :ok
   end
 
   # The project's `elixirc_options` that are compiler options, as mix
@@ -493,6 +531,7 @@ defmodule BreakServer do
 
       {:leak, message} ->
         IO.puts(:stderr, message)
+        BreakServer.Shadow.remove()
         System.halt(1)
     end
   end
@@ -502,7 +541,7 @@ defmodule BreakServer do
   # compile defined, and the request's test modules. Every module mix built
   # whose md5 moved goes back to its beam; one the compile unloaded and a
   # failed compile never defined again loads from its beam as its md5 is
-  # read, the code path back. A module the test helper compiled in memory
+  # read, the real ebin back. A module the test helper compiled in memory
   # that changed or went can't come back.
   defp put_back_all(start_md5s, before) do
     now = in_memory()

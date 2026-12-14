@@ -6,6 +6,8 @@ require_relative "test_helper"
 class RecompileTest < Minitest::Test
   include ExunitHelper
 
+  DEADLOCK = "Compilation failed because of a deadlock between files.".freeze
+
   # Setup reads Platforms.platforms/0 into a module attribute. Echo, which
   # compiles too, reads Caller, which calls Echo back at runtime: a file
   # never waits for itself.
@@ -130,18 +132,70 @@ class RecompileTest < Minitest::Test
         [served_root, cold_root].each { deadlock_files(_1) }
         worker = server(served_root)
 
-        served = verdict(worker, brk, "exunit")
-        cold = cold(brk, root: cold_root)
+        served_run = broken_run(worker, brk)
+        cold_run = cold_broken_run(brk, root: cold_root)
 
-        assert_equal :doesnt_compile, cold.result, cold.reason
-        assert_equal :doesnt_compile, served.result, served.reason
+        [[served_run, served_root], [cold_run, cold_root]].each do |run, root|
+          outcome = BreakCheck::Classification.call(load_profile(root, "exunit", {}), brk, run)
+          assert_equal :doesnt_compile, outcome.result, run.output
+          assert_includes run.output, DEADLOCK
+        end
         after = green(worker, ["test/deadlock_test.exs"])
         assert_equal :passed, after.status, after.output
       end
     end
   end
 
+  # PrivReader reads its app's priv at compile time, through app_dir and
+  # priv_dir: both resolve while it compiles, as under mix.
+  def test_a_file_reading_its_app_priv_at_compile_time_is_served_as_cold
+    brk = BreakCheck::Break.new(name: "shout whispers", file: "lib/break_fixture/priv_reader.ex",
+      from: "String.upcase(@greeting)", to: "String.downcase(@greeting)", tests: ["test/priv_reader_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { priv_reader_files(_1) }
+        worker = server(served_root)
+
+        served = verdict(worker, brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+        after = green(worker, ["test/priv_reader_test.exs"])
+        assert_equal :passed, after.status, after.output
+      end
+    end
+  end
+
   private
+
+  # The copy compiled with priv/greeting.txt, PrivReader and its test.
+  def priv_reader_files(root)
+    ExunitHelper.settle(root)
+    FileUtils.mkdir_p(File.join(root, "priv"))
+    File.write(File.join(root, "priv/greeting.txt"), "Hello\n")
+    File.write(File.join(root, "lib/break_fixture/priv_reader.ex"), <<~EX)
+      defmodule BreakFixture.PrivReader do
+        @greeting File.read!(Application.app_dir(:break_fixture, "priv/greeting.txt")) |> String.trim()
+        @priv_files File.ls!(:code.priv_dir(:break_fixture))
+
+        def shout, do: String.upcase(@greeting)
+        def priv_files, do: @priv_files
+      end
+    EX
+    File.write(File.join(root, "test/priv_reader_test.exs"), <<~EXS)
+      defmodule BreakFixture.PrivReaderTest do
+        use ExUnit.Case, async: true
+
+        test "shouts the greeting from priv" do
+          assert BreakFixture.PrivReader.shout() == "HELLO"
+          assert BreakFixture.PrivReader.priv_files() == ["greeting.txt"]
+        end
+      end
+    EXS
+    compile_copy(root)
+  end
 
   # The copy compiled with A, which reads B at compile time, B and their test.
   def deadlock_files(root)
@@ -165,6 +219,12 @@ class RecompileTest < Minitest::Test
         test "a takes b's value", do: assert(BreakFixture.Deadlock.A.v() == 1)
       end
     EXS
+    compile_copy(root)
+  end
+
+  # Compiles the copy after its edits, which start in a later second than
+  # its last compile, so mix sees them.
+  def compile_copy(root)
     output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
     ExunitHelper.touched(root)
     assert_predicate status, :success?, output
