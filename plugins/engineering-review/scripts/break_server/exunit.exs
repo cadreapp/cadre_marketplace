@@ -699,7 +699,7 @@ defmodule BreakServer do
           compiled_or_cold(Agent.get(cycles, & &1), manifest, compile ++ runtime)
 
         {:error, _errors, _diagnostics} ->
-          :error
+          failed_or_cold(Agent.get(cycles, & &1))
       end
     after
       # The last cycle has put the real ebin back, unless the compile
@@ -711,7 +711,7 @@ defmodule BreakServer do
   end
 
   # After a compile that succeeded: what it defined must be what mix built
-  # (`Plan.module_changes/2`). A failed compile answers 1 before this.
+  # (`Plan.module_changes/2`).
   defp compiled_or_cold(%{cold: nil, compiled: compiled} = cycles, manifest, warnings) do
     case Plan.module_changes(manifest, cycles.defined) do
       :ok -> {:ok, warnings, MapSet.to_list(compiled)}
@@ -720,6 +720,12 @@ defmodule BreakServer do
   end
 
   defp compiled_or_cold(%{cold: reason}, _manifest, _warnings), do: {:cold, reason}
+
+  # A failed compile answers 1, unless a cycle stopped it first, as the
+  # type check that follows a stop can fail too: once stopped, only a cold
+  # run can say what the compile does.
+  defp failed_or_cold(%{cold: nil}), do: :error
+  defp failed_or_cold(%{cold: reason}), do: {:cold, reason}
 
   # Mix's each_module (mix/compilers/elixir.ex lines 1315-1322): a module
   # compiled with the exports its manifest record holds, or with no record,

@@ -7,7 +7,6 @@ require_relative "test_helper"
 class ProcessesTest < Minitest::Test
   include ExunitHelper
 
-  MIX_TEST = {"MIX_ENV" => "test"}.freeze
   SLOW_TICK = "lib/break_fixture/slow_tick.ex".freeze
 
   # The Ticker calls SlowTick every 20 ms, and SlowTick's module body sleeps
@@ -231,15 +230,5 @@ class ProcessesTest < Minitest::Test
            || {{?MODULE, Id}, {E, Function, Config}} <- persistent_term:get(), E =:= Event],
           ok.
     ERL
-  end
-
-  # Compiles the copy after the block's edit, in a later second than its
-  # last compile, so mix sees the edit.
-  def compile(root)
-    ExunitHelper.settle(root)
-    yield
-    output, status = run_capped(%w[mix compile], chdir: root, env: MIX_TEST, timeout: 120)
-    ExunitHelper.touched(root)
-    assert_predicate status, :success?, output
   end
 end

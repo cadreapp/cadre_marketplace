@@ -311,6 +311,16 @@ module ExunitHelper
 
   def append_to_helper(root, code) = File.write(File.join(root, "test/test_helper.exs"), code, mode: "a")
 
+  # Compiles the copy after the block's edit, in a later second than its
+  # last compile, so mix sees the edit.
+  def compile(root)
+    ExunitHelper.settle(root)
+    yield
+    output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
+    ExunitHelper.touched(root)
+    assert_predicate status, :success?, output
+  end
+
   private
 
   # The profile as .break-check.json holds it, `env` over its env and its

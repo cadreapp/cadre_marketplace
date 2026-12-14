@@ -10,6 +10,7 @@ class ExportCycleTest < Minitest::Test
   KEEPER = "lib/break_fixture/exports/keeper.ex".freeze
   CHAIN_B = "lib/break_fixture/exports/chain_b.ex".freeze
   CHAIN_C = "lib/break_fixture/exports/chain_c.ex".freeze
+  BUILDER = "lib/break_fixture/exports/builder.ex".freeze
   COMPILING_KEEPER = "compiling keeper".freeze
 
   # Every other test here depends on these references.
@@ -68,6 +69,22 @@ class ExportCycleTest < Minitest::Test
     assert_includes run.output, "BreakFixture.Exports.ChainB changed its exports in an export cycle"
     refute_includes run.output, "compiling chain c"
     assert_equal before, code_path(after)
+  end
+
+  # The same stop, and ChainA, compiled before it, fails the type check
+  # that follows: the stop says only a cold run knows what the compile does.
+  def test_a_second_level_export_change_answers_cold_when_the_type_check_fails
+    worker = server(compiled_copy)
+    brk = fixture_break("chain a gains a field", file: "more_breaks.json")
+    brk = brk.with(to: "#{brk.to}\n\n  def source?(term), do: match?(%BreakFixture.Exports.Source{nope: _}, term)")
+
+    run = broken_run(worker, brk)
+    after = green(worker, ["test/export_chain_test.exs"])
+
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "BreakFixture.Exports.ChainB changed its exports in an export cycle"
+    assert_includes run.output, "unknown key :nope for struct BreakFixture.Exports.Source"
+    assert_equal :passed, after.status, after.output
   end
 
   # Setup reads Platforms at compile time: the first cycle reaches it. Blank
@@ -133,7 +150,48 @@ class ExportCycleTest < Minitest::Test
     assert_equal before, code_path(after)
   end
 
+  # Builder matches a %Source{} and builds one with a count: an export
+  # reference to Source, and a runtime one. Source's renamed field starts
+  # the export cycle that compiles Builder, which fails as it expands
+  # %Source{count: 1}, while the shadow ebin is in place.
+  def test_a_compile_error_in_an_export_cycle_puts_everything_back
+    brk = fixture_break("source count becomes total", file: "more_breaks.json")
+    banner = "== Compilation error in file #{BUILDER} =="
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_builder(root) } }
+        write_code_path_test(served_root)
+        worker = server(served_root)
+        before = code_path(green(worker, [CODE_PATH_TEST]))
+
+        served, run = classified(worker, brk)
+        cold_run = cold_broken_run(brk, root: cold_root)
+        cold = BreakCheck::Classification.call(load_profile(cold_root, "exunit", {}), brk, cold_run)
+        green_after = green(worker, ["test/exports_test.exs"])
+        after = green(worker, [CODE_PATH_TEST])
+
+        assert_includes cold_run.output, banner
+        assert_includes run.output, banner
+        assert_equal :doesnt_compile, cold.result, cold_run.output
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+        assert_equal :passed, green_after.status, green_after.output
+        assert_equal before, code_path(after)
+      end
+    end
+  end
+
   private
+
+  def add_builder(root)
+    File.write(File.join(root, BUILDER), <<~EX)
+      defmodule BreakFixture.Exports.Builder do
+        def source?(term), do: match?(%BreakFixture.Exports.Source{}, term)
+
+        def one, do: %BreakFixture.Exports.Source{count: 1}
+      end
+    EX
+  end
 
   def classified(worker, brk)
     run = broken_run(worker, brk)

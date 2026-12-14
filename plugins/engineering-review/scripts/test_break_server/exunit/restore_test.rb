@@ -6,7 +6,6 @@ require_relative "test_helper"
 class RestoreTest < Minitest::Test
   include ExunitHelper
 
-  MIX_TEST = {"MIX_ENV" => "test"}.freeze
   EBIN = "_build/test/lib/break_fixture/ebin".freeze
   CALC_BEAM = "#{EBIN}/Elixir.BreakFixture.Calc.beam".freeze
 
@@ -210,15 +209,5 @@ class RestoreTest < Minitest::Test
   def extra_module(prefix)
     brk = fixture_break("extra module", file: "extra_breaks.json")
     brk.with(to: prefix + brk.from)
-  end
-
-  # Compiles the copy after the block's edit, in a later second than its
-  # last compile, so mix sees the edit.
-  def compile(root)
-    ExunitHelper.settle(root)
-    yield
-    output, status = run_capped(%w[mix compile], chdir: root, env: MIX_TEST, timeout: 120)
-    ExunitHelper.touched(root)
-    assert_predicate status, :success?, output
   end
 end
