@@ -305,9 +305,6 @@ defmodule BreakServer.Plan do
 
   defp stale_entry({file, source}, cycle) do
     cond do
-      MapSet.member?(cycle.compile, file) ->
-        cycle
-
       names_any?(source.compile, cycle.stale) or names_any?(source.export, cycle.stale_exports) ->
         %{
           cycle
@@ -732,8 +729,8 @@ defmodule BreakServer do
   defp failed_or_cold(%{cold: reason}), do: {:cold, reason}
 
   # Mix's each_module (mix/compilers/elixir.ex lines 1315-1322): a module
-  # compiled with the exports its manifest record holds, or with no record,
-  # is no stale export. Mix 1.20.4 drops the stale exports of a later cycle
+  # compiled with the exports its manifest record holds is no stale export;
+  # one with no record was never one. Mix 1.20.4 drops the stale exports of a later cycle
   # (line 1206), so one an export cycle compiled with other exports stops
   # the compile, as only a cold run can say what follows.
   defp each_module(cycles, manifest, file, module) do
@@ -750,11 +747,11 @@ defmodule BreakServer do
   defp defined(state, file, module),
     do: %{
       state
-      | defined: Map.update(state.defined, file, MapSet.new([module]), &MapSet.put(&1, module))
+      | defined: Map.update!(state.defined, file, &MapSet.put(&1, module))
     }
 
   defp compiled_module(cycles, module, recorded, exports)
-       when recorded == nil or recorded == exports,
+       when recorded == exports,
        do: %{cycles | stale_exports: MapSet.delete(cycles.stale_exports, module)}
 
   defp compiled_module(%{cold: nil} = cycles, module, _recorded, _exports) do
