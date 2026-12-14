@@ -43,7 +43,7 @@ class WarningsTest < Minitest::Test
 
   # Beacon.signal/0 expands to a call to Lamp, in Beacon's file: Tower reads
   # Beacon at compile time and calls Lamp at runtime, so it compiles again,
-  # in a later batch. Neither the Lamp nor the Tower in _build, still calling
+  # once Beacon has. Neither the Lamp nor the Tower in _build, still calling
   # light/0, is what the compile checks.
   def test_with_the_flag_a_caller_compiled_again_is_checked_as_it_is_now
     worker = server(compiled_copy, profile: "exunit_strict")
@@ -56,8 +56,9 @@ class WarningsTest < Minitest::Test
     assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
   end
 
-  # beacon.ex compiles in the first batch, tower.ex in the second.
-  def test_with_the_flag_a_warning_before_the_last_batch_doesnt_compile_as_cold
+  # beacon.ex warns, and tower.ex, which reads it at compile time, compiles
+  # after it.
+  def test_with_the_flag_a_warning_in_a_file_read_at_compile_time_doesnt_compile_as_cold
     worker = server(compiled_copy, profile: "exunit_strict")
     brk = fixture_break("light warns", file: "strict_breaks.json")
 
@@ -67,6 +68,20 @@ class WarningsTest < Minitest::Test
     assert_equal :doesnt_compile, served.result, run.output
     assert_includes run.output, FAILED_ON_WARNINGS
     assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+  end
+
+  # user.ex's `BreakFixture.Calc.add(1, 2)` becomes `BreakFixture.Calc.add(:one, 2)`: user.ex compiles,
+  # Calc doesn't, and the checker needs Calc's signature from its beam on the code path.
+  def test_with_the_flag_a_type_warning_against_an_untouched_module_doesnt_compile_as_cold
+    worker = server(compiled_copy, profile: "exunit_strict")
+    brk = BreakCheck::Break.new(name: "total adds an atom", file: "lib/break_fixture/user.ex",
+      from: "BreakFixture.Calc.add(1, 2)", to: "BreakFixture.Calc.add(:one, 2)", tests: ["test/user_test.exs"])
+
+    served, run = classified(worker, brk, "exunit_strict")
+    cold = cold(brk, profile: "exunit_strict")
+
+    assert_equal :doesnt_compile, cold.result, cold.reason
+    assert_equal :doesnt_compile, served.result, run.output
   end
 
   # Shape derives Inspect. Mix compiles it before consolidating protocols,

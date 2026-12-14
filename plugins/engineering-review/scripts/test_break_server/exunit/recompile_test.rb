@@ -1,8 +1,8 @@
 require_relative "test_helper"
 
 # What a change makes the server compile beside the changed file: every
-# dependent mix would recompile, after what it reads, and a compile cycle
-# answered `cold`.
+# dependent mix would recompile, in one compile where a file waits for what
+# it reads, as under mix.
 class RecompileTest < Minitest::Test
   include ExunitHelper
 
@@ -104,28 +104,69 @@ class RecompileTest < Minitest::Test
     assert_equal :passed, after.status, after.output
   end
 
-  # a.ex reads B1 at compile time, and b.ex reads A1; c.ex reads B1 but is
-  # in no cycle.
-  def test_a_compile_cycle_answers_cold
+  # a.ex reads Base and B1 at compile time, and b.ex reads A1: each file
+  # waits for the other's module, as under mix, and none for itself.
+  def test_a_compile_cycle_is_served_as_cold
     worker = server(compiled_copy)
+    brk = fixture_break("base value grows", file: "more_breaks.json")
 
-    run = broken_run(worker, fixture_break("base value grows", file: "cold_breaks.json"))
+    served = verdict(worker, brk, "exunit")
+    cold = cold(brk)
 
-    assert_equal :cold, run.status, run.output
-    assert_includes run.output, "compile cycle among lib/break_fixture/cycle/a.ex, lib/break_fixture/cycle/b.ex\n"
-    refute_includes run.output, "Running ExUnit"
+    assert_equal :caught, cold.result, cold.reason
+    assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
     after = green(worker, ["test/cycle_test.exs"])
     assert_equal :passed, after.status, after.output
   end
 
-  # a.ex, compiled first, would read the B1 loaded before b.ex compiles.
-  def test_a_changed_file_in_a_compile_cycle_answers_cold
-    worker = server(compiled_copy)
+  # Once b.ex reads A at compile time, a.ex and b.ex wait for each other:
+  # mix's deadlock error, whatever the server had loaded.
+  def test_a_true_compile_deadlock_fails_as_cold
+    brk = BreakCheck::Break.new(name: "b reads a", file: "lib/break_fixture/deadlock/b.ex",
+      from: "def v, do: 1", to: "@v BreakFixture.Deadlock.A.v()\n  def v, do: @v", tests: ["test/deadlock_test.exs"])
 
-    run = worker.run(["test/cycle_test.exs"], changed: ["lib/break_fixture/cycle/a.ex"])
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { deadlock_files(_1) }
+        worker = server(served_root)
 
-    assert_equal :cold, run.status, run.output
-    assert_includes run.output, "compile cycle among lib/break_fixture/cycle/a.ex, lib/break_fixture/cycle/b.ex\n"
-    refute_includes run.output, "Running ExUnit"
+        served = verdict(worker, brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :doesnt_compile, cold.result, cold.reason
+        assert_equal :doesnt_compile, served.result, served.reason
+        after = green(worker, ["test/deadlock_test.exs"])
+        assert_equal :passed, after.status, after.output
+      end
+    end
+  end
+
+  private
+
+  # The copy compiled with A, which reads B at compile time, B and their test.
+  def deadlock_files(root)
+    ExunitHelper.settle(root)
+    FileUtils.mkdir_p(File.join(root, "lib/break_fixture/deadlock"))
+    File.write(File.join(root, "lib/break_fixture/deadlock/a.ex"), <<~EX)
+      defmodule BreakFixture.Deadlock.A do
+        @v BreakFixture.Deadlock.B.v()
+        def v, do: @v
+      end
+    EX
+    File.write(File.join(root, "lib/break_fixture/deadlock/b.ex"), <<~EX)
+      defmodule BreakFixture.Deadlock.B do
+        def v, do: 1
+      end
+    EX
+    File.write(File.join(root, "test/deadlock_test.exs"), <<~EXS)
+      defmodule BreakFixture.DeadlockTest do
+        use ExUnit.Case, async: true
+
+        test "a takes b's value", do: assert(BreakFixture.Deadlock.A.v() == 1)
+      end
+    EXS
+    output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
+    ExunitHelper.touched(root)
+    assert_predicate status, :success?, output
   end
 end

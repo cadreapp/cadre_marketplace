@@ -35,11 +35,10 @@ defmodule BreakServer.Manifest do
   Reads mix's compile manifest at `path`: each source file's modules, its
   compile, export and runtime references, its external resources, and the
   compile and runtime warnings mix stored for it; for each external
-  resource, the source files that read it; a graph from each module to the
-  modules of every source file whose references name it (`dependents`); and
-  a graph from each module to the modules its source file references at
-  runtime (`calls`). A shape this server doesn't know is an error naming the
-  running Elixir version.
+  resource, the source files that read it; and a graph from each module to
+  the modules of every source file whose references name it (`dependents`).
+  A shape this server doesn't know is an error naming the running Elixir
+  version.
   """
   def load(path) do
     manifest = path |> File.read!() |> :erlang.binary_to_term()
@@ -47,13 +46,7 @@ defmodule BreakServer.Manifest do
     if known_shape?(manifest) do
       sources = Map.new(elem(manifest, 2), fn {file, record} -> {file, source(record)} end)
 
-      {:ok,
-       %{
-         sources: sources,
-         externals: externals(sources),
-         dependents: dependents(sources),
-         calls: calls(sources)
-       }}
+      {:ok, %{sources: sources, externals: externals(sources), dependents: dependents(sources)}}
     else
       {:error, "unknown compile manifest shape on Elixir #{System.version()}"}
     end
@@ -94,15 +87,6 @@ defmodule BreakServer.Manifest do
     )
   end
 
-  defp calls(sources) do
-    graph(
-      for {_file, source} <- sources,
-          module <- source.modules,
-          reference <- source.runtime,
-          do: {module, reference}
-    )
-  end
-
   defp graph(edges) do
     graph = :digraph.new()
 
@@ -120,22 +104,18 @@ defmodule BreakServer.Plan do
   @moduledoc false
 
   @doc """
-  `{:ok, batches}`: the source files a request's `changed` paths make mix
-  compile, at least, each batch compiled after the one before. A manifest
-  source is changed itself, an external resource changes the sources that
-  read it. With the changed files, every file with a compile or export
-  reference to a stale module compiles. A stale module is a changed
-  file's, or one whose file references a stale one at compile time,
-  through its exports or at runtime. Each batch holds the files whose
-  compile-time code reaches no module of another file still waiting: the
-  modules their compile and export references name, and what those call at
-  runtime, transitively.
+  `{:ok, files}`: the source files a request's `changed` paths make mix
+  compile, at least, the changed ones first. A manifest source is changed
+  itself, an external resource changes the sources that read it. With the
+  changed files, every file with a compile or export reference to a stale
+  module compiles. A stale module is a changed file's, or one whose file
+  references a stale one at compile time, through its exports or at
+  runtime.
 
   `{:cold, reason}`, as only a cold run can say what the change does, for a
-  path that is no source and no external resource, a file to compile that
-  defines one of `replaced` (the modules the server can't put back as they
-  were at its start), or a compile cycle, naming the files that wait on
-  each other.
+  path that is no source and no external resource, or a file to compile
+  that defines one of `replaced` (the modules the server can't put back as
+  they were at its start).
   """
   def files(%{sources: sources, externals: externals} = manifest, changed, replaced) do
     touched = Map.new(changed, &{&1, sources_touched(&1, sources, externals)})
@@ -190,12 +170,10 @@ defmodule BreakServer.Plan do
 
   defp plan(changed, %{sources: sources} = manifest, replaced) do
     stale = stale_modules(changed, manifest)
-    waiting = Enum.sort(for {file, source} <- sources, reads?(source, stale), do: file) -- changed
-    files = changed ++ waiting
+    readers = Enum.sort(for {file, source} <- sources, reads?(source, stale), do: file) -- changed
+    files = changed ++ readers
 
-    with :ok <- none_replaced(files, sources, replaced) do
-      rounds(files, Map.new(files, &{&1, reach(&1, manifest)}), sources)
-    end
+    with :ok <- none_replaced(files, sources, replaced), do: {:ok, files}
   end
 
   # Mix's closure, with export references always counted: a file that
@@ -216,57 +194,6 @@ defmodule BreakServer.Plan do
       nil -> :ok
       module -> {:cold, "#{inspect(module)} was not loaded from its beam at start"}
     end
-  end
-
-  # The modules a file's compile-time code can run: those its compile and
-  # export references name, and what they call at runtime, transitively,
-  # but the file's own.
-  defp reach(file, %{sources: sources, calls: calls}) do
-    %{compile: compile, export: export, modules: own} = sources[file]
-
-    (compile ++ export)
-    |> :digraph_utils.reachable(calls)
-    |> MapSet.new()
-    |> MapSet.difference(MapSet.new(own))
-  end
-
-  # Compiling a file before, or in the same batch as, a module its
-  # compile-time code runs gives it that module as it was, already loaded,
-  # so each round takes the files that await no other file.
-  defp rounds([], _reach, _sources), do: {:ok, []}
-
-  defp rounds(waiting, reach, sources) do
-    owners = owners(waiting, sources)
-
-    case Enum.split_with(waiting, &(awaited(&1, reach, owners) == [])) do
-      {[], _waiting} ->
-        cycle(waiting, reach, owners)
-
-      {ready, still_waiting} ->
-        with {:ok, later} <- rounds(still_waiting, reach, sources), do: {:ok, [ready | later]}
-    end
-  end
-
-  defp owners(files, sources),
-    do: for(file <- files, module <- sources[file].modules, into: %{}, do: {module, file})
-
-  # The other waiting files whose modules `file`'s compile-time code can run.
-  defp awaited(file, reach, owners),
-    do: for({module, owner} <- owners, MapSet.member?(reach[file], module), uniq: true, do: owner)
-
-  # Names the files that await each other, not those that only await them.
-  defp cycle(waiting, reach, owners) do
-    graph = :digraph.new()
-
-    for file <- waiting, owner <- awaited(file, reach, owners) do
-      :digraph.add_vertex(graph, file)
-      :digraph.add_vertex(graph, owner)
-      :digraph.add_edge(graph, file, owner)
-    end
-
-    files = graph |> :digraph_utils.cyclic_strong_components() |> List.flatten() |> Enum.sort()
-    :digraph.delete(graph)
-    {:cold, "compile cycle among #{Enum.join(files, ", ")}"}
   end
 end
 
@@ -429,8 +356,8 @@ defmodule BreakServer do
 
   defp answer(start, tests, changed) do
     case Plan.files(start.manifest, changed, start.replaced) do
-      {:ok, batches} ->
-        compile_and_test(start, batches, tests)
+      {:ok, files} ->
+        compile_and_test(start, files, tests)
 
       {:cold, reason} ->
         IO.puts(reason)
@@ -441,14 +368,14 @@ defmodule BreakServer do
   # Whatever the compile and the tests do, every module they left in memory
   # goes back to its start before the answer; one that can't ends the
   # server unanswered.
-  defp compile_and_test(start, batches, tests) do
+  defp compile_and_test(start, files, tests) do
     before = %{modules: in_memory(), files: Code.required_files()}
 
     recheck = fn -> {:runtime, recheck_paths(start.manifest, before.modules), []} end
 
     try do
-      with {:ok, warnings} <- compile(batches, recheck),
-           :ok <- print_stored_warnings(start.manifest, batches, before.modules),
+      with {:ok, warnings} <- compile(files, start.manifest, recheck),
+           :ok <- print_stored_warnings(start.manifest, files, before.modules),
            :ok <- fail_on_warnings(warnings, start.warnings_as_errors) do
         run_tests(tests)
       else
@@ -461,28 +388,32 @@ defmodule BreakServer do
     end
   end
 
-  # One compile, each batch a cycle after the one before, as mix's cycles:
-  # the checker then reads what earlier cycles compiled, not their beams in
-  # _build. `{:ok, warnings}`, every cycle's and the re-check's that ends the
-  # last; :error once a file fails: the compiler has printed its error, and
-  # no later batch compiles.
-  defp compile([], _recheck), do: {:ok, []}
+  # One compile, as mix's: the modules of the files to compile are unloaded
+  # and the app's ebin is off the code path, so a file that needs one of
+  # them waits in the compiler for its new definition, as under mix, which
+  # deletes their beams. The last cycle puts the path back before the
+  # re-check: its type check reads the signatures of the modules this
+  # request didn't compile from their beams (module/parallel_checker.ex
+  # lines 426-443). `{:ok, warnings}`, the compile's and the re-check's;
+  # :error once a file fails: the compiler has printed its error.
+  defp compile([], _manifest, _recheck), do: {:ok, []}
 
-  defp compile([first | later], recheck) do
-    {:ok, pending} = Agent.start_link(fn -> later end)
+  defp compile(files, manifest, recheck) do
+    path = :code.get_path()
 
     each_cycle = fn ->
-      case Agent.get_and_update(pending, &next_batch/1) do
-        nil -> recheck.()
-        batch -> {:compile, batch, []}
-      end
+      put_path_back(path)
+      recheck.()
     end
 
     options = [return_diagnostics: true, each_cycle: each_cycle]
     previous = Code.compiler_options(request_compiler_options())
 
     try do
-      case Kernel.ParallelCompiler.compile(first, options) do
+      unload(for file <- files, module <- manifest.sources[file].modules, do: module)
+      true = Code.delete_path(Mix.Project.compile_path())
+
+      case Kernel.ParallelCompiler.compile(files, options) do
         {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
           {:ok, compile ++ runtime}
 
@@ -490,9 +421,25 @@ defmodule BreakServer do
           :error
       end
     after
+      put_path_back(path)
       Code.compiler_options(previous)
-      Agent.stop(pending)
     end
+  end
+
+  # As mix's remove_and_purge (mix/compilers/elixir.ex), which also deletes
+  # the beam.
+  defp unload(modules) do
+    Enum.each(modules, fn module ->
+      :code.purge(module)
+      :code.delete(module)
+    end)
+  end
+
+  # The path as it was before the compile. The last cycle has put it back
+  # unless the compile failed or raised.
+  defp put_path_back(path) do
+    if :code.get_path() != path, do: true = :code.set_path(path)
+    :ok
   end
 
   # The project's `elixirc_options` that are compiler options, as mix
@@ -506,14 +453,11 @@ defmodule BreakServer do
     |> Keyword.merge(ignore_module_conflict: true, ignore_already_consolidated: true)
   end
 
-  defp next_batch([]), do: {nil, []}
-  defp next_batch([batch | later]), do: {batch, later}
-
   # As mix prints them after a compile that succeeds. Under the flag there
   # are none: the start compile failed on any.
-  defp print_stored_warnings(manifest, batches, before) do
+  defp print_stored_warnings(manifest, files, before) do
     manifest
-    |> Plan.stored_warnings(List.flatten(batches), compiled_since(before))
+    |> Plan.stored_warnings(files, compiled_since(before))
     |> Enum.each(&Code.print_diagnostic/1)
   end
 
@@ -556,8 +500,10 @@ defmodule BreakServer do
   # Every module new in memory since `before` goes: what the request
   # compiled, whatever file a module names as its source, a module a failed
   # compile defined, and the request's test modules. Every module mix built
-  # whose md5 moved goes back to its beam. A module the test helper compiled
-  # in memory that changed or went can't come back.
+  # whose md5 moved goes back to its beam; one the compile unloaded and a
+  # failed compile never defined again loads from its beam as its md5 is
+  # read, the code path back. A module the test helper compiled in memory
+  # that changed or went can't come back.
   defp put_back_all(start_md5s, before) do
     now = in_memory()
     new = now |> Map.drop(Map.keys(before)) |> Map.keys()

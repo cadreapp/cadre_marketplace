@@ -5,11 +5,11 @@ require_relative "test_helper"
 class ExunitEndToEndColdTest < Minitest::Test
   include ExunitHelper
 
-  # The server answers cold for a change that reaches a compile cycle: its run
+  # The server answers cold for a change to a file no source compiles: its run
   # loads the helper once at its start, then as many times as cold.
   def test_the_server_matches_cold_on_cold_breaks_json
     assert_server_matches_cold("cold_breaks.json", exit_code: 0,
       summary: "1 caught, 0 not caught, 0 doesn't compile, 0 inconclusive",
-      ledger_names: ["base value grows"], helper_loads: [2, 3])
+      ledger_names: ["shared helper grows"], helper_loads: [2, 3])
   end
 end
