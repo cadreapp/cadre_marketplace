@@ -374,10 +374,52 @@ defmodule BreakServer.Restore do
   end
 end
 
+defmodule BreakServer.Processes do
+  @moduledoc false
+
+  @doc """
+  Every process under `app`'s supervisor, walked down, each with its path
+  of child ids. Keyed by pid, as the children of a `DynamicSupervisor` or a
+  `Task.Supervisor` all have the id `:undefined`. An app with no supervisor
+  gives `%{}`.
+  """
+  def snapshot(app) do
+    case :application.get_supervisor(app) do
+      {:ok, supervisor} -> children(supervisor, [])
+      :undefined -> %{}
+    end
+  end
+
+  @doc """
+  `:ok` when every process of `snapshot` is alive; `{:fallen, path}`
+  otherwise, the path of the outermost one gone.
+  """
+  def fallen(snapshot) do
+    case for({pid, path} <- snapshot, not Process.alive?(pid), do: path) do
+      [] -> :ok
+      paths -> {:fallen, Enum.min(paths)}
+    end
+  end
+
+  # A child being restarted has no pid to record.
+  defp children(supervisor, path) do
+    for {id, pid, type, _modules} <- Supervisor.which_children(supervisor),
+        is_pid(pid),
+        reduce: %{} do
+      processes ->
+        child_path = path ++ [id]
+        processes |> Map.put(pid, child_path) |> Map.merge(below(pid, type, child_path))
+    end
+  end
+
+  defp below(supervisor, :supervisor, path), do: children(supervisor, path)
+  defp below(_worker, :worker, _path), do: %{}
+end
+
 defmodule BreakServer do
   @moduledoc false
 
-  alias BreakServer.{Manifest, Plan, Restore}
+  alias BreakServer.{Manifest, Plan, Processes, Restore}
 
   # What `mix test` 1.20 requires test files with, under the project's own
   # `test_elixirc_options` (lib/mix/compilers/test.ex).
@@ -542,10 +584,23 @@ defmodule BreakServer do
   # (module/parallel_checker.ex lines 426-443). `{:ok, warnings, files}`,
   # the compile's and the re-check's warnings and every cycle's files;
   # :error once a file fails: the compiler has printed its error;
-  # `{:cold, reason}` when a cycle stopped the compile.
+  # `{:cold, reason}` when a cycle stopped the compile. A process of the
+  # app's supervision tree that fell meanwhile, whatever the outcome, ends
+  # the server unanswered: a cold run, compiling before the app starts,
+  # never meets that.
   defp compile([], _start, _recheck), do: {:ok, [], []}
 
-  defp compile(files, %{manifest: manifest, ebins: ebins} = start, recheck) do
+  defp compile(files, %{ebins: ebins} = start, recheck) do
+    processes = Processes.snapshot(ebins.app)
+    outcome = compile_cycles(files, start, recheck)
+
+    case Processes.fallen(processes) do
+      :ok -> outcome
+      {:fallen, path} -> die("#{inspect(path)} died during the compile")
+    end
+  end
+
+  defp compile_cycles(files, %{manifest: manifest, ebins: ebins} = start, recheck) do
     {:ok, cycles} =
       Agent.start_link(fn ->
         %{
@@ -613,7 +668,10 @@ defmodule BreakServer do
   end
 
   defp defined(state, file, module),
-    do: %{state | defined: Map.update(state.defined, file, MapSet.new([module]), &MapSet.put(&1, module))}
+    do: %{
+      state
+      | defined: Map.update(state.defined, file, MapSet.new([module]), &MapSet.put(&1, module))
+    }
 
   defp compiled_module(cycles, module, recorded, exports)
        when recorded == nil or recorded == exports,
@@ -749,10 +807,15 @@ defmodule BreakServer do
         :ok
 
       {:leak, message} ->
-        IO.puts(:stderr, message)
-        BreakServer.Shadow.remove()
-        System.halt(1)
+        die(message)
     end
+  end
+
+  # A death: the runner reruns the request cold.
+  defp die(message) do
+    IO.puts(:stderr, message)
+    BreakServer.Shadow.remove()
+    System.halt(1)
   end
 
   # Every module new in memory since `before` goes: what the request
