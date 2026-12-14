@@ -79,7 +79,7 @@ class StoredWarningsTest < Minitest::Test
         served = broken_run(server(served_root), brk)
         cold = cold_broken_run(brk, root: cold_root)
 
-        assert_includes served.output, "compiling the tally user"
+        assert_equal 1, served.output.scan("compiling the tally user").size, served.output
         assert_equal 1, served.output.scan(WARNINGS.first).size, served.output
         assert_equal cold.output.scan(WARNINGS.first).size, served.output.scan(WARNINGS.first).size, cold.output
       end

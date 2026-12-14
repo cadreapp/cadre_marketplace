@@ -213,13 +213,16 @@ class ExportCycleTest < Minitest::Test
   end
 
   # ChainB2 builds its struct from ChainA's as ChainB does: both change their
-  # exports in the one export cycle ChainA's new field starts. The first
-  # change the server meets stops the compile, and its reason stands.
+  # exports in the one export cycle ChainA's new field starts. ChainB2's
+  # body sleeps first, so ChainB's change comes first: it stops the compile,
+  # and its reason stands.
   def test_two_export_changes_in_one_cycle_answer_cold_with_the_first_reason
     fresh_copy do |root|
       compile(root) do
         File.write(File.join(root, "lib/break_fixture/exports/chain_b2.ex"), <<~EX)
           defmodule BreakFixture.Exports.ChainB2 do
+            Process.sleep(500)
+
             # The call goes through a variable, so no compile reference.
             chain_a = :"Elixir.BreakFixture.Exports.ChainA"
             defstruct chain_a.__struct__() |> Map.from_struct() |> Map.to_list()
@@ -233,7 +236,8 @@ class ExportCycleTest < Minitest::Test
       run = broken_run(worker, fixture_break("chain a gains a field", file: "more_breaks.json"))
 
       assert_equal :cold, run.status, run.output
-      assert_match(/^BreakFixture\.Exports\.ChainB2? changed its exports in an export cycle$/, run.output)
+      assert_match(/^BreakFixture\.Exports\.ChainB changed its exports in an export cycle$/, run.output)
+      refute_includes run.output, "ChainB2 changed"
     end
   end
 
