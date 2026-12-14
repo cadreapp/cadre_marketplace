@@ -71,8 +71,9 @@ defmodule BreakServer.Manifest do
   resource, the source files that read it; and, from each module's record,
   its export digest (`exports`) and its kind (`kinds`: `:module`,
   `:protocol` or `{:impl, protocol}`); and the `infer_signatures` option mix
-  compiled with, from its deps config (the manifest's eighth element). A shape this server doesn't know is
-  an error naming the running Elixir version.
+  compiled with, from its deps config (the manifest's eighth element). A
+  shape this server doesn't know is an error naming the running Elixir
+  version.
   """
   def load(path) do
     manifest = path |> File.read!() |> :erlang.binary_to_term()
@@ -541,12 +542,13 @@ defmodule BreakServer do
   # sources, and the rest, Erlang's from `src/` among them, that the manifest
   # doesn't name. A request swaps the ebin for a shadow, so a module not
   # loaded now could not be loaded during a compile. One that won't load, as
-  # when its @on_load fails, is an error naming it.
+  # when its @on_load fails, is an error naming it. With no `.app` file,
+  # only the manifest names them.
   defp md5s(%{sources: sources}) do
     built = for {_file, %{modules: modules}} <- sources, module <- modules, do: module
     app = Mix.Project.config()[:app]
     Application.ensure_loaded(app)
-    modules = Enum.uniq(built ++ Application.spec(app, :modules))
+    modules = Enum.uniq(built ++ (Application.spec(app, :modules) || []))
     Enum.reduce_while(modules, {:ok, %{}}, &put_md5/2)
   end
 

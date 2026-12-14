@@ -201,16 +201,36 @@ class StartTest < Minitest::Test
   # Its stdin stays open: EOF while it starts would end it first, with 0.
   def test_a_module_that_fails_to_load_stops_it_before_ready
     with_raw_server(compiled_copy, "BREAK_FIXTURE_ON_LOAD_FAILS" => "1") do |process|
-      deadline = BreakCheck.clock + 60
-      output = +""
-      while (line = process.next_line(deadline))
-        output << line
-      end
+      output = read_to_end(process)
 
-      assert process.ended?, "the output did not end within 60 s:\n#{output}"
       assert_equal 1, process.kill&.exitstatus, output
       assert_includes output, "cannot load BreakFixture.Fragile at start: :on_load_failure"
       refute_includes output, READY
+    end
+  end
+
+  # The manifest doesn't name a module compiled from src/: the server finds
+  # it in the app's modules. Its stdin stays open, as above.
+  def test_an_erlang_module_that_fails_to_load_stops_it_before_ready
+    fresh_copy do |root|
+      FileUtils.mkdir_p(File.join(root, "src"))
+      compile(root) do
+        File.write(File.join(root, "src/fixture_fragile.erl"), <<~ERL)
+          -module(fixture_fragile).
+          -on_load(check/0).
+          -export([check/0]).
+
+          check() -> error.
+        ERL
+      end
+
+      with_raw_server(root) do |process|
+        output = read_to_end(process)
+
+        assert_equal 1, process.kill&.exitstatus, output
+        assert_includes output, "cannot load :fixture_fragile at start: :on_load_failure"
+        refute_includes output, READY
+      end
     end
   end
 
@@ -329,6 +349,17 @@ class StartTest < Minitest::Test
         children.stop_all
       end
     end
+  end
+
+  # The output to its end, read for up to 60 s.
+  def read_to_end(process)
+    deadline = BreakCheck.clock + 60
+    output = +""
+    while (line = process.next_line(deadline))
+      output << line
+    end
+    assert process.ended?, "the output did not end within 60 s:\n#{output}"
+    output
   end
 
   # The output up to and including the first line the block accepts, read
