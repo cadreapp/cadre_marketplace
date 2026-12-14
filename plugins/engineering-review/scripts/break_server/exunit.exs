@@ -171,13 +171,53 @@ defmodule BreakServer.Plan do
 
   @doc """
   `{:cold, reason}` when one of `files` defines a module of `replaced`, one
-  the server can't put back as it was at its start; `:ok` otherwise.
+  the server can't put back as it was at its start, or a protocol, whose
+  consolidation a request can't redo; `:ok` otherwise. An implementation is
+  served.
   """
-  def refusal(manifest, files, replaced) do
-    case Enum.find(modules(manifest, files), &MapSet.member?(replaced, &1)) do
-      nil -> :ok
-      module -> {:cold, "#{inspect(module)} was not loaded from its beam at start"}
+  def refusal(%{sources: sources, kinds: kinds}, files, replaced) do
+    Enum.find_value(files, :ok, fn file ->
+      Enum.find_value(sources[file].modules, &refused(&1, file, kinds, replaced))
+    end)
+  end
+
+  defp refused(module, file, kinds, replaced) do
+    cond do
+      MapSet.member?(replaced, module) ->
+        {:cold, "#{inspect(module)} was not loaded from its beam at start"}
+
+      kinds[module] == :protocol ->
+        {:cold, "#{file} defines a protocol"}
+
+      true ->
+        nil
     end
+  end
+
+  @doc """
+  `{:cold, reason}` when a file of `defined`, each compiled file with the
+  modules it defined, defines other modules than the manifest says mix
+  built from it: a module added, one gone, one another source also defines
+  (mix's duplicate-module check, mix/compilers/elixir.ex lines 1356-1362,
+  and the consolidation path, lines 187-192, which a cold run takes with
+  them); `:ok` otherwise.
+  """
+  def module_changes(%{sources: sources}, defined) do
+    defined
+    |> Enum.sort()
+    |> Enum.find_value(:ok, fn {file, modules} ->
+      built = MapSet.new(sources[file].modules)
+      added = modules |> MapSet.difference(built) |> Enum.sort()
+      gone = built |> MapSet.difference(modules) |> Enum.sort()
+      changed(file, added, gone)
+    end)
+  end
+
+  defp changed(_file, [], []), do: nil
+
+  defp changed(file, added, gone) do
+    {:cold,
+     "#{file} defines other modules than mix built: #{inspect(added)} added, #{inspect(gone)} gone"}
   end
 
   @doc "The modules the manifest says `files` define."
@@ -504,13 +544,14 @@ defmodule BreakServer do
           compiled: MapSet.new(files),
           stale_exports: MapSet.new(Plan.modules(manifest, files)),
           export_cycle_modules: MapSet.new(),
+          defined: Map.new(files, &{&1, MapSet.new()}),
           cold: nil
         }
       end)
 
     options = [
       return_diagnostics: true,
-      each_module: fn _file, module, _binary -> each_module(cycles, manifest, module) end,
+      each_module: fn file, module, _binary -> each_module(cycles, manifest, file, module) end,
       each_cycle: fn -> each_cycle(cycles, start, recheck) end
     ]
 
@@ -522,7 +563,7 @@ defmodule BreakServer do
 
       case Kernel.ParallelCompiler.compile(files, options) do
         {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
-          compiled_or_cold(Agent.get(cycles, & &1), compile ++ runtime)
+          compiled_or_cold(Agent.get(cycles, & &1), manifest, compile ++ runtime)
 
         {:error, _errors, _diagnostics} ->
           :error
@@ -536,21 +577,35 @@ defmodule BreakServer do
     end
   end
 
-  defp compiled_or_cold(%{cold: nil, compiled: compiled}, warnings),
-    do: {:ok, warnings, MapSet.to_list(compiled)}
+  # After a compile that succeeded: what it defined must be what mix built
+  # (`Plan.module_changes/2`). A failed compile answers 1 before this.
+  defp compiled_or_cold(%{cold: nil, compiled: compiled} = cycles, manifest, warnings) do
+    case Plan.module_changes(manifest, cycles.defined) do
+      :ok -> {:ok, warnings, MapSet.to_list(compiled)}
+      {:cold, reason} -> {:cold, reason}
+    end
+  end
 
-  defp compiled_or_cold(%{cold: reason}, _warnings), do: {:cold, reason}
+  defp compiled_or_cold(%{cold: reason}, _manifest, _warnings), do: {:cold, reason}
 
   # Mix's each_module (mix/compilers/elixir.ex lines 1315-1322): a module
   # compiled with the exports its manifest record holds, or with no record,
   # is no stale export. Mix 1.20.4 drops the stale exports of a later cycle
   # (line 1206), so one an export cycle compiled with other exports stops
   # the compile, as only a cold run can say what follows.
-  defp each_module(cycles, manifest, module) do
+  defp each_module(cycles, manifest, file, module) do
     exports = Module.get_attribute(module, :exports_md5)
+    file = Path.relative_to_cwd(file)
 
-    Agent.update(cycles, &compiled_module(&1, module, Map.get(manifest.exports, module), exports))
+    Agent.update(cycles, fn state ->
+      state
+      |> defined(file, module)
+      |> compiled_module(module, Map.get(manifest.exports, module), exports)
+    end)
   end
+
+  defp defined(state, file, module),
+    do: %{state | defined: Map.update(state.defined, file, MapSet.new([module]), &MapSet.put(&1, module))}
 
   defp compiled_module(cycles, module, recorded, exports)
        when recorded == nil or recorded == exports,
@@ -604,6 +659,7 @@ defmodule BreakServer do
     %{
       cycles
       | compiled: Enum.into(files, cycles.compiled),
+        defined: Enum.into(files, cycles.defined, &{&1, MapSet.new()}),
         export_cycle_modules: Enum.into(modules, cycles.export_cycle_modules)
     }
   end

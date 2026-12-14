@@ -20,14 +20,73 @@ class RestoreTest < Minitest::Test
     assert_equal :passed, after.status, after.output
   end
 
-  def test_a_module_a_break_adds_is_gone_after_its_request
+  # Mix's duplicate-module check (mix/compilers/elixir.ex lines 1356-1362)
+  # and the manifest's modules: a file that defines other modules than mix
+  # built is one only a cold run can follow.
+  def test_a_module_a_break_adds_answers_cold
     worker = server(compiled_copy)
+    brk = fixture_break("extra module", file: "extra_breaks.json")
 
-    outcome = verdict(worker, fixture_break("extra module", file: "extra_breaks.json"), "exunit")
+    run = broken_run(worker, brk)
 
-    assert_equal :caught, outcome.result, outcome.reason
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "lib/break_fixture/calc.ex defines other modules than mix built: [BreakFixture.Extra] added, [] gone"
     after = green(worker, ["test/extra_test.exs"])
     assert_equal :passed, after.status, after.output
+  end
+
+  def test_a_module_a_break_removes_answers_cold
+    worker = server(compiled_copy)
+    right = "defmodule BreakFixture.Pair.Right do\n  @sides BreakFixture.Pair.Left.sides()\n\n  def sides, do: @sides\nend\n"
+    brk = BreakCheck::Break.new(name: "right goes", file: "lib/break_fixture/pair.ex", from: right, to: "", tests: ["test/pair_test.exs"])
+
+    run = broken_run(worker, brk)
+
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "lib/break_fixture/pair.ex defines other modules than mix built: [] added, [BreakFixture.Pair.Right] gone"
+    after = green(worker, ["test/pair_test.exs"])
+    assert_equal :passed, after.status, after.output
+  end
+
+  def test_a_module_another_file_also_defines_answers_cold
+    worker = server(compiled_copy)
+    brk = BreakCheck::Break.new(name: "echo defines caller", file: "lib/break_fixture/echo.ex",
+      from: "defmodule BreakFixture.Echo do", to: "defmodule BreakFixture.Caller, do: def(name, do: :echo)\n\ndefmodule BreakFixture.Echo do",
+      tests: ["test/calc_test.exs"])
+
+    run = broken_run(worker, brk)
+
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "lib/break_fixture/echo.ex defines other modules than mix built: [BreakFixture.Caller] added, [] gone"
+    after = green(worker, ["test/user_test.exs"])
+    assert_equal :passed, after.status, after.output
+  end
+
+  def test_a_change_to_a_protocol_answers_cold
+    worker = server(compiled_copy)
+    brk = BreakCheck::Break.new(name: "shout grows", file: "lib/break_fixture/shout.ex",
+      from: "  def shout(value)\n", to: "  def shout(value)\n  def whisper(value)\n", tests: ["test/shout_test.exs"])
+
+    run = broken_run(worker, brk)
+
+    assert_equal :cold, run.status, run.output
+    assert_includes run.output, "lib/break_fixture/shout.ex defines a protocol"
+    refute_includes run.output, "Running ExUnit"
+    after = green(worker, ["test/shout_test.exs"])
+    assert_equal :passed, after.status, after.output
+  end
+
+  def test_a_change_to_a_protocol_implementation_is_served
+    worker = server(compiled_copy)
+    brk = BreakCheck::Break.new(name: "shout is quiet", file: "lib/break_fixture/shout_bit_string.ex",
+      from: "String.upcase(value) <> \"!\"", to: "String.upcase(value) <> \"?\"", tests: ["test/shout_test.exs"])
+
+    served = verdict(worker, brk, "exunit")
+    cold = cold(brk)
+
+    assert_equal :caught, cold.result, cold.reason
+    assert_equal cold.result, served.result, served.reason
+    assert_equal cold.tests_failed, served.tests_failed
   end
 
   # flag_test.exs's second test sets :fast and leaves it set. Cold, its
