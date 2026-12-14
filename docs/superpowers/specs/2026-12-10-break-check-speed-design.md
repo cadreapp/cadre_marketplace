@@ -4,6 +4,8 @@
 
 Follows `2026-11-27-shared-break-check-runner-design.md`. Brainstormed with David on 2026-12-09 and 2026-12-10, after three agents measured the runner on cadre and prototyped two speedups. Read by a builder check and two Fable reviews, whose points are folded in. The calls I made are marked *(my call)*.
 
+Amended on 2026-12-14 with increment 3b. cadre's adoption (increment 3) showed that the ExUnit server sent most of cadre's breaks cold. David chose to make the server compile as mix does, after a spike on cadre (Measurements (increment 3)).
+
 **Words.** As in the shared-runner spec: a *break*, a *proof*, the *runner*, a *profile*. A *cold run* is today's way: the profile's `command`, started fresh for one test run. A *server* is a test process the runner starts once and sends test runs to. A *request* is one test run sent to it. A *test set* is the list of test files a break names; breaks with the same list share one green baseline. A *chunk* is some or all of one test set's breaks, run together with a baseline before and, with a server, a closing green run after. A *worker* is a copy of the tree, outside it, where chunks run beside other workers'.
 
 ## Intent
@@ -50,6 +52,24 @@ Measured on 2026-12-10 with a throwaway harness (plan `2026-12-10-break-check-sp
 | colette-app | 171,033 | 41–90 s | 8.5 s | 24.5 s |
 
 colette-app's sync walks both sides of 171k files, mostly `node_modules`: 24.5 s per worker per run would eat `--jobs`' gain on a breaks file of fewer than about 23 breaks cold (24.5 ÷ 1.07; about 31 at `--jobs 4`), and of fewer than about 64 to 85 breaks once the Vitest server ships (24.5 ÷ 0.383). Increment 6 must not walk dependency folders on every run (an input to its plan, below in Workers).
+
+## Measurements (increment 3)
+
+These were measured on cadre on 2026-12-13, with engineering-review 0.27.1 and Elixir 1.20.4 / OTP 29, and recorded in cadreapp/cadre#288. The breaks files were real ones from earlier PRs.
+
+| Breaks file | Cold | 0.27 server | Spike of 3b |
+|---|---|---|---|
+| #259, access requests (43 breaks) | 273 s | 129 s | 75 s |
+| Web layer and Organizations: invitation emails, the new-organization page, milestone links, the linked card (66 breaks) | 520 s | 496 s | 353 s |
+
+- **The same proofs.** Each run recorded the same proofs, with the same failing-test names, on all 109 breaks.
+- **Compile cycles sent most of cadre cold.** The 0.27 server answered `cold` for 210 of cadre's 324 files under `lib/`. A domain and its own resources reach each other at compile time: `organizations.ex` references `InvitationEmail` at compile time, and `InvitationEmail`'s compile-time code reaches `Cadre.Organizations` through `ActorIsOwner`. So the batches had no order. On #259's file, 20 of the 43 breaks went cold, 18 of them for a cycle.
+- **The 0.27 server compiled more than mix.** For those 210 files it would compile a median of 60 files (p90 79, at most 151), because it counts every export reference. For a change to `access_request.ex`, mix compiled 14 files, in 1.3 s.
+- **The spike** was a throwaway copy of `exunit.exs` doing the core of increment 3b: rules 2, 3 without its `cold` answer, 6 and 7 (see the last bullet). It answered `cold` only for `config/` files. A change to `access_request.ex` compiled 14 files, as mix did, in about 2.2 s per request, and a plain module took about 0.2 s. The slow requests in the second file (23–38 s, on `project_live.ex`, `release_queue.ex` and `project_components.ex`) were long LiveView test files, not compile time.
+- **The 0.27 server's own costs were small.** It was ready 2.3–2.8 s after starting. Planning a request took a median of 18 ms per changed file (at most 51 ms), and reading the manifest took 52 ms.
+- **The ExUnit fixture tests on the spike:** 73 of 76 passed. The 3 that failed expect a compile cycle to answer `cold`, and the spike's verdict on those matched cold. A first version missed a module the test helper replaced when only a later export cycle reached it. That case answers `cold` now, and `replaced_test.rb` passed.
+- The second file's cold run shared the machine with the marketplace's test run for part of its time.
+- The spike came before Fable's review. It lacked rules 4, 5, 8 and 9, it kept the `ebin` off the path through the type check (rule 6), and it had no check for app processes. The 3b PR's measurement is the one that counts.
 
 ## End goal
 
@@ -228,16 +248,23 @@ Two interfaces cross: **where** a break happens (a worker) and **how** a test ru
 
 - **Start.** Loads `test/test_helper.exs`, turns ExUnit's autorun off, records the md5 of every loaded app module, and prints ready. The repo's `mix test` alias doesn't run: a repo whose tests need the database prepared (cadre's `cadre.claim_test_database` and `ash.setup`) puts that step in its server `command`, as above; a forgotten one shows as a red green baseline.
 - **Flags.** `--warnings-as-errors` makes a compile that warns fail, printing the line mix prints for it (`Compilation failed due to warnings`), so the profile's `compile_error` reads it. A repo whose cold compile uses the flag passes it in its server `command`.
-- **The manifest.** At start, the server reads the manifest and checks its shape; a shape it doesn't know makes it exit before ready, naming the Elixir version, so the runner falls back to cold.
-- **What it recompiles: at least what mix would.** Recompiling less than mix can make a test fail that passes cold (an old dependent beside the new module), so the server errs on the side of more:
-  1. A changed file that is a manifest source is changed; one that is another source's `external` resource (a `.heex` template) marks that source changed. A file that is neither answers `cold`.
-  2. The stale modules are the changed files' modules, then every module whose file holds a compile, export or runtime reference to a stale one, to a fixed point (mix's closure, with export references always counted).
-  3. The files to recompile are the changed ones plus every file with a compile or export reference to a stale module.
-  4. They compile in batches, one after another, each batch holding the files whose compile and export references reach no file still waiting. Compiling a dependent in the same batch as what it reads gives the old module: the prototype missed a break in `AccountCheck.platforms/0` that way, which cold `mix test` caught with 70 failures. A wait no batch can clear (a cycle) answers `cold`.
+- **The manifest.** At start, the server reads the manifest and checks its shape, its source records and, since increment 3b, its module records. A shape it doesn't know makes it exit before ready, naming the Elixir version, so the runner falls back to cold.
+- **What it recompiles: what mix would** *(increment 3b; until then, a superset, compiled in ordered batches, with a compile cycle answering `cold`)*. Recompiling less than mix can make a test fail that passes cold: an old dependent sits beside the new module. Recompiling more costs time, and the batches it needed sent most of cadre cold (Measurements (increment 3)). The server follows the rules of `Mix.Compilers.Elixir` 1.20 (`remove_stale_entries`, `each_module`, `each_cycle`):
+  1. **Changed files.** A changed file that is a manifest source is changed. One that is another source's `external` resource (a `.heex` template) marks that source changed. A file that is neither answers `cold`.
+  2. **The first cycle.** It compiles the changed files and, to a fixed point, every file whose compile references name a stale module. A stale module is one defined by a changed file or by a file this request compiles, or one whose file holds a runtime reference to a stale module. A file with only that runtime reference makes its modules stale but doesn't compile. Export references don't count in this cycle.
+  3. **Export cycles.** The stale exports start as the modules of the first cycle's files. As each module compiles, its `exports_md5` attribute is compared with the export digest in the module's manifest record. A module whose exports are unchanged stops being a stale export, as in mix. Once the compile can't go on (`each_cycle`), the files not compiled yet whose export references name a stale export compile next, with their compile dependents by rule 2. The next `each_cycle` looks again, over the files still not compiled.
+     - **An export cycle whose own exports change answers `cold`.** Mix 1.20.4 builds the set of a later cycle's modules and throws it away (`elixir.ex` line 1206, `{sources, %{}} = …`). So an export change there reaches one level of export dependents and stops, and a later Elixir may change that. When a module compiled in an export cycle has exports unlike its manifest record's, the compile stops at the next `each_cycle`, and the request answers `cold`. That holds whichever way mix settles it. It is rare: a break that changes exports two levels deep *(Fable's pick, taken)*.
+  4. **The modules a file defines must be the manifest's.** A compiled file that defines a module its manifest record doesn't list, or no longer defines one it lists, answers `cold`. That covers a module the change removes, whose beam would load again from `_build` once the code path is back, where cold has none. It also covers a module new to the manifest, and one another file also defines, which makes mix compile that file too (`elixir.ex` lines 1356–1362). So does a file whose module record's kind is `:protocol`: its consolidated beam stays on the code path, where mix drops it first (`elixir.ex` lines 187–192), so a dependent would load the old protocol instead of waiting. Real breaks don't change which modules a file defines, and cadre has no `defprotocol`.
+  5. **The check that ends the compile** is mix's (`elixir.ex` lines 1245–1246). The modules of every file whose export **or** runtime references name a module this request compiled are checked again from their beams, other than the compiled modules themselves. Their stored runtime warnings aren't printed again, since the check prints them anew. Today's check reads runtime references only, which held only while every export dependent compiled.
+  6. **One compile, waiting as mix does.** Before each cycle, the server purges and deletes the modules that cycle's files define. The app's `ebin` folder (`Mix.Project.compile_path()`) is off the code path while files compile. The last `each_cycle` puts it back before it returns `{:runtime, …}`: the type check that follows reads the signatures of the modules the request didn't compile from their beams on the code path (`module/parallel_checker.ex` lines 426–443), and without them a type warning cold fails on under `--warnings-as-errors` would be lost. A compile that fails, or that a `cold` answer stops, puts it back too. The path afterwards holds the same folders in the same order. So a file that needs a module being recompiled waits in `Kernel.ParallelCompiler` for its new definition, as it does under mix, which deletes those beams. A wait no file can end is mix's own deadlock error, with status 1. The `AccountCheck.platforms/0` case still holds: `SetupLive` waits for the new `AccountCheck` rather than read the old one. The batches, their order and their `cold` answer for a cycle are gone, and so is the runtime-call graph that ordered them.
+  7. **Replaced modules.** A file of any cycle that defines a module the test helper replaced answers `cold`. When a later cycle reaches one, the compile stops at that `each_cycle`, and the request goes back to start before answering.
+  8. **Compiler options as mix's.** A request compiles with the `infer_signatures` mix passes (`mix/tasks/compile.elixir.ex` lines 140–154), not the compiler's default (`[:elixir]`), so its inferred signatures match cold's. 0.27 had this gap too.
+  9. **Everything the app's ebin holds is loaded at start**, `Application.spec(app, :modules)` and not only the manifest's modules. Otherwise a module mix didn't build from Elixir sources, such as one compiled from Erlang source into the same folder, couldn't load while the folder is off the path.
 - **Tests.** Each request unrequires its test files (`Code.unrequire_files`) and requires them again, so test modules always compile against the code as it is now, then runs `ExUnit.run/0` with seed 0. A test file that doesn't compile prints mix's compile error and status 1, never crashes the server. Reusing compiled test modules would save about 1.2 s on a long LiveView test file but is wrong when a test reads a broken module at compile time (a router path in `~p`): not done.
-- **Back to start.** Each module the request compiled (from the compiler's own return, not only the manifest) is purged and loaded again from its beam in `_build`, which the server never writes. A module compiled that has no beam is purged and deleted. Then each restored module's md5 must match its start value; a mismatch makes the server print why and exit, which the runner treats as a death (a leak a later restore heals would escape every green run).
+- **Back to start.** Each module the request compiled (from the compiler's own return, not only the manifest) is purged and loaded again from its beam in `_build`, which the server never writes. A module compiled that has no beam is purged and deleted. A module unloaded for a cycle that didn't compile it again, because a file failed first or a `cold` answer stopped the compile, is loaded from its beam too. Then each restored module's md5 must match its start value; a mismatch makes the server print why and exit, which the runner treats as a death (a leak a later restore heals would escape every green run).
 - **A compile error** prints `== Compilation error in file <path> ==`, as mix does, and status 1.
 - Known and harmless: Ash resources redefine an `Inspect` implementation after protocol consolidation (a warning only, not under `--warnings-as-errors`, which applies to the request's own compile); a supervised process running a module that is put back dies and its supervisor restarts it.
+- **The app's processes during the compile** *(increment 3b)*. The app runs during a request's compile, as in 0.27. What 3b adds is that the modules it recompiles are absent meanwhile. A process that calls one crashes. When the absent module is its own, its restart fails too and its supervision tree falls with it. Damage that heals later, such as an async init or a reconnect with backoff, could fail a break's tests and still pass the closing green run, and a cold run never meets it, since mix compiles before the app starts. So before unloading, the server records the pid of every process under the app's supervisor tree (`:application.get_supervisor/1`, walked down). After the compile, a process that is gone or replaced makes the server print which one and exit before running the tests: a death, which the runner reruns cold *(Fable's pick, taken)*. Neither spike breaks file would have met one: their proofs matched cold's on all 109 breaks.
 
 ### The Vitest server
 
@@ -289,7 +316,21 @@ Extensive means each of these, all in CI, one job per stack:
   - together: `--jobs 2` with a server per worker; one worker's server falling back to cold while the other keeps its own; the cold queue spread over workers; a replay of two profiles with `--jobs`.
 - **The shared contract tests** on both workers and both executors (The code's structure).
 - **The kit** on every shipped server, against its fixtures.
-- **Each server, fixture tests**, at each version the team uses (ExUnit: Elixir 1.20, a fixture with no dependencies; Vitest: 3.2 and 4.1, one committed lockfile each): for ExUnit, caught; not caught; a compile error; a test file that doesn't compile; a module read by another at compile time (the `platforms/0` case); a stale dependent through an export reference (a struct); a `.heex`-style external resource; a file it can't map, answering `cold`; `--warnings-as-errors` on a break that leaves an unused variable; back to start between requests, md5s checked; an unknown manifest shape. For Vitest, caught, not caught, a changed file invalidated then restored, a `verbose` reporter read, an unsupported version and `isolate: false` refused.
+- **Each server, fixture tests**, at each version the team uses (ExUnit: Elixir 1.20, a fixture with no dependencies; Vitest: 3.2 and 4.1, one committed lockfile each): for ExUnit, caught; not caught; a compile error; a test file that doesn't compile; a module read by another at compile time (the `platforms/0` case); a stale dependent through an export reference (a struct); a `.heex`-style external resource; a file it can't map, answering `cold`; `--warnings-as-errors` on a break that leaves an unused variable; back to start between requests, md5s checked; an unknown manifest shape. Increment 3b adds:
+  - a compile cycle served, with the same verdict and failing names as cold. The fixture's `cycle/` files are a compile cycle: today's "a compile cycle answers cold" tests are replaced, not kept;
+  - a true compile-time deadlock, two modules each reading the other in its body, failing as mix fails, with the same verdict as cold;
+  - an export dependent left alone when the change keeps its exports, and compiled in a later cycle when the change alters them (a function added or removed, a struct field). Each is told apart by a line the dependent prints at compile time, not by the verdict alone;
+  - a chain three levels deep, C reading B's exports and B reading A's, where the change alters A's exports and compiling B again alters B's: the request answers `cold`;
+  - under `--warnings-as-errors`, a dependent that holds only an export reference to a changed module whose exports it keeps, and warns at the check: checked again, failing as cold fails;
+  - under `--warnings-as-errors`, a break that makes a recompiled module pass a wrong type to a function of a module the request doesn't compile: "doesn't compile", as cold. This fails on a build that keeps the `ebin` off the path through the type check;
+  - a module a break removes, a module a break adds, a module another file also defines, and a change to a file that defines a protocol: each answers `cold`;
+  - a module the test helper replaced, reached first in a later cycle, answering `cold`, the server then back to start;
+  - a file that fails in the first cycle, and one that fails in a later cycle: the modules unloaded for them come back from their beams, and a green request after each passes;
+  - the code path the same after a passing request, a failed compile and a `cold` stop as before them, comparing `:code.get_path()`;
+  - an app process that calls a module the request unloads, with a slow-compiling file holding the compile open so that the call lands in it: the server exits as a death, and the runner reruns the break cold;
+  - a module compiled from Erlang source into the app's `ebin`, loaded at start, so a request that compiles while the folder is off the path still finds it.
+
+  For Vitest, caught, not caught, a changed file invalidated then restored, a `verbose` reporter read, an unsupported version and `isolate: false` refused.
 - **End to end.** A small fixture repo per stack with a server (ExUnit, Vitest) and one without (Minitest), each run in CI through the real runner four ways: cold, `--jobs 2`, server, `--jobs 2` with servers. The four ledgers must hold the same proofs and the same failing-test names.
 - **Break-checked themselves.** The runner's and each server's branches are broken and caught through the runner, with the cadre marketplace's `.break-check.json` gaining a profile per server's fixture tests; each increment's PR shows `--uncovered` empty for its watched paths.
 - **Each adopting repo** runs one real breaks file of 20 or more breaks cold, with a server, and with `--jobs 4` and a server, and records the three times and the identical verdicts in its PR. colette-api's includes a break that leaves an unused variable.
@@ -301,6 +342,7 @@ Extensive means each of these, all in CI, one job per stack:
 - Each repo's server `command`, including its database preparation, and its `worker_owned` paths.
 - How much of `proto/break-check-parallel` (21a52eb) to keep: it was written before this design, without servers, chunks, partition claims or a cache folder outside the tree.
 - Version numbers, following the marketplace's release steps.
+- For increment 3b: where the export cycles keep their state between `each_module` and `each_cycle`, and the exact shape of the deadlock and app-process fixtures. The spike (scratchpad, not committed: `/private/tmp/claude-501/s/041399629669/scratchpad/spike/break_server/exunit.exs`) shows one way.
 
 ## Increments
 
@@ -331,10 +373,22 @@ Extensive means each of these, all in CI, one job per stack:
 ### Increment 3 — cadre and colette-api use the ExUnit server (cadre, colette-api)
 
 - **Delivers:** each repo's ExUnit profile gains `server` (colette-api's with `--warnings-as-errors`); each PR records the cold and server times on one breaks file. cadre's `AGENTS.md` raises its "engineering-review 0.23.0 or later" line to the version from increment 2b, since an older runner refuses the unknown field.
-- **Deployable alone:** each repo's PR is its own; colette-api's after cadre's has run for a while *(my call)*.
+- **Deployable alone:** each repo's PR is its own. colette-api's comes after increment 3b, once cadre has run with that server for a while *(my call)*.
 - **Consumers:** every session in those repos that runs breaks.
 - **Code files:** 1 per repo — `.break-check.json` (plus `mix.exs` if a database-preparing alias is needed).
-- [ ] PR cadreapp/cadre#, colette-club/colette-api#
+- [ ] PR cadreapp/cadre#288 (merged 2026-12-13), colette-club/colette-api#
+
+### Increment 3b — The ExUnit server compiles as mix does (cadre marketplace)
+
+- **Delivers:** `exunit.exs` recompiles what mix would, in one compile that waits as mix's does (The ExUnit server, rules 2 to 9), reads the manifest's module records, and exits as a death when an app process fell during the compile. Its fixture tests gain the cases in Tests, and the 3 tests that expect a compile cycle to answer `cold` are replaced. `end_to_end_cold_test.rb` and `cold_breaks.json` take another source of `cold`, such as a module a break removes. `server.md` and `contract.md` change in step:
+  - "A compile cycle" leaves what answers `cold` (`contract.md` line 111 and line 152's description of `recompile_test.rb`). Rule 3's export cycle, rule 4's module and protocol changes, and rule 7's later cycle join it.
+  - The limit "a reference a break itself adds doesn't order the compile" goes, since the parallel compiler now orders it.
+  - The death for an app process gone during the compile joins the deaths.
+- **Measured:** the PR records cadre's two breaks files from Measurements (increment 3), run cold, with 0.27's server and with this one: the times and the identical proofs. The files are kept in the session notes folder (`side-session-notes/local_2553a23c-…/breaks-3b/`: `access-requests-43.json`, `web-and-organizations-66.json`), and every swap applies at cadre `ce34f527`, a detached worktree with no other changes. The bar is identical proofs. The times are recorded, not gated: a server slower than the spike says why in the PR *(my call)*.
+- **Deployable alone:** a repo whose profile names the server gets it with the plugin update, and nothing else changes for it.
+- **Consumers:** cadre now, and colette-api from its half of increment 3.
+- **Code files:** about 3 — `exunit.exs`, `plugin.json`, `marketplace.json`, plus `server.md`, `contract.md` and the fixture tests.
+- [ ] PR
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
