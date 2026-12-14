@@ -442,9 +442,13 @@ defmodule BreakServer.Telemetry do
   The ids of the `:telemetry` handlers attached now, none when the app has
   no `:telemetry`. The library detaches a handler that raises for good.
   """
-  def handler_ids do
-    if Code.ensure_loaded?(:telemetry),
-      do: MapSet.new(:telemetry.list_handlers([]), & &1.id),
+  def handler_ids, do: handler_ids(:telemetry)
+
+  # Through a variable, as the compiler would warn about a module the app
+  # may not have.
+  defp handler_ids(telemetry) do
+    if Code.ensure_loaded?(telemetry),
+      do: MapSet.new(telemetry.list_handlers([]), & &1.id),
       else: MapSet.new()
   end
 
