@@ -748,9 +748,9 @@ defmodule BreakServer do
 
   # Mix's each_module (mix/compilers/elixir.ex lines 1315-1322): a module
   # compiled with the exports its manifest record holds is no stale export;
-  # one with no record was never one. Mix 1.20.4 drops the stale exports of a later cycle
-  # (line 1206), so one an export cycle compiled with other exports stops
-  # the compile, as only a cold run can say what follows.
+  # one with no record was never one. Mix 1.20.4 drops the stale exports of
+  # a later cycle (line 1206), so one an export cycle compiled with other
+  # exports stops the compile, as only a cold run can say what follows.
   defp each_module(cycles, manifest, file, module) do
     exports = Module.get_attribute(module, :exports_md5)
     file = Path.relative_to_cwd(file)

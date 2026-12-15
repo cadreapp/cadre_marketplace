@@ -164,9 +164,9 @@ class RestoreTest < Minitest::Test
     end
   end
 
-  # The app's ebin goes off the code path while a request compiles. A test
-  # file can't run on a failed compile, so each green request after a break
-  # reads the path the break left.
+  # A shadow takes the app's ebin's place on the code path while a request
+  # compiles. A test file can't run on a failed compile, so each green
+  # request after a break reads the path the break left.
   def test_the_code_path_is_the_same_after_each_kind_of_request
     fresh_copy do |root|
       write_code_path_test(root)
