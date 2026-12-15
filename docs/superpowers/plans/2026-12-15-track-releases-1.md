@@ -37,6 +37,10 @@
 
 Rulings: drop `--name` from the releases set (CLI refuses it; rename instead); drop the `settings` and `status_url` refusals (unreachable); router says "its releases" (word limit); deploy.md covers an older CLI's line; the `platform` refusal stops, names no host list, and GitHub-only lives in the section alone; deploy.md doesn't repeat connect.md's Deployed sentence; line 5 scopes `stores` to a mobile app.
 
+## Writing-for-agents pass (during Task 1)
+
+Rulings: each explanation that only restates cadre's quoted line goes (the `platform` refusal reads `tell the person, and stop.`; deploy.md's CI line reads `the app is a releases app, and nothing is deployed. Tell the person.`); connect.md's section ends at step 2, since its opening already says the repo's CI publishes and deploy.md owns `cadre deploy`. Task 1's pins and copy below are superseded where they differ: the tests in `plugin_test.rb` are the record.
+
 ---
 
 ### Task 1: connect.md, deploy.md and the router teach the releases platform
@@ -133,3 +137,8 @@ git commit -m "feat(cadre): connect a repo's releases on its code host"
 
 - [ ] **Step 1:** `ruby plugins/engineering-review/scripts/break_check.rb --table <base>` for the Break checks part.
 - [ ] **Step 2:** Push `track-releases-1` and open the PR into `main` with `gh pr create`, its description as `cadre:pr-description` says, with the line `Cadre: track-releases/1`. Never merge.
+
+## Final review record
+
+- **Round 1** (Fable, whole branch, working tree on `e5fb984`): deploy.md's `no app cadre can deploy` line leads with the releases condition; both deploy.md lines are pinned with `assert_equal` and their order; connect.md "Any other host" reads `For a host cadre can't read, … records it, and it shows as not tracked.`; the CLI's exact line is to be checked against cadre_cli's PR before merge (PR's Before deploying). All fixed.
+- **Round 2** (delta: round 1's three fixes, checked against its findings in this session): clean. Break check "Before the PR": `--stale` 0 stale, `--uncovered e5601d4` 0 changed lines without a proof (no code branch changes). Checks: all of AGENTS.md's green (the ExUnit server suite failed once while other sessions ran it at the same time, then passed 76/76 on its own).
