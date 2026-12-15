@@ -817,6 +817,7 @@ class SkillTest < Minitest::Test
      %q{The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.},
      "Report the target the JSON body holds", "the newest published release that isn't a pre-release",
      "reads Deployed once a release holds it", "the later steps of its milestone wait for that release",
+     "a PR already merged but in no release makes those later steps read Blocked until the next release",
      "such as a CLI whose CI publishes a binary for each tag", "only on GitHub"].each { |text| assert_includes releases, text }
     ["--status-url", "--name", "cadre deploy"].each { |text| refute_includes releases, text }
     assert_equal 1, connect.scan("only on GitHub").size
