@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.41.1", manifest["version"]
+    assert_equal "0.41.2", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -226,7 +226,7 @@ class SkillTest < Minitest::Test
 
   def test_it_signs_in_to_an_organization_and_never_asks_for_a_url
     ["`Your login to <url> no longer works. Run cadre login.`: run the command the line names:",
-     "Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization; never pick one yourself, and never ask for a URL.",
+     "Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization, and never ask for a URL.",
      "pick the organization if the page asks"].each { |text| assert_includes sign_in, text }
     ["Ask the person for their Cadre URL", "The URL comes from the person alone", "--url"].each { |text| refute_includes everything, text }
     refute_match(/colette-cadre\.fly\.dev|CADRE_URL/, everything)
@@ -273,7 +273,8 @@ class SkillTest < Minitest::Test
   end
 
   def test_a_key_that_stops_working_is_answered_once_for_every_command
-    assert_includes sign_in, "Any `cadre` command can print this line later in a run: sign in again the same way, then run that command again."
+    refute_includes sign_in, "later in a run"
+    assert_includes router, %q{When a `cadre` command prints a line "Sign in" names, answer it as "Sign in" says, then run that command again.}
     assert_equal 1, everything.scan(KEY_LINE).size
     BRANCHES.each { |name| refute_includes read(name), "no longer valid", name }
   end
@@ -633,7 +634,7 @@ class SkillTest < Minitest::Test
 
   def test_the_pull_request_lists_what_a_deploy_needs_first
     refute_includes milestone, "ticks an item in GitHub"
-    assert_includes track_section, "Load `cadre:pr-description` before writing or editing its pull request's description."
+    refute_includes track_section, "Load `cadre:pr-description`"
   end
 
   def test_it_tracks_the_implementation_of_a_spec_or_plan
@@ -687,7 +688,7 @@ class SkillTest < Minitest::Test
      "When the app is already connected under another name, rename it to the step's name, as \"Rename an app\" says, once the person confirms.",
      "When it can't be connected yet, tell the person and ask whether to wait, or to open the pull request with a `Cadre:` line that names no app",
      "When a step of this repo names an app not connected yet, tell the person the PR counts on every step of this repo and shows as deployed only once every app its steps name is connected."].each { |text| assert_includes start_section, text }
-    assert_includes link_section, "`cadre pr link` refuses a name none of the repo's apps answers to, and lists them"
+    refute_includes link_section, "refuses a name none"
     assert_includes milestone_refusals, "check with the person which of the apps it lists the pull request is for, or connect the app first, as [connect.md](connect.md) says."
     assert_includes link_section, "takes a connected app's name from `cadre repo show <repo> --json`"
     ["`app: <repo> has no app <app>. Its apps: …`", "`app: <repo> has no app connected yet: …`"].each { |text| assert_includes milestone_refusals, text }
@@ -804,7 +805,7 @@ class SkillTest < Minitest::Test
     ["reads as its field names say", "`name` is unique across the repo's platforms", "`status_url` sits next to `settings`, not inside it",
      '`live` is `"live"`, `"not_live"`, `"not_checked"`, or `null` with nothing to check',
      "`stores` is empty for any app but a mobile one", "That is expected"].each { |text| assert_includes target_fields, text }
-    ["`platform`;", "`not_live_since`", "`last_deploy`", "`tracked`: whether"].each { |text| refute_includes target_fields, text }
+    ["`platform`;", "`not_live_since`", "`last_deploy`", "`tracked`: whether", "not a sign"].each { |text| refute_includes target_fields, text }
     assert_includes connect, %q{"where does it release?" or "which build is public?" from `stores`}
     refute_includes connect, "`null` for Fly"
   end
@@ -898,7 +899,6 @@ class SkillTest < Minitest::Test
 
   def test_it_reads_a_mobile_app_s_stores_field_by_field
     ["a store's `public_build` is `null` until cadre saw one", "A mobile app's own `account` is `null` and its `tracked` is `false`",
-     "It is not a sign that the app isn't connected",
      "cadre reads the build's tag, so it knows the build's commit once the tag is pushed",
      "until a build public on every store has its tag", "its card lists the PRs each build holds",
      "until then its merged PRs stay Merged"].each { |text| assert_includes target_fields, text }
@@ -1275,7 +1275,7 @@ class PrDescriptionTest < Minitest::Test
     cadre_line = part(7)
     ["a line of its own that reads exactly `Cadre: <slug>/<n>`", "or `Cadre: <slug>/<n> <app>` for a pull request for one app",
      "Cadre reads this line and links the pull request to that milestone", "a PR without it shows as not linked",
-     "The app is a connected app of the repo, by its name in Cadre, as `cadre repo show` lists it (a target's `name`): lowercase letters, digits, `-` or `_`.",
+     "The app is a connected app of the repo, by its name in Cadre: lowercase letters, digits, `-` or `_`.",
      "An app has to be connected before a PR names it", "its name from `cadre repo show <repo> --json`", "never from the repo's name", "Cadre also places a PR by an app's former name or its Fly app or Vercel project",
      "a name Cadre can't place links the PR to the milestone with no app",
      "A spec that names only its project `<slug>` maps its increment to a milestone as \"Track a milestone's implementation\" in the `cadre:cadre` skill says.",

@@ -1,7 +1,5 @@
 # Release a mobile build
 
-When the person asks to release a mobile app's build, for tests or to the public, or to tag a build cadre shows with no tag.
-
 Cadre releases nothing: a build reaches the stores through the repo's own pipeline. Cadre reads each build from the stores, and finds the commit it was made from through its git tag. Staging and production builds go to the same store app, so only the tag tells cadre which one a build is.
 
 ## A build's tag
