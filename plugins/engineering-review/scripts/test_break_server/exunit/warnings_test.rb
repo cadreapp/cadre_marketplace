@@ -182,9 +182,7 @@ class WarningsTest < Minitest::Test
 
   # AbsentCaller calls a module no file defines; the project's
   # no_warn_undefined keeps that call quiet in mix's compile, not in the
-  # test files mix test compiles, which its test calls too. Its
-  # ignore_module_conflict: false, mix's default, gives way to the server's
-  # own, which recompiles modules that exist.
+  # test files mix test compiles, which its test calls too.
   def test_with_the_flag_the_projects_other_elixirc_options_hold_as_cold
     brk = BreakCheck::Break.new(name: "absent caller grows", file: "lib/break_fixture/absent_caller.ex",
       from: "n + 1", to: "n + 2", tests: ["test/absent_caller_test.exs"])
@@ -241,7 +239,7 @@ class WarningsTest < Minitest::Test
   def absent_caller(root)
     ExunitHelper.settle(root)
     mix_exs = File.join(root, "mix.exs")
-    File.write(mix_exs, File.read(mix_exs).sub("deps: []", "deps: [],\n      elixirc_options: [no_warn_undefined: [BreakFixture.Absent], ignore_module_conflict: false]"))
+    File.write(mix_exs, File.read(mix_exs).sub("deps: []", "deps: [],\n      elixirc_options: [no_warn_undefined: [BreakFixture.Absent]]"))
     File.write(File.join(root, "lib/break_fixture/absent_caller.ex"), <<~EX)
       defmodule BreakFixture.AbsentCaller do
         def next(n) do

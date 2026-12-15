@@ -833,17 +833,16 @@ defmodule BreakServer do
 
   # The project's `elixirc_options` that are compiler options, as mix
   # compiles with them (the server reads `warnings_as_errors` itself), and
-  # the server's own on top: a request recompiles modules that exist, and
-  # implementations of protocols consolidated at start, which mix,
-  # compiling before it consolidates, never warns about. `infer_signatures`
-  # is the value mix compiled with, from its manifest: mix derives it from
-  # the project's option (`[:elixir | list]`, or by default `[:elixir]` plus
-  # the apps it depends on), which `elixirc_options` alone wouldn't give.
+  # the server's own on top: a request recompiles implementations of
+  # protocols consolidated at start, which mix, compiling before it
+  # consolidates, never warns about. `infer_signatures` is the value mix
+  # compiled with, from its manifest: mix derives it from the project's
+  # option (`[:elixir | list]`, or by default `[:elixir]` plus the apps it
+  # depends on), which `elixirc_options` alone wouldn't give.
   defp request_compiler_options(%{infer_signatures: infer_signatures}) do
     elixirc_options()
     |> Keyword.take(Code.available_compiler_options())
     |> Keyword.merge(
-      ignore_module_conflict: true,
       ignore_already_consolidated: true,
       infer_signatures: infer_signatures
     )
