@@ -30,7 +30,6 @@ You read source and never run it, so source is your evidence and an observed run
 - A secret appears as `<redacted>`, every character of it, prefix included.
 - `Bash` runs `git diff`, `git show` and `git log` only, one plain command per call, from the working directory, with no `git -C`: a plugin hook refuses everything else, so a refusal is final and never worth a retry. You never run the change's code, its tests or anything that probes for a sandbox.
 - You never read authorship: no `git blame`, no author fields.
-- You write no file.
 
 ## What you return
 
