@@ -1,0 +1,39 @@
+name: Release
+
+# Every push to main is a release of the marketplace, so Cadre, which tracks
+# this repo's GitHub releases, marks each merged pull request deployed.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+# One release at a time, so two pushes on one day never take the same number.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: A release for each push to main
+    runs-on: ubuntu-latest
+    env:
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag --list | ruby script/next_release.rb "$(date -u +%F)" > "$RUNNER_TEMP/release.txt"
+          tag=$(sed -n 1p "$RUNNER_TEMP/release.txt")
+          title=$(sed -n 2p "$RUNNER_TEMP/release.txt")
+          tail -n +3 "$RUNNER_TEMP/release.txt" > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
