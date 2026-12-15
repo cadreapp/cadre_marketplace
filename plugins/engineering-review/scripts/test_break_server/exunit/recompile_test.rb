@@ -226,7 +226,52 @@ class RecompileTest < Minitest::Test
     end
   end
 
+  # Asker asks mix to recompile it while the marker exists: mix asks it
+  # before every compile, and recompiles it then, which only a cold run
+  # can follow.
+  def test_a_module_asking_mix_to_recompile_it_answers_cold
+    fresh_copy do |root|
+      compile(root) { add_asker(root) }
+      worker = server(root)
+      File.write(asker_marker(root), "")
+
+      run = broken_run(worker, fixture_break("platforms drop vercel", file: "breaks.json"))
+      File.delete(asker_marker(root))
+      after = green(worker, ["test/setup_test.exs"])
+
+      assert_equal :cold, run.status, run.output
+      assert_includes run.output, "BreakFixture.Asker asks mix to recompile it"
+      assert_equal :passed, after.status, after.output
+    end
+  end
+
+  def test_a_module_that_does_not_ask_mix_to_recompile_it_is_served_as_cold
+    brk = fixture_break("platforms drop vercel", file: "breaks.json")
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_asker(root) } }
+
+        served = verdict(server(served_root), brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
+    end
+  end
+
   private
+
+  def asker_marker(root) = File.join(root, "asker.marker")
+
+  def add_asker(root)
+    File.write(File.join(root, "lib/break_fixture/asker.ex"), <<~EX)
+      defmodule BreakFixture.Asker do
+        def __mix_recompile__?, do: File.exists?(#{asker_marker(root).inspect})
+      end
+    EX
+  end
 
   def add_runtime_chain(root)
     {

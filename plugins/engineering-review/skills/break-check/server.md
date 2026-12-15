@@ -111,6 +111,7 @@ Done when the kit exits 0 on a copy of the fixture. It exits 1 when a check fail
 
 A request answers `cold`, printing why, for:
 
+- a module that asks mix to recompile it, as mix asks every module whose manifest record says it defines `__mix_recompile__?/0` before each compile, and recompiles one that answers true: `<Module> asks mix to recompile it`;
 - a changed path mix doesn't compile, neither a manifest source nor a source's external resource, such as a README, `mix.exs`, config or a test file: `<path> is not a source mix compiles`;
 - a module set unlike mix's: a file it compiles that defines a module the manifest doesn't list for it, no longer defines one it lists, or defines one another file also defines: `<file> defines other modules than mix built: [<added>] added, [<gone>] gone`;
 - a protocol file to compile, whose consolidation a request can't redo: `<file> defines a protocol`. A protocol implementation is served;

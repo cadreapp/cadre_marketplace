@@ -70,10 +70,11 @@ defmodule BreakServer.Manifest do
   compile and runtime warnings mix stored for it; for each external
   resource, the source files that read it; and, from each module's record,
   its export digest (`exports`) and its kind (`kinds`: `:module`,
-  `:protocol` or `{:impl, protocol}`); and the `infer_signatures` option mix
-  compiled with, from its deps config (the manifest's eighth element). A
-  shape this server doesn't know is an error naming the running Elixir
-  version.
+  `:protocol` or `{:impl, protocol}`); the modules whose record says they
+  define `__mix_recompile__?/0` (`recompile`), sorted; and the
+  `infer_signatures` option mix compiled with, from its deps config (the
+  manifest's eighth element). A shape this server doesn't know is an error
+  naming the running Elixir version.
   """
   def load(path) do
     manifest = path |> File.read!() |> :erlang.binary_to_term()
@@ -88,7 +89,8 @@ defmodule BreakServer.Manifest do
          externals: externals(sources),
          infer_signatures: elem(manifest, 7).infer_signatures,
          exports: Map.new(modules, fn {module, record} -> {module, module_export(record)} end),
-         kinds: Map.new(modules, fn {module, record} -> {module, module_kind(record)} end)
+         kinds: Map.new(modules, fn {module, record} -> {module, module_kind(record)} end),
+         recompile: for({module, record} <- Enum.sort(modules), recompile?(record), do: module)
        }}
     else
       {:error, "unknown compile manifest shape on Elixir #{System.version()}"}
@@ -108,6 +110,8 @@ defmodule BreakServer.Manifest do
   defp module_export({:module, _kind, _sources, export, _recompile?, _timestamp}), do: export
 
   defp module_kind({:module, kind, _sources, _export, _recompile?, _timestamp}), do: kind
+
+  defp recompile?({:module, _kind, _sources, _export, recompile?, _timestamp}), do: recompile?
 
   defp source(
          {:source, _size, _mtime, _digest, compile, export, runtime, _env, external,
@@ -594,14 +598,24 @@ defmodule BreakServer do
   end
 
   defp answer(start, tests, changed) do
-    case Plan.files(start.manifest, changed, start.replaced) do
-      {:ok, files} ->
-        compile_and_test(start, files, tests)
-
+    with :ok <- recompile_asked(start.manifest),
+         {:ok, files} <- Plan.files(start.manifest, changed, start.replaced) do
+      compile_and_test(start, files, tests)
+    else
       {:cold, reason} ->
         IO.puts(reason)
         "cold"
     end
+  end
+
+  # Before every compile, before it unloads anything, mix asks each module
+  # whose record says it defines `__mix_recompile__?/0`, and recompiles
+  # those that answer true (mix/compilers/elixir.ex lines 407-428): only a
+  # cold run says what that compile does.
+  defp recompile_asked(%{recompile: modules}) do
+    Enum.find_value(modules, :ok, fn module ->
+      if module.__mix_recompile__?(), do: {:cold, "#{inspect(module)} asks mix to recompile it"}
+    end)
   end
 
   # Whatever the compile and the tests do, every module they left in memory
