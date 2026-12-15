@@ -1,6 +1,6 @@
 ---
 name: engineering-principles
-description: Language-agnostic engineering rules, cited by ID (EP-0 to EP-K11). Use when writing or reviewing code in any language.
+description: Engineering rules, cited by ID (EP-0 to EP-K11). Use when writing or reviewing code in any language.
 ---
 
 # Engineering principles
@@ -11,7 +11,7 @@ These rules hold in every language we write. Code that breaks them can compile a
 
 Every rule has a stable ID (`EP-H2`) so reviews and other skills can cite it. Language skills are cited as `elixir #55` or `flutter #90`; other skills by the IDs they give their rules.
 
-A bad/good pair for every group is in [reference.md](reference.md), in neutral pseudocode, and again in [reference-elixir.md](reference-elixir.md) and [reference-dart.md](reference-dart.md). Before writing code under a rule you cannot picture, read that rule's group in the file for your language; during a review the rules below are enough.
+Before writing code under a rule you cannot picture, read that rule's group in the file for your language, whose bad/good pairs show it: [reference-elixir.md](reference-elixir.md), [reference-dart.md](reference-dart.md), or [reference.md](reference.md), in neutral pseudocode. During a review the rules below are enough.
 
 ## Precedence
 
@@ -36,7 +36,7 @@ Known conflicts, so you do not have to guess:
 
 ## Highest-risk rules
 
-These are violated most often, even when everything else is right. Check them first.
+These are violated most often, even when everything else is right.
 
 **EP-C2 — never turn a failure into a success.**
 ```
@@ -173,7 +173,7 @@ These are violated most often, even when everything else is right. Check them fi
 - **EP-H9** — Guard state after every `await` and on cancellation: the screen, request or record may be gone; set timeouts on external waits.
 - **EP-H10** — Every side effect is explicit and intended, fires only on success, is safe to repeat or guarded, is tested in its presence and its absence, and is documented as an edge on the system map. Removing an effect is a change to every listener. Domain events mark state changes that matter once; a write repeated on a schedule or on every request — a heartbeat, a presence or "last seen" stamp — stays silent.
 - **EP-H11** — Count the locks the database takes for you in that order: every write locks its rows until the commit; a foreign key locks the parent row; unique indexes, triggers and cascades lock rows elsewhere. A child row inserted, then its parent updated, in one transaction deadlocks where the database's foreign-key lock blocks that update: lock the parent first.
-- **EP-H12** — Never wait on another worker, thread or process, or on a second connection, while holding a lock or a pooled connection: the database cannot see that wait and never breaks it.
+- **EP-H12** — Release every lock and pooled connection before waiting on another worker, thread or process, or on a second connection: the database cannot see that wait and never breaks it.
 - **EP-H13** — No row that every user locks on a hot path — a shared counter, a popular parent, a global settings row: it queues everyone behind one lock and makes every lock-order mistake fire.
 - **EP-H14** — An event or a row carries the facts as they were when it happened — who acted, in which role, on what — and its handlers and later reads use those facts. A handler that loads current state to learn who or what its event was about reads a world that may have changed since: an organizer replaced, a role revoked, a price updated.
 

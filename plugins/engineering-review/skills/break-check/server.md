@@ -65,7 +65,7 @@ The kit, `scripts/test_break_server/kit.rb` in this plugin, checks the protocol 
    - `slow_test`: a test that takes at least 3 s;
    - `cold_change`, optional: a file the server must answer `cold` for.
 
-   No test of the fixture prints `@@break-check ready`: the kit counts every ready line.
+   Only the server prints `@@break-check ready`: the kit counts every ready line.
 2. Copy the fixture to a temporary folder, and run the kit on a copy, never on a folder you keep: it swaps the fixture's files in place and writes `.breaks/` under its root. A repository's own server runs from the copy's root, so copy the server too, with any file it loads from the repository, at the path the fixture's `.break-check.json` names.
 3. Run it, giving `--partition` when the profile names `{partition}`. The copy is outside git, so its claim guards only the copy: pick an N no break check in the repository uses.
 

@@ -1,6 +1,6 @@
 ---
 name: checks-runner
-description: Runs the repository's own tests and checks during a review and returns the results to the review companion. Started by the review-companion skill during a review.
+description: Runs the repository's own tests and checks and returns the results to the review companion. Started by the review-companion skill during a review.
 tools: Read, Grep, Glob, Bash
 maxTurns: 30
 ---

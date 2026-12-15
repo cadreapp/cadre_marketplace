@@ -857,7 +857,7 @@ class SkillContentTest(unittest.TestCase):
 
         self.assertIn("it may also rewrite files", companion)
         self.assertIn("`timed-out` is not completed, and never a failure.", companion)
-        self.assertIn("a run that times out is reported as not completed", passes)
+        self.assertIn("\"The tests\" in `review-companion` says how to read what it returns", passes)
 
     def test_only_the_smallest_increment_of_one_feature_is_reviewed(self):
         companion = (PLUGIN_DIR / "skills" / "review-companion" / "SKILL.md").read_text(encoding="utf-8")
@@ -1280,7 +1280,7 @@ class SkillContentTest(unittest.TestCase):
         self.assertIn("overlap, retries and redelivery are given", companion.split("```yaml\n", 1)[1].split("```", 1)[0])
         self.assertIn("Never ask whether code can run twice at once, is retried or is delivered more than once", companion)
         self.assertIn("Judge every path against real use", passes)
-        self.assertIn("real use", agent)
+        self.assertIn("Real use is given", agent)
         for retired in ("whether that can happen is a runtime fact", "can run twice at once for the same wish",
                         "Can `archive_wish/1` run twice at once"):
             self.assertNotIn(retired, companion + passes)

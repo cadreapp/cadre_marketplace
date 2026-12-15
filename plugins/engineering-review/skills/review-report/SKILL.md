@@ -249,7 +249,7 @@ The description's EP-F5 findings are acted on by role. What would be posted or a
   - When the description could not be read, no redraft is offered: replacing a description you have not seen would drop what it holds.
 - **Author, no PR yet.** Section 6 holds a draft title and description, written as "Rewriting a description" says from the code and the answers given — or rewriting the pasted description when there is one. `writes.description_file: approve` writes it next to the report: the report's file name with `-pr-description` before `.md` (`.reviews/2026-10-21-feature-pr-description.md`), under the report's file-name rules: flat, never overwritten (`-2`, `-3`, …). It is offered even with no description findings, since there is no description yet.
 - **Files.** The comment and the redraft are written to temporary files outside the repository; the approval covers them.
-- **When it fails.** As for the PR comment: the command and its error go in the chat summary. Never post another way (`gh api`, `curl`, a browser).
+- **When it fails.** As for the PR comment.
 
 ## Chat summary
 

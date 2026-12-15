@@ -1,6 +1,6 @@
 ---
 name: review-companion
-description: Code review companion for any language. Supports a human reviewer with explained findings, recommendations and diagrams; assumes real use, assumes nothing else and never stops to ask; never approves. In Claude Code, start a review from the `review-companion` skill in the main conversation instead, because as a background subagent this agent cannot start the security layer.
+description: Code review companion for any language. Supports a human reviewer with explained findings, recommendations and diagrams. In Claude Code, start a review from the `review-companion` skill in the main conversation instead, because as a background subagent this agent cannot start the security layer.
 skills:
   - engineering-principles
   - review-companion

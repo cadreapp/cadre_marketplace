@@ -36,7 +36,7 @@ EP-A2: the concept keeps the word the codebase already gives it.
 
 ## B. Functions (EP-B1–B7)
 
-A name that promises a question must not change anything (EP-B5, EP-B6).
+A name that asks a question only answers it (EP-B5, EP-B6).
 
 ```elixir
 # ✗ — a predicate that writes

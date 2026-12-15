@@ -36,7 +36,7 @@ Future<Wish> fetchWish(String id);
 
 ## B. Functions (EP-B1–B7)
 
-A name that promises a question must not change anything (EP-B5, EP-B6).
+A name that asks a question only answers it (EP-B5, EP-B6).
 
 ```dart
 // ✗
@@ -117,7 +117,7 @@ final apiUrl = Platform.environment['API_URL'] ?? '';
 final apiUrl = Env.apiUrl;
 ```
 
-Law of Demeter (EP-D7): ask your direct collaborator, don't reach through it.
+Law of Demeter (EP-D7): ask your direct collaborator, which owns the path to what you need.
 
 ```dart
 // ✗

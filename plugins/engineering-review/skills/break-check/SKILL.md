@@ -26,7 +26,7 @@ Whoever wrote the code runs its breaks, in the same session: a fresh agent's sta
 
 Look for a committed runner (a `break_check` script its `AGENTS.md` or a README names) first: while a repository still keeps one, a committed runner of the repository's own wins, and `<runner>` below is that one, called as its `AGENTS.md` or README says.
 
-Otherwise, `<runner>` is `ruby <this skill's base directory>/../../scripts/break_check.rb`, run from the repository root; the session shows the base directory when this skill loads. It reads the repository's profiles from `.break-check.json` at the root; before changing the runner itself, read [contract.md](contract.md), which says what it does. `<runner> --help` lists its flags: `--profile NAME` picks a profile other than the file's `default`, and `--partition N` is required by a profile whose `command` or `env`, or its server's, names `{partition}`, so its tests run beside other sessions': pick an N no other session uses. `--cold` runs every break with the profile's `command`, even when the profile names a `server`, to compare.
+Otherwise, `<runner>` is `ruby <this skill's base directory>/../../scripts/break_check.rb`, run from the repository root; the session shows the base directory when this skill loads. It reads the repository's profiles from `.break-check.json` at the root. Before changing the runner itself, read [contract.md](contract.md). `<runner> --help` lists its flags. `--partition N` is required by a profile whose `command` or `env`, or its server's, names `{partition}`, so its tests run beside other sessions': pick an N no other session uses. Run `--cold` to compare a server's verdicts with cold ones.
 
 A profile with a `server` starts that warm test server once per run, and again after a death, a timeout, or a baseline or closing run that doesn't pass, and sends it each break's tests; [server.md](server.md) says how to write one, and how to use the ExUnit server this plugin ships.
 
@@ -49,7 +49,7 @@ In the worktree that holds the ledger (a scratch worktree has none):
 
 1. `<runner> --stale --replay` reruns every stale proof and drops the gone ones, whose branches `--uncovered` then lists again, except a branch outside the watched paths: break it again from the `gone` line the replay printed.
 2. `<runner> --uncovered <the PR's base commit>`, and `git diff <the PR's base commit>` for the branches outside the watched paths that `<runner> --table <the PR's base commit>` shows no fresh proof for; break those as in steps 2–4 of "After a task's tests are green". A test added here can make other proofs stale: rerun step 1 until `<runner> --stale` ends with `0 stale`.
-3. Once `--stale` ends with `0 stale`, every added line `--uncovered` lists holds no branch, every `(deleted)` one removes none, and each branch outside the watched paths has a fresh proof, `<runner> --table <the PR's base commit>` prints the Break checks part of the PR description (`cadre:pr-description`), with this change's proofs only.
+3. Once `--stale` ends with `0 stale` and the lines and branches of step 2 meet the Done line of "After a task's tests are green", `<runner> --table <the PR's base commit>` prints the Break checks part of the PR description (`cadre:pr-description`), with this change's proofs only.
 
 Done when the table is printed after the last break.
 
@@ -77,7 +77,7 @@ A run prints one line per break once its verdict is final: the `proven` ones fir
 |---|---|---|
 | `caught  <name>  ← <tests>` | a proof, now in the ledger | nothing |
 | `proven  <name>  (fresh in the ledger)` | a fresh proof of this exact swap was already there; nothing ran | nothing |
-| `NOT CAUGHT  <name>` | no test notices the break | write the test, list its file in the break's `tests`, and rerun the file, so the runner shows it failing on the break; on a replay, put the proof's swap in a breaks file with the test files that now cover it |
+| `NOT CAUGHT  <name>` | no test notices the break | follow step 4 of [After a task's tests are green](#after-a-tasks-tests-are-green); on a replay, put the proof's swap in a breaks file with the test files that now cover it |
 | `doesn't compile  <name>` | not a valid break | write another break for that branch; on a replay the proof stays stale until it is proven again, and the new break may take its name |
 | `inconclusive  <name>  (<reason>)` | a timeout, the infrastructure, another test run, or output the runner cannot read | rerun it |
 
