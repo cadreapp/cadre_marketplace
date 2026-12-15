@@ -5,13 +5,11 @@ description: Cadre CLI. Use when asked to create, read, change or drop a Cadre p
 
 # Cadre
 
-Cadre shows where every milestone of a feature stands, on every repo, in deploy order.
-
 To write a repo's Skills table, go straight to [skills.md](skills.md): it runs no `cadre` command.
 
 ## Before you start
 
-Run `gh auth status`. When it fails, tell the person to run `gh auth login`, and stop. `gh` downloads the CLI.
+Run `gh auth status`. When it fails, tell the person to run `gh auth login`, and stop.
 
 The session's organization is the one a launch prompt's `Cadre organization: <slug>.` line names, or the one the person names. Pass `--org <slug>` to every `cadre` command for the rest of the session.
 
@@ -27,22 +25,31 @@ Run `cadre version`.
   ```
 
   Run `cadre version` again. When the command is still missing, `~/.local/bin` is not on the person's `PATH`: tell them to add it, and stop.
-- When it reports a version below `0.29.0`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, tell the person what it printed, and stop.
+- When it reports a version below `0.31.0`, run `cadre upgrade`.
+
+When `gh release download` or `cadre upgrade` fails, run this download in its place:
+
+```bash
+curl -fsSL https://github.com/cadreapp/cadre_cli/releases/latest/download/cadre_$(uname -s)_$(uname -m).tar.gz | tar -xz -C ~/.local/bin cadre
+```
+
+When that fails too, tell the person what it printed, and stop.
 
 ## Sign in
 
 Run `cadre whoami --json`, with `--org <slug>` once the session has an organization. It succeeds when the exit code is 0 and the JSON holds an `email`.
 
 - `Not signed in. Run cadre login.`, `No login for <slug> on this computer. Run cadre login --org <slug>.` or `Your login to <url> no longer works. Run cadre login.`: run the command the line names:
-  1. Run it in the background (Bash `run_in_background`): it waits up to 10 minutes for the person to click **Allow**, since a foreground command shows nothing until it exits.
+  1. Run it in the background (Bash `run_in_background`): it waits up to 10 minutes for the person to click **Allow**.
   2. Read its first two output lines, `Opening <uri> in your browser.` and `Check that the page shows this code: <code>`, and tell the person the URL and the code: they check that the page shows that code, pick the organization if the page asks, then click **Allow**.
   3. Wait for the command to exit and read `Signed in to <Name> (<host>) as <email>.`
 - `Your key for <slug> is no longer valid. Run cadre login --org <slug>, or cadre logout --org <slug> to drop it.`: run `cadre login --org <slug>` as above.
+- `CADRE_API_KEY is not a valid key for <slug>. …`: tell the person the line, and stop.
 - A line ending `Add --org <slug> to say which organization.`: run `cadre orgs --json` and ask the person which of its `logins` to use: that `organization` becomes the session's organization. Then start this section again.
 - A line followed by `Run cadre logout to remove it.`: tell the person the first line. After `Could not reach <url> to update your login: …`, ask them whether to try again or to drop the login, whose key stays valid on the server; otherwise drop it. To drop it, run `cadre logout` without `--org`, which refuses it. Then start this section again.
 - Any other output from `cadre whoami` or `cadre login`: tell the person what it printed, and stop.
 
-Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization, and never ask for a URL. `cadre login` stores the key itself: the person never types or copies one.
+Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization, and never ask for a URL. `cadre login` stores the key itself; a key made on the Keys page goes in CI or a Claude cloud environment, never in the chat.
 
 ## What to read next
 

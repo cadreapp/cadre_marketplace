@@ -7,6 +7,7 @@ require "tmpdir"
 ROOT =File.expand_path("../../..", __dir__)
 PLUGIN = File.join(ROOT, "plugins", "cadre")
 INSTALL = 'gh release download -R cadreapp/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre'
+DOWNLOAD = 'curl -fsSL https://github.com/cadreapp/cadre_cli/releases/latest/download/cadre_$(uname -s)_$(uname -m).tar.gz | tar -xz -C ~/.local/bin cadre'
 
 module Sections
   # The text under a heading, up to the next heading of the same level or above.
@@ -51,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.42.0", manifest["version"]
+    assert_equal "0.43.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -218,8 +219,16 @@ class SkillTest < Minitest::Test
 
   def test_it_installs_a_missing_cli_and_upgrades_an_old_one
     assert_includes install_section, INSTALL
-    ["When the command is missing,", "below `0.29.0`", "run `cadre upgrade`"].each { |text| assert_includes install_section, text }
+    ["When the command is missing,", "below `0.31.0`", "run `cadre upgrade`"].each { |text| assert_includes install_section, text }
     ["0.1.0", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
+  end
+
+  # A Claude cloud session's GitHub proxy serves only the session's repos: cadre_cli's public release still downloads.
+  def test_it_downloads_the_public_release_when_gh_or_upgrade_fails
+    assert_includes install_section, DOWNLOAD
+    ["When `gh release download` or `cadre upgrade` fails, run this download in its place:",
+     "When that fails too, tell the person what it printed, and stop."].each { |text| assert_includes install_section, text }
+    assert_equal 1, everything.scan(DOWNLOAD).size
   end
 
   def sign_in = section(skill, "## Sign in")
@@ -279,8 +288,14 @@ class SkillTest < Minitest::Test
     BRANCHES.each { |name| refute_includes read(name), "no longer valid", name }
   end
 
+  # Any command can print it, and the router sends that line here: the key lives where the person set CADRE_API_KEY.
+  def test_a_refused_environment_key_is_relayed_and_stops
+    assert_includes sign_in, "- `CADRE_API_KEY is not a valid key for <slug>. …`: tell the person the line, and stop."
+    assert_equal 1, everything.scan("CADRE_API_KEY is not a valid key").size
+  end
+
   def test_it_never_asks_for_a_pasted_key
-    assert_includes sign_in, "the person never types or copies one"
+    assert_includes sign_in, "`cadre login` stores the key itself; a key made on the Keys page goes in CI or a Claude cloud environment, never in the chat."
     refute_match(/paste/i, everything)
   end
 
