@@ -7,6 +7,13 @@ class RecompileTest < Minitest::Test
   include ExunitHelper
 
   HOPS = %w[hop_one hop_two far_report].map { "lib/break_fixture/#{_1}.ex" }.freeze
+  LOOSE = "lib/break_fixture/loose.ex".freeze
+  # Defines no module, and calls Platforms at compile time.
+  LOOSE_SOURCE = <<~EX.freeze
+    IO.puts("compiling loose")
+    BreakFixture.Platforms.platforms()
+  EX
+
   DEADLOCK = "Compilation failed because of a deadlock between files.".freeze
 
   # Setup reads Platforms.platforms/0 into a module attribute. Echo, which
@@ -190,6 +197,31 @@ class RecompileTest < Minitest::Test
 
         assert_equal :caught, cold.result, cold.reason
         assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
+    end
+  end
+
+  # loose.ex defines no module and reads Platforms at compile time. Mix
+  # walks module records, so it compiles loose.ex only when loose.ex itself
+  # changed.
+  def test_a_file_with_no_module_compiles_only_when_it_changed
+    platforms = fixture_break("platforms drop vercel", file: "breaks.json")
+    loose = BreakCheck::Break.new(name: "loose says more", file: LOOSE,
+      from: '"compiling loose"', to: '"compiling loose again"', tests: ["test/setup_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { File.write(File.join(root, LOOSE), LOOSE_SOURCE) } }
+        assert_includes manifest_references(served_root, [LOOSE])[LOOSE]["compile"], "BreakFixture.Platforms"
+        worker = server(served_root)
+
+        served = broken_run(worker, platforms)
+        cold = cold_broken_run(platforms, root: cold_root)
+        changed = broken_run(worker, loose)
+
+        refute_includes cold.output, "compiling loose"
+        refute_includes served.output, "compiling loose"
+        assert_includes changed.output, "compiling loose again"
       end
     end
   end

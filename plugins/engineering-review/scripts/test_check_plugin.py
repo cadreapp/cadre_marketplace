@@ -2161,13 +2161,15 @@ class BreakCheckTest(unittest.TestCase):
                      "`Running ExUnit with seed`", "`(current version defined in memory)`", "ETS", "`:persistent_term`", "the env of an application not loaded at the server's start", "the env of every application loaded at its start", "make a break read `caught` that a cold run doesn't catch", "`test --warnings-as-errors` alias", "as when its `@on_load` fails, exits before ready, naming it", "under the project's `elixirc_options`, as mix does",
                      "a module set unlike mix's", "defines other modules than mix built", "defines a protocol`", "A protocol implementation is served",
                      "an export change two levels deep", "changed its exports in an export cycle`", "was not loaded from its beam at start`",
+                     "a file that defines no module compiles only when it changed itself",
                      "It recompiles what mix would", "with the `infer_signatures` mix compiled with", "one compile that waits as mix's does", "a shadow `ebin`",
                      "mix's deadlock error", "the export and runtime dependents mix checks again", "every module of the app's `ebin` at start",
                      "an app process is gone during the compile", "died during the compile`", "did not answer which_children`",
                      "a telemetry handler is detached during the compile", "detached during the compile`", "only when the app has started `:telemetry`",
                      "the shadow's path", "SIGKILL", "`terminate/2`", "ends normally during a compile counts as a death"):
             self.assertIn(text, server)
-        for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile", "a module set unlike mix's"):
+        for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile", "a module set unlike mix's",
+                     "a file defining no module compiled only when it changed"):
             self.assertIn(text, contract)
         for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "export_cycle", "processes", "warnings", "stored_warnings", "kit",
                      "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold"):

@@ -138,11 +138,11 @@ defmodule BreakServer.Plan do
   `{:ok, files}`: the source files mix's first cycle compiles for a
   request's `changed` paths, the changed ones first. A manifest source is
   changed itself, an external resource changes the sources that read it.
-  With the changed files, to a fixed point, every file whose compile
-  references name a stale module compiles. A stale module is one a file
-  that compiles defines, or one whose file's runtime references name a
-  stale module. Export references wait for the export cycles
-  (`export_cycle/3`).
+  With the changed files, to a fixed point, every file that defines a
+  module and whose compile references name a stale module compiles. A
+  stale module is one a file that compiles defines, or one whose file's
+  runtime references name a stale module. Export references wait for the
+  export cycles (`export_cycle/3`).
 
   `{:cold, reason}`, as only a cold run can say what the change does, for a
   path that is no source and no external resource, or as `refusal/3` says.
@@ -290,7 +290,9 @@ defmodule BreakServer.Plan do
   # files not in `compiled`: a file compiles when its compile references
   # name a stale module, or its export references a stale export, and its
   # modules go stale; a file whose runtime references name a stale module
-  # only makes its modules stale. To a fixed point; the files to compile.
+  # only makes its modules stale. Mix walks module records, so a file that
+  # defines none compiles only when it changed itself. To a fixed point;
+  # the files to compile.
   defp stale_entries(%{sources: sources} = manifest, cycle, compiled) do
     next =
       sources
@@ -302,6 +304,8 @@ defmodule BreakServer.Plan do
        do: next.compile,
        else: stale_entries(manifest, next, compiled)
   end
+
+  defp stale_entry({_file, %{modules: []}}, cycle), do: cycle
 
   defp stale_entry({file, source}, cycle) do
     cond do
