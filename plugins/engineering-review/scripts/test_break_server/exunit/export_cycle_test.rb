@@ -214,16 +214,18 @@ class ExportCycleTest < Minitest::Test
 
   # ChainB2 builds its struct from ChainA's as ChainB does: both change their
   # exports in the one export cycle ChainA's new field starts. ChainB2's
-  # body sleeps first, so ChainB's change comes first: it stops the compile,
-  # and its reason stands.
+  # body calls ChainB first, so the compiler makes it wait for the new
+  # ChainB, whose change comes first: it stops the compile, and its reason
+  # stands.
   def test_two_export_changes_in_one_cycle_answer_cold_with_the_first_reason
     fresh_copy do |root|
       compile(root) do
         File.write(File.join(root, "lib/break_fixture/exports/chain_b2.ex"), <<~EX)
           defmodule BreakFixture.Exports.ChainB2 do
-            Process.sleep(500)
+            # The calls go through variables, so no compile reference.
+            chain_b = :"Elixir.BreakFixture.Exports.ChainB"
+            chain_b.__struct__()
 
-            # The call goes through a variable, so no compile reference.
             chain_a = :"Elixir.BreakFixture.Exports.ChainA"
             defstruct chain_a.__struct__() |> Map.from_struct() |> Map.to_list()
 
@@ -352,27 +354,5 @@ class ExportCycleTest < Minitest::Test
   def assert_same_as_cold(brk, served)
     cold = cold(brk)
     assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
-  end
-
-  # Each file's compile, export and runtime references, as the server's own
-  # BreakServer.Manifest.load/1 reads them from the copy's manifest: the
-  # server's modules evaluated without its last line, which starts it.
-  def manifest_references(root, files)
-    script = <<~EXS
-      {:__block__, _, forms} = Code.string_to_quoted!(File.read!(#{SERVER.inspect}))
-      Code.eval_quoted({:__block__, [], Enum.drop(forms, -1)})
-      path = Path.join(Mix.Project.manifest_path(), "compile.elixir")
-      {:ok, %{sources: sources}} = BreakServer.Manifest.load(path)
-
-      references =
-        Map.new(#{JSON.generate(files)}, fn file ->
-          {file, Map.new([:compile, :export, :runtime], &{&1, Enum.map(sources[file][&1], fn m -> inspect(m) end)})}
-        end)
-
-      IO.puts("references: " <> JSON.encode!(references))
-    EXS
-    output, status = run_capped(["mix", "run", "--no-compile", "-e", script], chdir: root, env: {"MIX_ENV" => "test"})
-    assert_predicate status, :success?, output
-    JSON.parse(output[/^references: (.+)$/, 1])
   end
 end

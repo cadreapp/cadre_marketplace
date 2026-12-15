@@ -313,54 +313,48 @@ class StartTest < Minitest::Test
 
   private
 
-  def compile_copy(root)
-    output, status = run_capped(%w[mix compile], chdir: root, env: MIX_TEST, timeout: 120)
-    ExunitHelper.touched(root)
-    assert_predicate status, :success?, output
-  end
-
   def options_probe_files(root)
-    ExunitHelper.settle(root)
-    File.write(File.join(root, "lib/break_fixture/options_probe.ex"), <<~EX)
-      defmodule BreakFixture.OptionsProbe do
-        IO.puts("infer: \#{inspect(Code.get_compiler_option(:infer_signatures))}")
-        def v, do: 1
-      end
-    EX
-    File.write(File.join(root, "test/options_probe_test.exs"), <<~EXS)
-      defmodule BreakFixture.OptionsProbeTest do
-        use ExUnit.Case, async: true
-
-        test "the probe is one" do
-          assert BreakFixture.OptionsProbe.v() == 1
+    compile(root) do
+      File.write(File.join(root, "lib/break_fixture/options_probe.ex"), <<~EX)
+        defmodule BreakFixture.OptionsProbe do
+          IO.puts("infer: \#{inspect(Code.get_compiler_option(:infer_signatures))}")
+          def v, do: 1
         end
-      end
-    EXS
-    compile_copy(root)
+      EX
+      File.write(File.join(root, "test/options_probe_test.exs"), <<~EXS)
+        defmodule BreakFixture.OptionsProbeTest do
+          use ExUnit.Case, async: true
+
+          test "the probe is one" do
+            assert BreakFixture.OptionsProbe.v() == 1
+          end
+        end
+      EXS
+    end
   end
 
   def erlang_files(root)
-    ExunitHelper.settle(root)
-    FileUtils.mkdir_p(File.join(root, "src"))
-    File.write(File.join(root, "src/fixture_erl.erl"), "-module(fixture_erl).\n-export([one/0]).\none() -> 1.\n")
-    File.write(File.join(root, "lib/break_fixture/erl_caller.ex"), <<~EX)
-      defmodule BreakFixture.ErlCaller do
-        @one :fixture_erl.one()
-        def v, do: 1
-        def one, do: @one
-      end
-    EX
-    File.write(File.join(root, "test/erl_caller_test.exs"), <<~EXS)
-      defmodule BreakFixture.ErlCallerTest do
-        use ExUnit.Case, async: true
-
-        test "the caller is one" do
-          assert BreakFixture.ErlCaller.v() == 1
-          assert BreakFixture.ErlCaller.one() == 1
+    compile(root) do
+      FileUtils.mkdir_p(File.join(root, "src"))
+      File.write(File.join(root, "src/fixture_erl.erl"), "-module(fixture_erl).\n-export([one/0]).\none() -> 1.\n")
+      File.write(File.join(root, "lib/break_fixture/erl_caller.ex"), <<~EX)
+        defmodule BreakFixture.ErlCaller do
+          @one :fixture_erl.one()
+          def v, do: 1
+          def one, do: @one
         end
-      end
-    EXS
-    compile_copy(root)
+      EX
+      File.write(File.join(root, "test/erl_caller_test.exs"), <<~EXS)
+        defmodule BreakFixture.ErlCallerTest do
+          use ExUnit.Case, async: true
+
+          test "the caller is one" do
+            assert BreakFixture.ErlCaller.v() == 1
+            assert BreakFixture.ErlCaller.one() == 1
+          end
+        end
+      EXS
+    end
   end
 
   # The server spawned on `root` with nothing between it and the test, `mix

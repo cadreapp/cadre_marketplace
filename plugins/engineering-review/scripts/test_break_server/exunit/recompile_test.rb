@@ -6,6 +6,7 @@ require_relative "test_helper"
 class RecompileTest < Minitest::Test
   include ExunitHelper
 
+  HOPS = %w[hop_one hop_two far_report].map { "lib/break_fixture/#{_1}.ex" }.freeze
   DEADLOCK = "Compilation failed because of a deadlock between files.".freeze
 
   # Setup reads Platforms.platforms/0 into a module attribute. Echo, which
@@ -171,8 +172,8 @@ class RecompileTest < Minitest::Test
   # FarReport reads HopTwo at compile time, which reaches HopSource at
   # runtime through HopOne, and nothing else reads HopSource. HopTwo goes
   # stale only once HopOne has, and FarReport compiles only once HopTwo is
-  # stale. The files come in the manifest's map order, FarReport, HopTwo,
-  # then HopOne, so the first pass over them only makes HopOne stale.
+  # stale. Walked in the manifest's map order, which isn't HopOne, HopTwo,
+  # then FarReport, the first pass over the files can't reach FarReport.
   def test_a_reader_at_the_end_of_a_runtime_chain_is_recompiled
     brk = BreakCheck::Break.new(name: "hop source drops vercel", file: "lib/break_fixture/hop_source.ex",
       from: "[:fly, :vercel]", to: "[:fly]", tests: ["test/far_report_test.exs"])
@@ -180,6 +181,9 @@ class RecompileTest < Minitest::Test
     fresh_copy do |served_root|
       fresh_copy do |cold_root|
         [served_root, cold_root].each { |root| compile(root) { add_runtime_chain(root) } }
+        walked = manifest_order(served_root) & HOPS
+        assert_equal HOPS.sort, walked.sort
+        refute_equal HOPS, walked, "the manifest walks the chain in one pass: the break needs no second one"
 
         served = verdict(server(served_root), brk, "exunit")
         cold = cold(brk, root: cold_root)
@@ -215,61 +219,53 @@ class RecompileTest < Minitest::Test
 
   # The copy compiled with priv/greeting.txt, PrivReader and its test.
   def priv_reader_files(root)
-    ExunitHelper.settle(root)
-    FileUtils.mkdir_p(File.join(root, "priv"))
-    File.write(File.join(root, "priv/greeting.txt"), "Hello\n")
-    File.write(File.join(root, "lib/break_fixture/priv_reader.ex"), <<~EX)
-      defmodule BreakFixture.PrivReader do
-        @greeting File.read!(Application.app_dir(:break_fixture, "priv/greeting.txt")) |> String.trim()
-        @priv_files File.ls!(:code.priv_dir(:break_fixture))
+    compile(root) do
+      FileUtils.mkdir_p(File.join(root, "priv"))
+      File.write(File.join(root, "priv/greeting.txt"), "Hello\n")
+      File.write(File.join(root, "lib/break_fixture/priv_reader.ex"), <<~EX)
+        defmodule BreakFixture.PrivReader do
+          @greeting File.read!(Application.app_dir(:break_fixture, "priv/greeting.txt")) |> String.trim()
+          @priv_files File.ls!(:code.priv_dir(:break_fixture))
 
-        def shout, do: String.upcase(@greeting)
-        def priv_files, do: @priv_files
-      end
-    EX
-    File.write(File.join(root, "test/priv_reader_test.exs"), <<~EXS)
-      defmodule BreakFixture.PrivReaderTest do
-        use ExUnit.Case, async: true
-
-        test "shouts the greeting from priv" do
-          assert BreakFixture.PrivReader.shout() == "HELLO"
-          assert BreakFixture.PrivReader.priv_files() == ["greeting.txt"]
+          def shout, do: String.upcase(@greeting)
+          def priv_files, do: @priv_files
         end
-      end
-    EXS
-    compile_copy(root)
+      EX
+      File.write(File.join(root, "test/priv_reader_test.exs"), <<~EXS)
+        defmodule BreakFixture.PrivReaderTest do
+          use ExUnit.Case, async: true
+
+          test "shouts the greeting from priv" do
+            assert BreakFixture.PrivReader.shout() == "HELLO"
+            assert BreakFixture.PrivReader.priv_files() == ["greeting.txt"]
+          end
+        end
+      EXS
+    end
   end
 
   # The copy compiled with A, which reads B at compile time, B and their test.
   def deadlock_files(root)
-    ExunitHelper.settle(root)
-    FileUtils.mkdir_p(File.join(root, "lib/break_fixture/deadlock"))
-    File.write(File.join(root, "lib/break_fixture/deadlock/a.ex"), <<~EX)
-      defmodule BreakFixture.Deadlock.A do
-        @v BreakFixture.Deadlock.B.v()
-        def v, do: @v
-      end
-    EX
-    File.write(File.join(root, "lib/break_fixture/deadlock/b.ex"), <<~EX)
-      defmodule BreakFixture.Deadlock.B do
-        def v, do: 1
-      end
-    EX
-    File.write(File.join(root, "test/deadlock_test.exs"), <<~EXS)
-      defmodule BreakFixture.DeadlockTest do
-        use ExUnit.Case, async: true
+    compile(root) do
+      FileUtils.mkdir_p(File.join(root, "lib/break_fixture/deadlock"))
+      File.write(File.join(root, "lib/break_fixture/deadlock/a.ex"), <<~EX)
+        defmodule BreakFixture.Deadlock.A do
+          @v BreakFixture.Deadlock.B.v()
+          def v, do: @v
+        end
+      EX
+      File.write(File.join(root, "lib/break_fixture/deadlock/b.ex"), <<~EX)
+        defmodule BreakFixture.Deadlock.B do
+          def v, do: 1
+        end
+      EX
+      File.write(File.join(root, "test/deadlock_test.exs"), <<~EXS)
+        defmodule BreakFixture.DeadlockTest do
+          use ExUnit.Case, async: true
 
-        test "a takes b's value", do: assert(BreakFixture.Deadlock.A.v() == 1)
-      end
-    EXS
-    compile_copy(root)
-  end
-
-  # Compiles the copy after its edits, which start in a later second than
-  # its last compile, so mix sees them.
-  def compile_copy(root)
-    output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
-    ExunitHelper.touched(root)
-    assert_predicate status, :success?, output
+          test "a takes b's value", do: assert(BreakFixture.Deadlock.A.v() == 1)
+        end
+      EXS
+    end
   end
 end
