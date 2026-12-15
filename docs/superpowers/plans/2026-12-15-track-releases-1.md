@@ -39,7 +39,7 @@ Rulings: drop `--name` from the releases set (CLI refuses it; rename instead); d
 
 ## Writing-for-agents pass (during Task 1)
 
-Rulings: each explanation that only restates cadre's quoted line goes (the `platform` refusal reads `tell the person, and stop.`; deploy.md's CI line reads `the app is a releases app, and nothing is deployed. Tell the person.`); connect.md's section ends at step 2, since its opening already says the repo's CI publishes and deploy.md owns `cadre deploy`. Task 1's pins and copy below are superseded where they differ: the tests in `plugin_test.rb` are the record.
+Rulings: each explanation that only restates cadre's quoted line goes (the `platform` refusal reads `tell the person, and stop.`; deploy.md's CI line reads `the app is a releases app, and nothing is deployed. Tell the person.`); connect.md's section ends at step 2, since its opening already says the repo's CI publishes and deploy.md owns `cadre deploy`. Task 1 below holds the wording that shipped.
 
 ---
 
@@ -51,7 +51,9 @@ Rulings: each explanation that only restates cadre's quoted line goes (the `plat
 - Modify: `plugins/cadre/test/plugin_test.rb` (tests named below)
 - Modify: `plugins/cadre/skills/cadre/connect.md` (lines 5 and 9, new section after "A mobile app", line 78, Status URLs, A target's fields, refusals)
 - Modify: `plugins/cadre/skills/cadre/deploy.md` ("Nothing to deploy")
+- Modify: `plugins/cadre/skills/cadre/milestone.md` ("Start a milestone", step 2)
 - Modify: `plugins/cadre/skills/cadre/SKILL.md:53` (router line)
+- Modify: `README.md` (the cadre bullet)
 - Modify: `plugins/cadre/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (version)
 
 **Interfaces:** Consumes `section`, `refusal`, `router_line`, `connect_refusals`, `status_urls`, `target_fields`, `deploy_stops` from `plugin_test.rb`. Produces `def releases = section(connect, "## Releases on the code host")`.
@@ -63,12 +65,14 @@ In `plugin_test.rb`:
 - `test_a_run_connects_one_platform_under_its_own_heading`: headings in order `"## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## Any other host"`; the routing line becomes `follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host" or "Any other host"`.
 - `test_skill_md_keeps_what_every_branch_needs_and_routes_the_rest`: connect's headings include `"## Releases on the code host"`.
 - `test_the_router_names_every_branch_a_file_handles`: `router_line("connect.md")` includes `"its mobile app's stores or its releases"` and `"record a host cadre can't read"` (in place of `"record a host other than Fly or Vercel"`).
-- `test_it_shows_sets_and_unsets_a_repos_targets` and `test_it_reads_a_mobile_app_s_stores_field_by_field`: `"any host other than Fly or Vercel"` becomes `"For any other host, one cadre can't read,"` (keep `"not tracked"`); the line-5 pin becomes `Answer "where does it deploy?" or "where does it release?" from these fields, and for a mobile app "which build is public?" from `stores``.
-- New `test_it_connects_a_repo_that_ships_as_releases`, on `releases`: includes `"ships as releases on its code host"`, `"cadre repo set <repo> --platform releases --json"`, `"The app takes the repo's name; when a milestone step names it otherwise, rename it as \"Rename an app\" says."`, `"Report the target the JSON body holds"`, `"the newest published release that isn't a pre-release"`, `"reads Deployed once a release holds it"`, `"the later steps of its milestone wait for that release"`, `"The repo's own CI publishes each release: `cadre deploy` deploys nothing for it."`, `"only on GitHub"`; refutes `"--status-url"` and `"--name"` in `releases`. `connect` has exactly one `"only on GitHub"`.
+- `test_it_shows_sets_and_unsets_a_repos_targets` and `test_it_reads_a_mobile_app_s_stores_field_by_field`: `"any host other than Fly or Vercel"` becomes `"For a host cadre can't read, `cadre repo set"` (keep `"not tracked"`); the line-5 pin becomes `Answer "where does it deploy?" or "where does it release?" from these fields, and for a mobile app "which build is public?" from `stores``.
+- New `test_it_connects_a_repo_that_ships_as_releases`, on `releases`: includes `"ships as releases on its code host"`, `"cadre repo set <repo> --platform releases --json"`, `"The app takes the repo's name; when a milestone step names it otherwise, rename it as \"Rename an app\" says."`, `"Report the target the JSON body holds"`, `"the newest published release that isn't a pre-release"`, `"reads Deployed once a release holds it"`, `"the later steps of its milestone wait for that release"`, `"a PR already merged but in no release makes those later steps read Blocked until the next release"`, `"such as a CLI whose CI publishes a binary for each tag"`, `"only on GitHub"`; refutes `"--status-url"`, `"--name"` and `"cadre deploy"` in `releases`. `connect` has exactly one `"only on GitHub"`.
 - `test_it_connects_a_mobile_app`: the status URL pin becomes `"A mobile app and a repo's releases have no server and take no status URL: cadre refuses `--status-url` for them."`; still exactly one `"refuses `--status-url`"` in connect.
-- New `test_it_names_the_releases_refusal`: `refusal(connect_refusals, "platform: cadre can't read releases on <host> yet")` includes `"cadre can't track this repo by its releases yet. Tell the person, and stop."`; `connect_refusals` refutes `"must be empty: a repo's releases"` and `"no server to check"`.
+- New `test_it_names_the_releases_refusal`: `refusal(connect_refusals, "platform: cadre can't read releases on <host> yet")` equals ``- `platform: cadre can't read releases on <host> yet`: tell the person, and stop.``; `connect_refusals` refutes `"must be empty: a repo's releases"` and `"no server to check"`.
 - `test_it_reads_a_mobile_app_s_stores_field_by_field`: `target_fields` also includes `"A releases app's own `account` is `null` too: cadre reads its releases through the organization's code host connection."`.
-- New `test_it_says_a_releases_app_is_published_by_its_own_ci`: `refusal(deploy_stops, "<repo>'s releases are published by its own CI.")` includes `"the app ships as releases, and nothing is deployed: its own CI publishes each release. Tell the person."`; `refusal(deploy_stops, "<repo> has no app cadre can deploy.")` includes `"When its app is a releases app, follow the line above."`.
+- New `test_it_says_a_releases_app_is_published_by_its_own_ci`: both deploy.md lines below, each with `assert_equal`, the CI line before the no-app line.
+- `test_it_links_a_pull_request_to_an_app`: `"unless its Fly app has that name already, or it is a releases app, which takes the repo's name"`.
+- `test_readme_sums_cadre_up_and_links_its_skill`: the bullet says `connects repos to where they deploy or release` (70-word cap).
 - `test_marketplace_lists_cadre_at_the_plugin_version`: `"0.42.0"`.
 
 - [ ] **Step 2: Run them red**
@@ -89,18 +93,20 @@ connect.md:
   A repo that ships as releases on its code host, such as a CLI whose CI publishes a binary for each tag, has no server and no account to connect. cadre reads releases only on GitHub for now.
 
   1. Run `cadre repo set <repo> --platform releases --json`. The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.
-  2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release: each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release.
-
-  The repo's own CI publishes each release: `cadre deploy` deploys nothing for it.
+  2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release: each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release: a PR already merged but in no release makes those later steps read Blocked until the next release.
   ```
-- Line 78: `For any other host, one cadre can't read, `cadre repo set <repo> --platform <name> --json` records it, and it shows as not tracked: cadre can't read its deploys yet. `cadre repo unset <repo> --platform <name> --json` removes it.`
+- Line 78: `For a host cadre can't read, `cadre repo set <repo> --platform <name> --json` records it, and it shows as not tracked. `cadre repo unset <repo> --platform <name> --json` removes it.`
 - Status URLs, the Mobile bullet becomes `- **Mobile and releases.** A mobile app and a repo's releases have no server and take no status URL: cadre refuses `--status-url` for them.`
 - A target's fields, after the mobile paragraph: the releases `account` sentence as pinned.
-- Refusals, under "Nothing is connected, or the wrong thing", after the App Store line: `` - `platform: cadre can't read releases on <host> yet`: cadre can't track this repo by its releases yet. Tell the person, and stop. ``
+- Refusals, under "Nothing is connected, or the wrong thing", after the App Store line: `` - `platform: cadre can't read releases on <host> yet`: tell the person, and stop. ``
 
 deploy.md, "Nothing to deploy":
-- after the stores line: `` - `<repo>'s releases are published by its own CI.`: the app ships as releases, and nothing is deployed: its own CI publishes each release. Tell the person. ``
-- the `<repo> has no app cadre can deploy. …` line gains, at its end: `When its app is a releases app, follow the line above.`
+- after the stores line: `` - `<repo>'s releases are published by its own CI.`: the app is a releases app, and nothing is deployed. Tell the person. ``
+- the next line becomes: `` - `<repo> has no app cadre can deploy. …`: when its app is a releases app, follow the line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says. ``
+
+milestone.md, "Start a milestone" step 2: `…pass `--name <app>` with the step's app, as "Connect a repo to where it deploys" in [connect.md](connect.md) says, unless its Fly app has that name already, or it is a releases app, which takes the repo's name.`
+
+README.md, the cadre bullet: `connects repos to where they deploy or release`.
 
 SKILL.md:53: `- [connect.md](connect.md): connect a repo to its Fly app, its Vercel project, its mobile app's stores or its releases, or record a host cadre can't read; remove an app; …` (rest unchanged).
 
@@ -142,3 +148,4 @@ git commit -m "feat(cadre): connect a repo's releases on its code host"
 
 - **Round 1** (Fable, whole branch, working tree on `e5fb984`): deploy.md's `no app cadre can deploy` line leads with the releases condition; both deploy.md lines are pinned with `assert_equal` and their order; connect.md "Any other host" reads `For a host cadre can't read, … records it, and it shows as not tracked.`; the CLI's exact line is to be checked against cadre_cli's PR before merge (PR's Before deploying). All fixed.
 - **Round 2** (delta: round 1's three fixes, checked against its findings in this session): clean. Break check "Before the PR": `--stale` 0 stale, `--uncovered e5601d4` 0 changed lines without a proof (no code branch changes). Checks: all of AGENTS.md's green (the ExUnit server suite failed once while other sessions ran it at the same time, then passed 76/76 on its own).
+- **Review companion** (report `.reviews/2026-12-15-pr-60.md`, outside the repo): F-01 to F-04, all fixed. F-04: connect.md step 2 now says a PR already merged but in no release makes the later steps read Blocked, pinned first. F-03: Task 1 holds the shipped wording. F-02: the PR's Deploy line. F-01: three dry-run agents (Sonnet, no `cadre` or `gh` command run). The baseline, `main`'s skill, can't connect cadre_cli and offers only "record it as not tracked". With the branch's skill, "connect cadre_cli" runs `cadre repo set cadre_cli --platform releases --json --org cadre` with no `--name` or `--status-url`, and tells the person about the Blocked steps. "Start milestone demo/2", whose step names `cadre-cli`, connects with `--platform releases` alone, then asks before running `cadre repo rename cadre_cli cadre_cli cadre-cli`.
