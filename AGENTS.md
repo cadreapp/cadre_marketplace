@@ -8,6 +8,7 @@ Before a commit, run each, and commit once every one passes:
 - `python3 -m unittest discover -s plugins/engineering-review/scripts -p 'test_*.py'`
 - `python3 plugins/engineering-review/scripts/check_plugin.py plugin plugins/engineering-review`
 - `ruby test/check_version_bumps_test.rb`
+- `ruby test/next_release_test.rb`
 - `ruby plugins/engineering-review/scripts/test_break_check/all.rb`
 - `LANG=en_US.UTF-8 mise exec elixir@1.20.4-otp-29 erlang@29.0.6 -- ruby plugins/engineering-review/scripts/test_break_server/exunit/all.rb`. The ExUnit server's tests need Elixir 1.20, and the marketplace pins none.
 
@@ -17,7 +18,7 @@ Every break-check command on the runner's own code runs this checkout's runner i
 
 ## Release
 
-Every merge to `main` is a release: a pull request that changes `plugins/<name>/` bumps that plugin's version.
+Every merge to `main` is a release: a pull request that changes `plugins/<name>/` bumps that plugin's version. The Release workflow then publishes a GitHub release tagged `YYYY.MM.DD.N`, which Cadre reads as this repo's deploy.
 
 - cadre: in `plugins/cadre/.claude-plugin/plugin.json`, in `.claude-plugin/marketplace.json` and in `test_marketplace_lists_cadre_at_the_plugin_version`.
 - engineering-review: in `plugins/engineering-review/.claude-plugin/plugin.json` and in `.claude-plugin/marketplace.json`.

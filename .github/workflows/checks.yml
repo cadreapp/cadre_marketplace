@@ -24,6 +24,8 @@ jobs:
         run: ruby plugins/cadre/test/plugin_test.rb
       - name: The version-bump check's tests
         run: ruby test/check_version_bumps_test.rb
+      - name: The next release's tests
+        run: ruby test/next_release_test.rb
 
   engineering-review:
     name: engineering-review's tests and check_plugin.py
