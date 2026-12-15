@@ -44,7 +44,8 @@ class NextReleaseTest < Minitest::Test
 
   def test_tags_of_another_shape_are_not_counted
     marketplace([{ "name" => "cadre", "version" => "0.43.0" }])
-    assert_equal "2026.12.15.1", release("2026-12-15", tags: "v1.0.0\n2026.12.15\n2026.12.15.x\nx2026.12.15.4\n").first
+    tags = "v1.0.0\n2026.12.15.2\n2026.12.15\n2026.12.15.x\nx2026.12.15.4\n2026.12.15.5b\n2026x12x15.6\n"
+    assert_equal "2026.12.15.3", release("2026-12-15", tags: tags).first
   end
 
   def test_the_title_names_each_plugin_version_and_the_notes_name_every_plugin
@@ -59,7 +60,7 @@ class NextReleaseTest < Minitest::Test
 
   def test_a_date_of_another_shape_is_refused
     marketplace([{ "name" => "cadre", "version" => "0.43.0" }])
-    ["15-12-2026", "2026-12-5", ""].each do |date|
+    ["15-12-2026", "2026-12-5", "x2026-12-15", "2026-12-15x", ""].each do |date|
       out, err, status = run_script(*[date].reject(&:empty?))
       assert_equal 2, status.exitstatus, date
       assert_empty out

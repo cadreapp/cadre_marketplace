@@ -32,7 +32,7 @@ def note(plugin)
   "- #{plugin["name"]}, pinned to #{source["repo"]}@#{source["sha"][0, 7]}"
 end
 
-date = ARGV.fetch(0) { stop }
+date = ARGV.fetch(0, "")
 stop unless date.match?(/\A\d{4}-\d{2}-\d{2}\z/)
 
 plugins = JSON.parse(File.read(MARKETPLACE, encoding: "UTF-8")).fetch("plugins")
