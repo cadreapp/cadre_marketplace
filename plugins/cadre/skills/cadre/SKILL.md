@@ -24,16 +24,17 @@ Run `cadre version`.
   gh release download -R cadreapp/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre
   ```
 
-  Run `cadre version` again. When the command is still missing, `~/.local/bin` is not on the person's `PATH`: tell them to add it, and stop.
-- When it reports a version below `0.31.0`, run `cadre upgrade`.
+- When it reports a version below `0.31.0`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`
 
-When `gh release download` or `cadre upgrade` fails, run this download in its place:
+When either fails, run this download instead:
 
 ```bash
 curl -fsSL https://github.com/cadreapp/cadre_cli/releases/latest/download/cadre_$(uname -s)_$(uname -m).tar.gz | tar -xz -C ~/.local/bin cadre
 ```
 
 When that fails too, tell the person what it printed, and stop.
+
+After a download or an upgrade, run `cadre version` again. When the command is missing, `~/.local/bin` is not on the person's `PATH`: tell them to add it, and stop.
 
 ## Sign in
 
