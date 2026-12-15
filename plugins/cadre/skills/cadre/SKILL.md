@@ -37,12 +37,12 @@ Run `cadre whoami --json`, with `--org <slug>` once the session has an organizat
   1. Run it in the background (Bash `run_in_background`): it waits up to 10 minutes for the person to click **Allow**, since a foreground command shows nothing until it exits.
   2. Read its first two output lines, `Opening <uri> in your browser.` and `Check that the page shows this code: <code>`, and tell the person the URL and the code: they check that the page shows that code, pick the organization if the page asks, then click **Allow**.
   3. Wait for the command to exit and read `Signed in to <Name> (<host>) as <email>.`
-- `Your key for <slug> is no longer valid. Run cadre login --org <slug>, or cadre logout --org <slug> to drop it.`: run `cadre login --org <slug>` as above. Any `cadre` command can print this line later in a run: sign in again the same way, then run that command again.
+- `Your key for <slug> is no longer valid. Run cadre login --org <slug>, or cadre logout --org <slug> to drop it.`: run `cadre login --org <slug>` as above.
 - A line ending `Add --org <slug> to say which organization.`: run `cadre orgs --json` and ask the person which of its `logins` to use: that `organization` becomes the session's organization. Then start this section again.
 - A line followed by `Run cadre logout to remove it.`: tell the person the first line. After `Could not reach <url> to update your login: …`, ask them whether to try again or to drop the login, whose key stays valid on the server; otherwise drop it. To drop it, run `cadre logout` without `--org`, which refuses it. Then start this section again.
 - Any other output from `cadre whoami` or `cadre login`: tell the person what it printed, and stop.
 
-Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization; never pick one yourself, and never ask for a URL. `cadre login` stores the key itself: the person never types or copies one.
+Run `cadre login --org <slug>` only when the person, a launch prompt or a `cadre` line names the organization, and never ask for a URL. `cadre login` stores the key itself: the person never types or copies one.
 
 ## What to read next
 

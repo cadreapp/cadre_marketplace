@@ -121,7 +121,7 @@ In `cadre repo show <repo> --json`, each of the `targets` reads as its field nam
 - `live` is `"live"`, `"not_live"`, `"not_checked"`, or `null` with nothing to check;
 - `stores` is empty for any app but a mobile one, and a store's `public_build` is `null` until cadre saw one.
 
-A mobile app's own `account` is `null` and its `tracked` is `false` until a build public on every store has its tag. That is expected: cadre reads the build's tag, so it knows the build's commit once the tag is pushed. From then on the app is tracked and its card lists the PRs each build holds; until then its merged PRs stay Merged. It is not a sign that the app isn't connected.
+A mobile app's own `account` is `null` and its `tracked` is `false` until a build public on every store has its tag. That is expected: cadre reads the build's tag, so it knows the build's commit once the tag is pushed. From then on the app is tracked and its card lists the PRs each build holds; until then its merged PRs stay Merged.
 
 ## When `cadre` refuses
 

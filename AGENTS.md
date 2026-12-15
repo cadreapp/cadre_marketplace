@@ -2,7 +2,7 @@
 
 ## Checks
 
-Run each before a commit:
+Before a commit, run each, and commit once every one passes:
 
 - `LANG=en_US.UTF-8 ruby plugins/cadre/test/plugin_test.rb`. Without `LANG` it dies with "invalid byte sequence in US-ASCII".
 - `python3 -m unittest discover -s plugins/engineering-review/scripts -p 'test_*.py'`
@@ -11,7 +11,7 @@ Run each before a commit:
 - `ruby plugins/engineering-review/scripts/test_break_check/all.rb`
 - `LANG=en_US.UTF-8 mise exec elixir@1.20.4-otp-29 erlang@29.0.6 -- ruby plugins/engineering-review/scripts/test_break_server/exunit/all.rb`. The ExUnit server's tests need Elixir 1.20, and the marketplace pins none.
 
-Every break-check command on the runner's own code uses this checkout's runner, not the installed one: `ruby plugins/engineering-review/scripts/break_check.rb`.
+Every break-check command on the runner's own code runs this checkout's runner in place of the installed plugin's: `ruby plugins/engineering-review/scripts/break_check.rb`.
 
 `plugin_test.rb` and `test_check_plugin.py` pin their plugin's exact wording: change the test first, watch it go red, then the text.
 
@@ -26,7 +26,7 @@ Every merge to `main` is a release: a pull request that changes `plugins/<name>/
 
 | Skill | When | Install |
 | --- | --- | --- |
-| `mattpocock-skills:writing-for-agents` | skills, agents, AGENTS.md, CLAUDE.md or any other agent instructions | `claude plugin install mattpocock-skills@claude-plugins-official` |
+| `mattpocock-skills:writing-for-agents` | writing or editing agent instructions: skills, agents, AGENTS.md, CLAUDE.md | `claude plugin install mattpocock-skills@claude-plugins-official` |
 | `superpowers:writing-skills` | writing or editing a skill | `claude plugin install superpowers@claude-plugins-official` |
 | `engineering-review:engineering-principles` | writing or reviewing any code: scripts, hooks, tests | `claude plugin install engineering-review@cadre` |
 | `engineering-review:break-check` | adding or changing a branch, and before a PR | `claude plugin install engineering-review@cadre` |

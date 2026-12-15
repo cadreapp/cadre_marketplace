@@ -30,7 +30,7 @@ When the person asks to "start milestone `<slug>/<n>`", or to start work on a mi
 A spec or plan tracked in Cadre says so on the line under its title. When you implement one, for example while executing such a plan:
 
 - Before building the first task you build in this session, check the design of `<slug>`, the project the line under its title names, as "Check the design" says. The session running the plan checks, not a subagent handed one task.
-- Load `cadre:pr-description` before writing or editing its pull request's description. When the pull request is already open without its `Cadre:` line, add it: write `gh pr view <pr-url> --json body -q .body` to a temporary file, add the line, then run `gh pr edit <pr-url> --body-file <file>`.
+- When its pull request is already open without its `Cadre:` line, add it: write `gh pr view <pr-url> --json body -q .body` to a temporary file, add the line, then run `gh pr edit <pr-url> --body-file <file>`.
 - A feature spec names only its project, `<slug>`: its increment `<i>` is milestone `<slug>/<i>`. Start it as "Start a milestone" says, so its plan says it is tracked too.
 
 ## Check the design
@@ -41,7 +41,7 @@ Otherwise, run `cadre status <slug> --json` and read its `design`. When its `sta
 
 ## Link a pull request by hand
 
-A pull request opened without the `Cadre:` line, or before the cadre GitHub App was installed, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`; `cadre pr link` refuses a name none of the repo's apps answers to, and lists them), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line.
+A pull request opened without the `Cadre:` line, or before the cadre GitHub App was installed, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line.
 
 ## The first step with no pull request
 
