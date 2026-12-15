@@ -2,11 +2,11 @@
 
 When the person asks to connect a repo to where it deploys ("connect `<repo>` to its Fly app"), or where a repo deploys ("where does `<repo>` deploy?"), with `<repo>` a bare repo name as in a project:
 
-1. Read the repo's targets: `cadre repo show <repo> --json`, as "A target's fields" says. Answer "where does it deploy?" from these fields, and "where does it release?" or "which build is public?" from `stores`.
+1. Read the repo's targets: `cadre repo show <repo> --json`, as "A target's fields" says. Answer "where does it deploy?" or "where does it release?" from these fields, and for a mobile app "which build is public?" from `stores`.
 
 Then, by what was asked:
 
-- To connect an app, follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app" or "Any other host". When the repo already has that app, "Set an app again" applies too.
+- To connect an app, follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host" or "Any other host". When the repo already has that app, "Set an app again" applies too.
 - To take an app off, whatever its platform, follow "Remove an app".
 - To rename an app, follow "Rename an app".
 - To connect or disconnect a Fly org, a Vercel team or a store's key, follow the section of that name under its platform.
@@ -73,9 +73,16 @@ A mobile app is connected to one store or both.
 
 `cadre app-store key remove <key-id> --json` and `cadre google-play account remove <email> --json` disconnect a key or an account, once the person confirms.
 
+## Releases on the code host
+
+A repo that ships as releases on its code host, such as a CLI whose CI publishes a binary for each tag, has no server and no account to connect. cadre reads releases only on GitHub for now.
+
+1. Run `cadre repo set <repo> --platform releases --json`. The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.
+2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release: each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release.
+
 ## Any other host
 
-For any host other than Fly or Vercel, `cadre repo set <repo> --platform <name> --json` records it, and it shows as not tracked: cadre can't read its deploys yet. `cadre repo unset <repo> --platform <name> --json` removes it.
+For a host cadre can't read, `cadre repo set <repo> --platform <name> --json` records it, and it shows as not tracked. `cadre repo unset <repo> --platform <name> --json` removes it.
 
 ## Remove an app
 
@@ -101,7 +108,7 @@ Every app with a server takes a status URL, on Fly and on Vercel. Ask the person
 
 - **Fly.** A Fly app with health checks in its `fly.toml` goes Live without one, but a status URL can check what matters, such as the database. With neither, the app isn't monitored and its PRs stop at Deployed. An app that stops when idle should leave it out.
 - **Vercel.** The address answers 2xx without redirecting, with a health path when the app has one. When the person has none, leave both status flags out: cadre takes the project's production domain when `https://<domain>/` answers. The answer's `status_url` says which URL it kept (or `null`), and when it kept none `status_url_note` says why, such as `app.example.com answers 302, so pass --status-url`. Give the person the note and ask for a URL that answers, such as the login page a home page redirects to. Pass `--no-status-url` only when the person wants the app not monitored.
-- **Mobile.** A mobile app has no server and takes no status URL: cadre refuses `--status-url` for it.
+- **Mobile and releases.** A mobile app and a repo's releases have no server and take no status URL: cadre refuses `--status-url` for them.
 
 ## Tokens and keys
 
@@ -123,6 +130,8 @@ In `cadre repo show <repo> --json`, each of the `targets` reads as its field nam
 
 A mobile app's own `account` is `null` and its `tracked` is `false` until a build public on every store has its tag. That is expected: cadre reads the build's tag, so it knows the build's commit once the tag is pushed. From then on the app is tracked and its card lists the PRs each build holds; until then its merged PRs stay Merged.
 
+A releases app's own `account` is `null` too: cadre reads its releases through the organization's code host connection.
+
 ## When `cadre` refuses
 
 Nothing is connected, or the wrong thing:
@@ -134,6 +143,7 @@ Nothing is connected, or the wrong thing:
 - `Fly refused this token for <org>.` or `Fly has no org <org> that this token can read.`: the token doesn't read that org. Check the org's name with the person, as `fly orgs list` shows it, and make the token for the right org.
 - `Vercel refused this token for <team>.` or `Vercel has no team <team> that this token can read.`: the token doesn't read that team. Check the team's name with the person, and have them make a team-scoped token for the right team in the dashboard and add it again, as "Connect a Vercel team" says.
 - `App Store: no connected key reads <id> (asked: <key-id>)` or `Google Play: …`: no connected key or account reads that app. The parentheses say what cadre asked. Check the Apple ID or the package name with the person, or have them connect the key or account that owns it, as "Connect a store's key" says.
+- `platform: cadre can't read releases on <host> yet`: tell the person, and stop.
 - `Cadre sends a key or a token over https only. Sign in to an https address first.`: this organization's login is on an address that isn't https, and nothing was sent. Tell the person: only they choose Cadre's address, and they sign in to an https one in their own terminal; then the person runs their add again in their own terminal, or you run the Fly pipe again.
 - `No repo <repo> on <server>.`: cadre knows a repo once a project names it. Check the name with the person, or add the repo to a project as "Change a project" in [project.md](project.md) does.
 

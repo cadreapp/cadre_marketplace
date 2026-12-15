@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.41.2", manifest["version"]
+    assert_equal "0.42.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -79,7 +79,7 @@ class ManifestTest < Minitest::Test
 
   def test_readme_sums_cadre_up_and_links_its_skill
     bullet = File.read(File.join(ROOT, "README.md"))[/^- \*\*cadre\*\* — .*?(?=^- \*\*|^#|\z)/m]
-    assert_equal "- **cadre** \u2014 runs Cadre from Claude Code: it starts milestones and links their pull requests, connects repos to Fly, Vercel or the app stores, deploys them and writes Skills tables. [`cadre:brainstorming`](plugins/cadre/skills/brainstorming/SKILL.md) brainstorms a feature into a Cadre project; [`cadre:writing-plans`](plugins/cadre/skills/writing-plans/SKILL.md) plans a milestone's pull request; [`cadre:pr-description`](plugins/cadre/skills/pr-description/SKILL.md) sets the standard for PR descriptions. It installs the `cadre` CLI and signs you in; cadre installs `superpowers` from `claude-plugins-official` with it. [The skill](plugins/cadre/skills/cadre/SKILL.md).", bullet.strip
+    assert_equal "- **cadre** \u2014 runs Cadre from Claude Code: it starts milestones and links their pull requests, connects repos to where they deploy or release, deploys them and writes Skills tables. [`cadre:brainstorming`](plugins/cadre/skills/brainstorming/SKILL.md) brainstorms a feature into a Cadre project; [`cadre:writing-plans`](plugins/cadre/skills/writing-plans/SKILL.md) plans a milestone's pull request; [`cadre:pr-description`](plugins/cadre/skills/pr-description/SKILL.md) sets the standard for PR descriptions. It installs the `cadre` CLI and signs you in; cadre installs `superpowers` from `claude-plugins-official` with it. [The skill](plugins/cadre/skills/cadre/SKILL.md).", bullet.strip
     assert_operator bullet.split.size, :<=, 70
   end
 
@@ -183,7 +183,7 @@ class SkillTest < Minitest::Test
 
   def test_the_router_names_every_branch_a_file_handles
     ["drop (archive) or bring back a project"].each { |text| assert_includes router_line("project.md"), text }
-    ["remove an app", "rename an app", "record a host other than Fly or Vercel"].each { |text| assert_includes router_line("connect.md"), text }
+    ["remove an app", "rename an app", "record a host cadre can't read", "its mobile app's stores or its releases"].each { |text| assert_includes router_line("connect.md"), text }
   end
 
   def test_the_router_names_every_file_and_every_file_it_names_exists
@@ -207,7 +207,7 @@ class SkillTest < Minitest::Test
     { project => ["## Create a project", "## Write a milestone's spec", "## Link a milestone to its design",
                   "## Update a milestone's spec", "## Change a project", "## Limits"],
       milestone => ["## Start a milestone", "## Track a milestone's implementation", "## Link a pull request by hand"],
-      connect => ["## A Fly app", "## A Vercel app", "## A mobile app", "## Any other host", "## Remove an app", "## Rename an app"],
+      connect => ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## Any other host", "## Remove an app", "## Rename an app"],
       deploy => ["# Deploy a repo", "## What can deploy, and what's next", "## Tick a Before deploying item", "## Open Deploy in the right folder"],
       release => ["# Release a mobile build", "## A build's tag", "## Release a build", "## Tag a build cadre shows untagged"] }.each do |text, headings|
       headings.each { |heading| assert_match(/^#{Regexp.escape(heading)}$/, text) }
@@ -684,7 +684,7 @@ class SkillTest < Minitest::Test
     refute_includes milestone, "as `cadre repo show` lists it"
     ["Its app is one of the repo's connected apps, its `name` from `cadre repo show <repo> --json`'s `targets`",
      "gets it connected under the step's name before the PR names it: pass `--name <app>` with the step's app",
-     "unless its Fly app has that name already",
+     "unless its Fly app has that name already, or it is a releases app, which takes the repo's name",
      "When the app is already connected under another name, rename it to the step's name, as \"Rename an app\" says, once the person confirms.",
      "When it can't be connected yet, tell the person and ask whether to wait, or to open the pull request with a `Cadre:` line that names no app",
      "When a step of this repo names an app not connected yet, tell the person the PR counts on every step of this repo and shows as deployed only once every app its steps name is connected."].each { |text| assert_includes start_section, text }
@@ -788,10 +788,10 @@ class SkillTest < Minitest::Test
   def connect_refusals = section(connect, "## When `cadre` refuses")
 
   def test_a_run_connects_one_platform_under_its_own_heading
-    ["## A Fly app", "## A Vercel app", "## A mobile app", "## Any other host"].each_cons(2) do |first, second|
+    ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## Any other host"].each_cons(2) do |first, second|
       assert_operator connect.index(first), :<, connect.index(second)
     end
-    assert_includes connect, %q{follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app" or "Any other host"}
+    assert_includes connect, %q{follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host" or "Any other host"}
     refute_match(/^(6|7|8|9|10|11)\. /, connect)
     assert_includes connect, "Then, by what was asked:\n\n- To connect an app,"
     refute_match(/^\d\. To /, connect)
@@ -801,13 +801,31 @@ class SkillTest < Minitest::Test
 
   def test_it_shows_sets_and_unsets_a_repos_targets
     ["cadre repo show <repo> --json", "cadre repo set <repo> --fly-app <app> --json", "cadre repo set <repo> --platform <name> --json", "not tracked",
-     "cadre repo unset <repo> --platform <name> --json", "any host other than Fly or Vercel"].each { |text| assert_includes connect, text }
+     "cadre repo unset <repo> --platform <name> --json", "For a host cadre can't read, `cadre repo set"].each { |text| assert_includes connect, text }
     ["reads as its field names say", "`name` is unique across the repo's platforms", "`status_url` sits next to `settings`, not inside it",
      '`live` is `"live"`, `"not_live"`, `"not_checked"`, or `null` with nothing to check',
      "`stores` is empty for any app but a mobile one", "That is expected"].each { |text| assert_includes target_fields, text }
     ["`platform`;", "`not_live_since`", "`last_deploy`", "`tracked`: whether", "not a sign"].each { |text| refute_includes target_fields, text }
-    assert_includes connect, %q{"where does it release?" or "which build is public?" from `stores`}
+    assert_includes connect, %q{or "where does it release?" from these fields, and for a mobile app "which build is public?" from `stores`}
     refute_includes connect, "`null` for Fly"
+  end
+
+  def releases = section(connect, "## Releases on the code host")
+
+  def test_it_connects_a_repo_that_ships_as_releases
+    ["ships as releases on its code host", "cadre repo set <repo> --platform releases --json",
+     %q{The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.},
+     "Report the target the JSON body holds", "the newest published release that isn't a pre-release",
+     "reads Deployed once a release holds it", "the later steps of its milestone wait for that release",
+     "such as a CLI whose CI publishes a binary for each tag", "only on GitHub"].each { |text| assert_includes releases, text }
+    ["--status-url", "--name", "cadre deploy"].each { |text| refute_includes releases, text }
+    assert_equal 1, connect.scan("only on GitHub").size
+  end
+
+  def test_it_names_the_releases_refusal
+    assert_equal "- `platform: cadre can't read releases on <host> yet`: tell the person, and stop.",
+                 refusal(connect_refusals, "platform: cadre can't read releases on <host> yet")
+    ["must be empty: a repo's releases", "no server to check"].each { |text| refute_includes connect_refusals, text }
   end
 
   def test_it_asks_whether_an_app_is_a_further_one_or_a_move
@@ -880,7 +898,7 @@ class SkillTest < Minitest::Test
   def test_it_connects_a_mobile_app
     ["--app-store-app <id>", "--play-package <name>", "Apple ID", "one store or both", "Apps page", "Report the stores"].each { |text| assert_includes mobile_app, text }
     assert_includes set_again, "setting the app again replaces its stores. Pass both each time for an app on both stores, and the one it has for an app on one. A store left out is taken off."
-    assert_includes status_urls, "takes no status URL: cadre refuses `--status-url` for it"
+    assert_includes status_urls, "A mobile app and a repo's releases have no server and take no status URL: cadre refuses `--status-url` for them."
     assert_equal 1, connect.scan("refuses `--status-url`").size
     assert_includes connect_refusals, "- `App Store: no connected key reads <id> (asked: <key-id>)`"
   end
@@ -904,7 +922,8 @@ class SkillTest < Minitest::Test
      "until then its merged PRs stay Merged"].each { |text| assert_includes target_fields, text }
     refute_includes connect, "later release"
     ["has a `label`", "its `build_number` and `since`"].each { |text| refute_includes target_fields, text }
-    assert_includes connect, %q{Answer "where does it deploy?" from these fields, and "where does it release?" or "which build is public?" from `stores`}
+    assert_includes connect, %q{Answer "where does it deploy?" or "where does it release?" from these fields, and for a mobile app "which build is public?" from `stores`}
+    assert_includes target_fields, "A releases app's own `account` is `null` too: cadre reads its releases through the organization's code host connection."
   end
 
   def test_it_asks_for_the_ids_a_mobile_app_needs
@@ -1073,6 +1092,14 @@ class SkillTest < Minitest::Test
      "<repo> has apps on more than one platform. Deploy each with --app <name>, in deploy order.",
      "each once the person confirms"].each { |text| assert_includes deploy_stops, text }
     refute_includes deploy, "cadre deploy can't deploy it yet"
+  end
+
+  def test_it_says_a_releases_app_is_published_by_its_own_ci
+    ci = "- `<repo>'s releases are published by its own CI.`: the app is a releases app, and nothing is deployed. Tell the person."
+    no_app = "- `<repo> has no app cadre can deploy. …`: when its app is a releases app, follow the line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says."
+    assert_equal ci, refusal(deploy_stops, "<repo>'s releases are published by its own CI.")
+    assert_equal no_app, refusal(deploy_stops, "<repo> has no app cadre can deploy.")
+    assert_operator deploy_stops.index(ci), :<, deploy_stops.index(no_app)
   end
 
   def test_it_says_a_mobile_app_releases_through_the_stores

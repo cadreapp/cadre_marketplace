@@ -50,7 +50,7 @@ Read the file that holds what the person asked for, and follow it:
 
 - [project.md](project.md): create a project; change or reorder a project or its milestones; drop (archive) or bring back a project; show, write or update a milestone's spec; link a milestone to its design; draw a project's canvas. It holds the limits of every field.
 - [milestone.md](milestone.md): start a milestone; implement a spec or plan tracked in Cadre; link a pull request to a milestone.
-- [connect.md](connect.md): connect a repo to its Fly app, its Vercel project or its mobile app's stores, or record a host other than Fly or Vercel; remove an app; rename an app; connect or disconnect a Fly org, a Vercel team or a store's key; say where a repo deploys, or which build of a mobile app is public.
+- [connect.md](connect.md): connect a repo to its Fly app, its Vercel project, its mobile app's stores or its releases, or record a host cadre can't read; remove an app; rename an app; connect or disconnect a Fly org, a Vercel team or a store's key; say where a repo deploys, or which build of a mobile app is public.
 - [deploy.md](deploy.md): deploy a repo that runs on Fly or Vercel; remember where a repo's checkout is for cadre's Deploy button (`cadre link`); tick a Before deploying item; answer what can deploy and what's next on a project.
 - [release.md](release.md): release a mobile app's build, for tests or to the public; tag a build cadre shows with no tag.
 - [skills.md](skills.md): read and check a repo's Skills table when `cadre:writing-plans` plans; "Write this repo's Skills table", or draft one when the repo has none.
