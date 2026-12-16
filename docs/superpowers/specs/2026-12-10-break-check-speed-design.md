@@ -404,7 +404,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Measured:** kinfield's PR records 14 breaks across its five apps, cold and served, with identical proofs, and the 7 of them caught, cold and served.
 - **Deployable alone:** a plain project's server is unchanged; before it, an umbrella's server exited before ready, and its runs went cold.
 - **Consumers:** kinfield.
-- [ ] PR cadreapp/cadre_marketplace#, kinfield#
+- [ ] PR cadreapp/cadre_marketplace#68, kinfieldapp/kinfield#84
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
