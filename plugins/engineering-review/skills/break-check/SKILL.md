@@ -22,6 +22,8 @@ A test is real only if it fails when its code breaks. A break check shows it: br
 
 Whoever wrote the code runs its breaks, in the same session: a fresh agent's starting context is most of what a break check costs. The runner prints one line per break: read those lines, not the test output.
 
+Wait on the run itself: run it in the foreground with its timeout at the tool's maximum (Claude Code's Bash: 600000 ms), or start it in the tool's background mode and wait for the notice that it exited. A wait on a process name never ends: `pgrep -f break_check` matches the waiting loop itself and every other session's runner, and such loops have waited 16 hours on a run that took 10 minutes.
+
 ## The runner
 
 Look for a committed runner (a `break_check` script its `AGENTS.md` or a README names) first: while a repository still keeps one, a committed runner of the repository's own wins, and `<runner>` below is that one, called as its `AGENTS.md` or README says.

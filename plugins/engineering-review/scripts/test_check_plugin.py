@@ -2101,6 +2101,7 @@ class BreakCheckTest(unittest.TestCase):
                      "on a replay, put the proof's swap in a breaks file",
                      "refused while a fresh proof of another swap in that file holds it: a proof that is not fresh frees its name",
                      "on a replay the proof stays stale until it is proven again, and the new break may take its name",
+                     "Wait on the run itself", "its timeout at the tool's maximum", "the notice that it exited", "`pgrep -f break_check`",
                      "unchanged or have only gained lines", "`.breaks/snapshots/`", "then run step 1 once more"):
             self.assertIn(text, skill)
         self.assertNotIn("rerun step 1 until", skill)
