@@ -1,0 +1,4 @@
+%{
+  "ham": {:hex, :ham, "0.3.2", "02ae195f49970ef667faf9d01bc454fb80909a83d6c775bcac724ca567aeb7b3", [:mix], [], "hexpm", "b71cc684c0e5a3d32b5f94b186770551509e93a9ae44ca1c1a313700f2f6a69a"},
+  "mimic": {:hex, :mimic, "2.5.0", "9f6a392e59cdff715f6132709a77da4eafc37fde055376f0a6194583d367d468", [:mix], [{:ham, "~> 0.3", [hex: :ham, repo: "hexpm", optional: false]}], "hexpm", "2205998190d225a166a670fa86e500f265f7b86aa024ef28dcb42fc95a7f7ee2"},
+}

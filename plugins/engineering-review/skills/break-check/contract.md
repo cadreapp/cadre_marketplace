@@ -141,7 +141,7 @@ The runner's Minitest tests are in `scripts/test_break_check/`, against a stub t
 - a run: `proven` lines printed first, an all-proven run starting no server, the server gone when a run returns, is refused or is interrupted while it starts or mid-chunk (no held proof in the ledger), a refusal before ready exiting 2, `--cold` on a breaks file and on a replay and refused elsewhere, a partition held elsewhere exiting 2;
 - the protocol kit: a fake server passing every check from any folder, each check failing on its own fault, an interrupted kit leaving no process, its refusals; and the Minitest fixture run end to end through the real command line.
 
-The ExUnit server's tests are in `scripts/test_break_server/exunit/`, apart from the runner's since they need Elixir 1.20, and `all.rb` there runs them. They run on copies of the Mix fixture in `scripts/test_break_server/fixtures/exunit/`, and compare the server's verdicts with cold runs':
+The ExUnit server's tests are in `scripts/test_break_server/exunit/`, apart from the runner's since they need Elixir 1.20, and `all.rb` there runs them. They run on copies of the Mix fixtures in `scripts/test_break_server/fixtures/exunit/` and, for Mimic, `scripts/test_break_server/fixtures/exunit_mimic/`, and compare the server's verdicts with cold runs':
 
 - `fixture_test.rb`: the fixture green cold, and each break's cold verdict;
 - `harness_test.rb`: a copy waits for a later second than its last compile before a break, since mix misses a swap made in that second that leaves the file the size mix recorded at that compile, an earlier break's size included;
@@ -154,6 +154,7 @@ The ExUnit server's tests are in `scripts/test_break_server/exunit/`, apart from
 - `processes_test.rb`: an app process gone during a compile that succeeds, fails or stops for `cold`, a supervisor that doesn't answer, and a telemetry handler detached, each a death, though a request that compiles nothing walks no process; a `:telemetry` module whose application isn't started, a finished child with no pid, and an app with no supervision tree, served;
 - `warnings_test.rb`: `--warnings-as-errors`, and the project's `elixirc_options`, as cold, a derived protocol implementation compiled again, a test file's own one and a test file redefining a module included;
 - `stored_warnings_test.rb`: the warnings mix stored printed as cold prints them, a file compiled before an export cycle included;
+- `mimic_test.rb`: a test stubbing a module the helper copied passing on every request, a break of that module caught as cold catches it, the Mimic fixture's breaks served as cold runs them, and a helper that copied a module already or a Mimic with no coordinator stopping it before ready;
 - `kit_test.rb`: the protocol kit;
 - `end_to_end_test.rb`, `end_to_end_more_test.rb`, `end_to_end_more_rest_test.rb` and `end_to_end_cold_test.rb`: the fixture's breaks files through the real command line, served and `--cold`, giving the same verdicts and proofs.
 
