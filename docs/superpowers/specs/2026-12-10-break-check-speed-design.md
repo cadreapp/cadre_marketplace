@@ -397,7 +397,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Measured:** the PR records colette-api's breaks file from increment 3, cold and served. Every break is served with cold's proofs, and no faster than cold: each recompiles the 121 files of colette-api's compile-connected cycle, as mix does cold.
 - **Deployable alone:** a repo whose helper copies nothing with Mimic sees no change.
 - **Consumers:** colette-api, from its half of increment 3.
-- [ ] PR
+- [x] PR cadreapp/cadre_marketplace#67
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
