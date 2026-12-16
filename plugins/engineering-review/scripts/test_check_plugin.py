@@ -2172,7 +2172,7 @@ class BreakCheckTest(unittest.TestCase):
                      "the shadow's path", "SIGKILL", "`terminate/2`", "ends normally during a compile counts as a death",
                      "Mimic copied <Module> at start`", "has no coordinator this server can put back`", "Mimic 2.4", "the modules the test helper marked to copy",
                      "`:code.get_object_code/1`", "the beams the request compiled",
-                     "From an umbrella's root", "in its own project and folder", "starts every app", "outside every app's folder", "fails that app's warnings only",
+                     "From an umbrella's root", "in its own project and folder", "starts every app", "outside every app's folder", "fails that app's warnings only", "a folder only its user can open",
                      "one compile per app", "the beams earlier apps compiled"):
             self.assertIn(text, server)
         self.assertNotIn("fails a request on any app's warning", server)

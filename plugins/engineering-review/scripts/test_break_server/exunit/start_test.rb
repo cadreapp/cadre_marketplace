@@ -263,6 +263,31 @@ class StartTest < Minitest::Test
     end
   end
 
+  # Its shadow and the beams a request compiled sit under $TMPDIR, in a
+  # folder it makes afresh at start that only its user can open: the
+  # request's beams go first on its code path.
+  def test_its_shadow_folder_is_its_users_alone
+    fresh_copy do |root|
+      File.write(File.join(root, "test/shadow_mode_test.exs"), <<~'EXS')
+        defmodule BreakFixture.ShadowModeTest do
+          use ExUnit.Case, async: true
+
+          test "prints the shadow folder's type and mode" do
+            %File.Stat{type: type, mode: mode} =
+              File.lstat!(Path.dirname(BreakServer.Shadow.request_ebin()))
+
+            IO.puts("shadow: #{type} #{Integer.to_string(Bitwise.band(mode, 0o777), 8)}")
+          end
+        end
+      EXS
+
+      run = green(server(root), ["test/shadow_mode_test.exs"])
+
+      assert_equal :passed, run.status, run.output
+      assert_includes run.output, "shadow: directory 700"
+    end
+  end
+
   def test_an_unknown_argument_stops_it_before_ready
     output, status = run_capped(["mix", "run", SERVER, "--nope"], chdir: compiled_copy, env: MIX_TEST)
 

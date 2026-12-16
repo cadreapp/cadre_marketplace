@@ -31,8 +31,21 @@ defmodule BreakServer.Shadow do
   @moduledoc false
 
   @doc """
-  Makes this server's shadow of the app's folder in `_build`, under the
-  system's tmp folder: an `ebin` that holds only the app's `.app` file,
+  Makes this server's folder under the system's tmp folder afresh, with
+  an empty request ebin: only its user can open it, as the request's beams
+  go first on the code path. A folder of that name left by an earlier
+  server goes first; one that reappears meanwhile is an error.
+  """
+  def prepare do
+    File.rm_rf!(root())
+    File.mkdir!(root())
+    File.chmod!(root(), 0o700)
+    File.mkdir!(request_ebin())
+  end
+
+  @doc """
+  Makes this server's shadow of the app's folder in `_build`, in its folder
+  `prepare/0` made: an `ebin` that holds only the app's `.app` file,
   and a link to each of the folder's other entries, such as `priv`. With
   the shadow `ebin` in the real one's place on the code path, no beam of
   the app's loads, while the app's name, so its `priv_dir` and `app_dir`,
@@ -42,8 +55,6 @@ defmodule BreakServer.Shadow do
     folder = Path.join(root(), Atom.to_string(app))
     real_folder = Path.dirname(ebin)
     app_file = "#{app}.app"
-    File.rm_rf!(folder)
-    File.mkdir_p!(request_ebin())
     File.mkdir_p!(Path.join(folder, "ebin"))
     File.ln_s!(Path.join(ebin, app_file), Path.join([folder, "ebin", app_file]))
 
@@ -712,6 +723,7 @@ defmodule BreakServer do
   # and records what each request goes back to. An app is strict when
   # `warnings_as_errors`, the argument, or its own `elixirc_options` say so.
   defp start(apps, manifest, warnings_as_errors) do
+    BreakServer.Shadow.prepare()
     ebins = Enum.map(apps, &ebins/1)
     # Before anything slow: a parent gone while the test helper loads ends
     # the server too. Not before the checks, whose exit 1 EOF would race.
