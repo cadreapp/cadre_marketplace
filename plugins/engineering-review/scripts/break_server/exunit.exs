@@ -494,7 +494,6 @@ defmodule BreakServer.Mimic do
   @moduledoc false
 
   @coordinator Mimic.Coordinator
-  @tables [Mimic.Coordinator, Mimic.LazyAllowances]
 
   @doc """
   `{:ok, start}`: what `restore/1` puts back after each request, Mimic's
@@ -511,9 +510,12 @@ defmodule BreakServer.Mimic do
     end
   end
 
-  defp start(%{__struct__: Mimic.Coordinator.State, modules_to_be_copied: marked} = state, _version) do
+  defp start(
+         %{__struct__: Mimic.Coordinator.State, modules_to_be_copied: marked} = state,
+         _version
+       ) do
     case marked |> Enum.sort() |> Enum.find(&function_exported?(&1, :__mimic_info__, 0)) do
-      nil -> {:ok, %{state: state, tables: Map.new(@tables, &{&1, :ets.tab2list(&1)})}}
+      nil -> {:ok, state}
       module -> {:error, "Mimic copied #{inspect(module)} at start"}
     end
   end
@@ -529,19 +531,16 @@ defmodule BreakServer.Mimic do
   end
 
   @doc """
-  Puts Mimic's coordinator and its tables back as `start` holds them: each
-  ExUnit run's after_suite callbacks unmark every module the test helper
-  marked to copy, which the next request's stubs need.
+  Puts Mimic's coordinator back as `start` holds it: each ExUnit run's
+  after_suite callbacks unmark every module the test helper marked to
+  copy, which the next request's stubs need. Mimic clears a test's stubs
+  and allowances itself once its process exits.
   """
   def restore(nil), do: :ok
 
-  def restore(%{state: state, tables: tables}) do
-    :sys.replace_state(@coordinator, fn _state -> state end)
-
-    Enum.each(tables, fn {table, rows} ->
-      :ets.delete_all_objects(table)
-      :ets.insert(table, rows)
-    end)
+  def restore(start) do
+    :sys.replace_state(@coordinator, fn _state -> start end)
+    :ok
   end
 end
 
