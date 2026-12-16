@@ -5,5 +5,7 @@ defmodule BreakWeb.Checkout do
 
   def heading, do: BreakCore.Label.shop_name()
 
+  def tagline, do: BreakCore.Label.tagline()
+
   def bill(net), do: BreakCore.Price.total(net, 2)
 end

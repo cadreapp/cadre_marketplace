@@ -31,11 +31,29 @@
   },
   {
     "name": "shop renamed",
-    "file": "apps/break_core/lib/break_core/label.ex",
-    "from": "\"corner shop\"",
-    "to": "\"big shop\"",
+    "file": "apps/break_core/lib/break_core/names.ex",
+    "from": "shop: \"corner shop\"",
+    "to": "shop: \"big shop\"",
     "tests": [
       "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "tagline changes",
+    "file": "apps/break_core/lib/break_core/slogans.ex",
+    "from": "\"fresh daily\"",
+    "to": "\"fresh weekly\"",
+    "tests": [
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "shop renamed for the admin",
+    "file": "apps/break_core/lib/break_core/names.ex",
+    "from": "shop: \"corner shop\"",
+    "to": "shop: \"small shop\"",
+    "tests": [
+      "apps/break_admin/test/banner_test.exs"
     ]
   },
   {

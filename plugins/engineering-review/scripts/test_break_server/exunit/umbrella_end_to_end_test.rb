@@ -8,10 +8,23 @@ class UmbrellaEndToEndTest < Minitest::Test
 
   def fixture = UMBRELLA
 
-  def test_the_server_matches_cold_on_the_umbrellas_breaks
+  # Half the breaks each, so each test stays within SCRIPT_TIMEOUT. The
+  # server run loads the three apps' helpers at its start, then the cold
+  # baseline's two and the break not caught's two again cold; the break
+  # that doesn't compile fails before any load.
+  def test_the_server_matches_cold_on_the_breaks_of_break_core_and_break_web
     assert_server_matches_cold("breaks.json", exit_code: 1,
-      summary: "3 caught, 1 not caught, 1 doesn't compile, 0 inconclusive",
-      ledger_names: ["shop renamed", "total adds one", "word grows"], helper_loads: [10, 6])
+      only: ["total adds one", "currency changes", "total loses its parenthesis"],
+      summary: "1 caught, 1 not caught, 1 doesn't compile, 0 inconclusive",
+      ledger_names: ["total adds one"], helper_loads: [6, 7])
+  end
+
+  def test_the_server_matches_cold_on_the_breaks_another_app_catches
+    assert_server_matches_cold("breaks.json", exit_code: 0,
+      only: ["shop renamed", "tagline changes", "shop renamed for the admin", "word grows"],
+      summary: "4 caught, 0 not caught, 0 doesn't compile, 0 inconclusive",
+      ledger_names: ["shop renamed", "shop renamed for the admin", "tagline changes", "word grows"],
+      helper_loads: [7, 3])
   end
 
   def test_the_exunit_server_passes_the_kit_on_the_umbrella

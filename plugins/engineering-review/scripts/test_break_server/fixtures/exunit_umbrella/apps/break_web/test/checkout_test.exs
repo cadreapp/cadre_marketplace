@@ -13,6 +13,10 @@ defmodule BreakWeb.CheckoutTest do
     assert File.read!("priv/banner.txt") == "welcome\n"
   end
 
+  test "the tagline is fresh" do
+    assert BreakWeb.Checkout.tagline() == "fresh daily"
+  end
+
   test "runs as its own app" do
     assert Mix.Project.config()[:app] == :break_web
   end

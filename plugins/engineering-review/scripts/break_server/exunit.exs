@@ -1209,10 +1209,11 @@ defmodule BreakServer do
 
   # The modules of the app mix checks again, without recompiling them, at
   # the end of its compile: those whose export or runtime references name a
-  # module this request compiled, in any app, or a stale one the apps it
-  # depends on hand it.
-  defp rechecked(%{view: view, carried: carried, before: before}),
-    do: Plan.checked_again(view, compiled_since(before) ++ MapSet.to_list(carried.stale))
+  # module this request compiled, in any app. Mix checks too the dependents
+  # of a stale module the apps it depends on hand it, whose code is the
+  # same, so their check is too.
+  defp rechecked(%{view: view, before: before}),
+    do: Plan.checked_again(view, compiled_since(before))
 
   # Each of them with the beam mix built in the app's ebin.
   defp recheck_paths(%{start: %{ebins: ebins}, app: app} = run) do

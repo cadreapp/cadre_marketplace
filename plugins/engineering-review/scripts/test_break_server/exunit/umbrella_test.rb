@@ -17,6 +17,8 @@ class UmbrellaTest < Minitest::Test
       "currency changes" => [:not_caught, []],
       "total loses its parenthesis" => [:doesnt_compile, []],
       "shop renamed" => [:caught, ["test heading names the shop (BreakWeb.CheckoutTest)"]],
+      "tagline changes" => [:caught, ["test the tagline is fresh (BreakWeb.CheckoutTest)"]],
+      "shop renamed for the admin" => [:caught, ["test the title names the shop (BreakAdmin.BannerTest)"]],
       "word grows" => [:caught, ["test the word is read from the app's priv (BreakCore.WordTest)"]]
     },
     ["strict_breaks.json", "exunit_strict"] => {
@@ -43,7 +45,7 @@ class UmbrellaTest < Minitest::Test
 
     assert_equal :passed, run.status, run.output
     results = run.output.scan(/^Result: .*$/)
-    assert_equal ["Result: 1 passed", "Result: 4 passed"], results, run.output
+    assert_equal ["Result: 1 passed", "Result: 5 passed"], results, run.output
     assert_equal cold_green([WEB_TEST, CORE_TEST]).output.scan(/^Result: .*$/), results
   end
 
@@ -59,7 +61,7 @@ class UmbrellaTest < Minitest::Test
     run = green(server(compiled_copy), [WEB_TEST])
 
     assert_equal :passed, run.status, run.output
-    assert_equal ["Result: 4 passed"], run.output.scan(/^Result: .*$/), run.output
+    assert_equal ["Result: 5 passed"], run.output.scan(/^Result: .*$/), run.output
   end
 
   # break_web's checkout.ex reads label.ex at compile time, so it would
@@ -85,7 +87,7 @@ class UmbrellaTest < Minitest::Test
       run = green(server(root), ["apps/break_core/test/red_test.exs", WEB_TEST])
 
       assert_equal :failed, run.status, run.output
-      assert_equal ["Result: 0/1 passed", "Result: 4 passed"], run.output.scan(/^Result: .*$/), run.output
+      assert_equal ["Result: 0/1 passed", "Result: 5 passed"], run.output.scan(/^Result: .*$/), run.output
       assert_includes run.output, "     apps/break_core/test/red_test.exs:4\n"
     end
   end
