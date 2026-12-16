@@ -394,7 +394,7 @@ Extensive means each of these, all in CI, one job per stack:
 ### Increment 3c — The ExUnit server keeps Mimic's copies (cadre marketplace)
 
 - **Delivers:** `exunit.exs` puts Mimic's coordinator back after each request, and runs a request's tests with the beams it compiled first on the code path (The ExUnit server, Mimic). A second fixture, `fixtures/exunit_mimic/`, depends on Mimic; `mimic_test.rb` compares its breaks with cold runs. engineering-review 0.29.0.
-- **Measured:** the PR records colette-api's breaks file from increment 3, cold and served: 3b alone serves its compile cycle, and this increment keeps its Mimic stubs working.
+- **Measured:** the PR records colette-api's breaks file from increment 3, cold and served. Every break is served with cold's proofs, and no faster than cold: each recompiles the 121 files of colette-api's compile-connected cycle, as mix does cold.
 - **Deployable alone:** a repo whose helper copies nothing with Mimic sees no change.
 - **Consumers:** colette-api, from its half of increment 3.
 - [ ] PR
