@@ -1,0 +1,21 @@
+[
+  {
+    "name": "total renamed",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "def total(",
+    "to": "def sum(",
+    "tests": [
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "total adds one, strictly",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "net + tax",
+    "to": "net + tax + 1",
+    "tests": [
+      "apps/break_core/test/word_test.exs",
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  }
+]

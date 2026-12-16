@@ -42,7 +42,7 @@ defmodule BreakServer.Shadow do
     folder = Path.join(root(), Atom.to_string(app))
     real_folder = Path.dirname(ebin)
     app_file = "#{app}.app"
-    File.rm_rf!(root())
+    File.rm_rf!(folder)
     File.mkdir_p!(request_ebin())
     File.mkdir_p!(Path.join(folder, "ebin"))
     File.ln_s!(Path.join(ebin, app_file), Path.join([folder, "ebin", app_file]))
@@ -77,42 +77,124 @@ defmodule BreakServer.Shadow do
   defp root, do: Path.join(System.tmp_dir!(), "break_server_#{System.pid()}")
 end
 
+defmodule BreakServer.Apps do
+  @moduledoc false
+
+  @doc """
+  The project's apps, in the order mix compiles and tests them: each one's
+  `name`, its folder from the root (`dir`), the `prefix` that turns a path
+  from its folder into one from the root, and the apps of the project it
+  depends on, transitively (`deps`). A plain project is one app at the
+  root; an umbrella's children come after the apps they depend on.
+  """
+  def list do
+    if Mix.Project.umbrella?() do
+      Enum.reduce(Mix.Dep.Umbrella.cached(), [], fn dep, apps -> apps ++ [child(dep, apps)] end)
+    else
+      [%{name: Mix.Project.config()[:app], dir: ".", prefix: "", deps: []}]
+    end
+  end
+
+  defp child(%Mix.Dep{app: name, opts: opts, deps: deps}, earlier) do
+    direct = Enum.map(deps, & &1.app)
+    below = for app <- earlier, app.name in direct, dep <- app.deps, do: dep
+    %{name: name, dir: opts[:path], prefix: opts[:path] <> "/", deps: Enum.uniq(direct ++ below)}
+  end
+
+  @doc """
+  Runs `fun` as mix runs a task in an umbrella's child: in the app's own
+  project, from its folder, so its config, its build and the paths its code
+  reads are its own. An app at the root runs as it is.
+  """
+  def within(%{dir: "."}, fun), do: fun.()
+
+  def within(%{name: name, dir: dir}, fun) do
+    config =
+      [inherit_parent_config_files: true] ++ Keyword.delete(Mix.Project.deps_config(), :deps_path)
+
+    Mix.Project.in_project(name, dir, config, fn _module -> fun.() end)
+  end
+
+  @doc "The app whose folder holds `path`, a path from the root, or nil."
+  def owner(apps, path), do: Enum.find(apps, &String.starts_with?(path, &1.prefix))
+
+  @doc "Those of `paths`, paths from the root, in `app`'s folder, each from that folder."
+  def in_app(paths, %{prefix: prefix}),
+    do:
+      for(
+        path <- paths,
+        String.starts_with?(path, prefix),
+        do: String.replace_prefix(path, prefix, "")
+      )
+end
+
 defmodule BreakServer.Manifest do
   @moduledoc false
 
   @version 35
 
   @doc """
-  Reads mix's compile manifest at `path`: each source file's modules, its
-  compile, export and runtime references, its external resources, and the
-  compile and runtime warnings mix stored for it; for each external
+  Reads each of `apps`' compile manifests, as mix wrote it in the app's
+  build, into one: each source file, by its path from the root, with the
+  `app` it belongs to, its modules, its compile, export and runtime
+  references, its external resources (a relative one from the root too),
+  and the compile and runtime warnings mix stored for it; for each external
   resource, the source files that read it; and, from each module's record,
   its export digest (`exports`) and its kind (`kinds`: `:module`,
-  `:protocol` or `{:impl, protocol}`); the modules whose record says they
-  define `__mix_recompile__?/0` (`recompile`), sorted; and the
-  `infer_signatures` option mix compiled with, from its deps config (the
-  manifest's eighth element). A shape this server doesn't know is an error
-  naming the running Elixir version.
+  `:protocol` or `{:impl, protocol}`); and, per app, the modules whose
+  record says they define `__mix_recompile__?/0` (`recompile`), sorted, and
+  the `infer_signatures` option mix compiled it with, from its deps config (the
+  manifest's eighth element). Module names are global, so references cross
+  apps. A shape this server doesn't know is an error naming the running
+  Elixir version.
   """
-  def load(path) do
-    manifest = path |> File.read!() |> :erlang.binary_to_term()
+  def load(apps) do
+    empty = %{sources: %{}, infer_signatures: %{}, exports: %{}, kinds: %{}, recompile: %{}}
 
-    if known_shape?(manifest) do
-      sources = Map.new(elem(manifest, 2), fn {file, record} -> {file, source(record)} end)
-      modules = elem(manifest, 1)
+    with {:ok, manifest} <- Enum.reduce_while(apps, {:ok, empty}, &put_app/2),
+         do: {:ok, Map.put(manifest, :externals, externals(manifest.sources))}
+  end
 
-      {:ok,
-       %{
-         sources: sources,
-         externals: externals(sources),
-         infer_signatures: elem(manifest, 7).infer_signatures,
-         exports: Map.new(modules, fn {module, record} -> {module, module_export(record)} end),
-         kinds: Map.new(modules, fn {module, record} -> {module, module_kind(record)} end),
-         recompile: for({module, record} <- Enum.sort(modules), recompile?(record), do: module)
-       }}
-    else
-      {:error, "unknown compile manifest shape on Elixir #{System.version()}"}
-    end
+  defp put_app(app, {:ok, acc}) do
+    manifest =
+      BreakServer.Apps.within(app, fn ->
+        Mix.Project.manifest_path() |> Path.join("compile.elixir") |> File.read!()
+      end)
+      |> :erlang.binary_to_term()
+
+    if known_shape?(manifest),
+      do: {:cont, {:ok, merge(acc, manifest, app)}},
+      else: {:halt, {:error, "unknown compile manifest shape on Elixir #{System.version()}"}}
+  end
+
+  defp merge(acc, manifest, app) do
+    modules = elem(manifest, 1)
+
+    %{
+      sources: Enum.into(elem(manifest, 2), acc.sources, &app_source(&1, app)),
+      infer_signatures:
+        Map.put(acc.infer_signatures, app.name, elem(manifest, 7).infer_signatures),
+      exports:
+        Enum.into(modules, acc.exports, fn {module, record} -> {module, module_export(record)} end),
+      kinds:
+        Enum.into(modules, acc.kinds, fn {module, record} -> {module, module_kind(record)} end),
+      recompile:
+        Map.put(
+          acc.recompile,
+          app.name,
+          for({module, record} <- Enum.sort(modules), recompile?(record), do: module)
+        )
+    }
+  end
+
+  defp app_source({file, record}, %{name: name, prefix: prefix}) do
+    source = record |> source() |> Map.put(:app, name)
+    external = Enum.map(source.external, &from_root(&1, prefix))
+    {Path.join(prefix, file), %{source | external: external}}
+  end
+
+  defp from_root(path, prefix) do
+    if Path.type(path) == :relative, do: Path.join(prefix, path), else: path
   end
 
   defp known_shape?({@version, modules, records, _, _, _, _, %{infer_signatures: _}, _, _, _})
@@ -157,28 +239,78 @@ defmodule BreakServer.Plan do
   @moduledoc false
 
   @doc """
-  `{:ok, files}`: the source files mix's first cycle compiles for a
-  request's `changed` paths, the changed ones first. A manifest source is
-  changed itself, an external resource changes the sources that read it.
-  With the changed files, to a fixed point, every file that defines a
-  module and whose compile references name a stale module compiles. A
-  stale module is one a file that compiles defines, or one whose file's
-  runtime references name a stale module. Export references wait for the
-  export cycles (`export_cycle/3`).
-
-  `{:cold, reason}`, as only a cold run can say what the change does, for a
-  path that is no source and no external resource, or as `refusal/3` says.
+  `{:ok, files}`: the source files a request's `changed` paths change, in
+  their order. A manifest source is changed itself, an external resource
+  changes the sources that read it. `{:cold, reason}`, as only a cold run
+  can say what the change does, for a path that is no source and no
+  external resource.
   """
-  def files(%{sources: sources, externals: externals} = manifest, changed, replaced) do
+  def touched(%{sources: sources, externals: externals}, changed) do
     touched = Map.new(changed, &{&1, sources_touched(&1, sources, externals)})
 
     case Enum.find(changed, &(touched[&1] == [])) do
-      nil ->
-        changed |> Enum.flat_map(&touched[&1]) |> Enum.uniq() |> first_cycle(manifest, replaced)
-
-      path ->
-        {:cold, "#{path} is not a source mix compiles"}
+      nil -> {:ok, changed |> Enum.flat_map(&touched[&1]) |> Enum.uniq()}
+      path -> {:cold, "#{path} is not a source mix compiles"}
     end
+  end
+
+  @doc "The manifest of `app`'s own sources: what mix's compile of that app reads."
+  def app_view(%{sources: sources} = manifest, app),
+    do: %{manifest | sources: Map.filter(sources, fn {_file, source} -> source.app == app end)}
+
+  @doc """
+  The files mix's first cycle compiles for the `changed` files of the
+  manifest's app, the changed ones first: with them, to a fixed point,
+  every file that defines a module and whose compile references name a
+  stale module, or whose export references name a stale export of
+  `carried`, compiles. A stale module is one a file that compiles defines,
+  one of `carried`, or one whose file's runtime references name a stale
+  module. Its own export references wait for the export cycles
+  (`export_cycle/3`). `carried` holds what the apps it depends on hand it
+  (`carried/3`); a plain project's app has none.
+  """
+  def first_cycle(manifest, changed, carried) do
+    cycle = %{
+      compile: MapSet.new(changed),
+      stale: Enum.into(modules(manifest, changed), carried.stale),
+      stale_exports: carried.stale_exports
+    }
+
+    readers = manifest |> stale_entries(cycle, MapSet.new()) |> MapSet.difference(cycle.compile)
+    changed ++ Enum.sort(readers)
+  end
+
+  @doc """
+  What `deps`, the apps an app depends on, hand its compile once `cycles`
+  compiled theirs, as mix's stale_local_deps (mix/compilers/elixir.ex lines
+  648-722): `stale`, each dep's modules its compile defined, with, to a
+  fixed point, those of its files whose export or runtime references name
+  one; and `stale_exports`, those of them compiled with other exports than
+  their record's.
+  """
+  def carried(manifest, deps, cycles) do
+    stale =
+      for app <- deps, reduce: MapSet.new() do
+        acc -> MapSet.union(acc, dep_stale(app_view(manifest, app), cycles.compiled))
+      end
+
+    %{stale: stale, stale_exports: MapSet.intersection(cycles.stale_exports, stale)}
+  end
+
+  defp dep_stale(%{sources: sources} = view, compiled) do
+    seeds = modules(view, Enum.filter(compiled, &Map.has_key?(sources, &1)))
+    non_compile_stale(sources, MapSet.new(seeds))
+  end
+
+  defp non_compile_stale(sources, stale) do
+    next =
+      for {_file, source} <- sources,
+          names_any?(source.export, stale) or names_any?(source.runtime, stale),
+          module <- source.modules,
+          into: stale,
+          do: module
+
+    if MapSet.size(next) == MapSet.size(stale), do: stale, else: non_compile_stale(sources, next)
   end
 
   @doc """
@@ -289,22 +421,6 @@ defmodule BreakServer.Plan do
   defp sources_touched(path, sources, externals) do
     itself = if Map.has_key?(sources, path), do: [path], else: []
     itself ++ Map.get(externals, path, [])
-  end
-
-  # Mix starts its compile with no stale export, so no export reference
-  # counts in the first cycle (mix/compilers/elixir.ex line 165, with no
-  # dependency and no source removed).
-  defp first_cycle(changed, manifest, replaced) do
-    cycle = %{
-      compile: MapSet.new(changed),
-      stale: MapSet.new(modules(manifest, changed)),
-      stale_exports: MapSet.new()
-    }
-
-    readers = manifest |> stale_entries(cycle, MapSet.new()) |> MapSet.difference(cycle.compile)
-    files = changed ++ Enum.sort(readers)
-
-    with :ok <- refusal(manifest, files, replaced), do: {:ok, files}
   end
 
   # Mix's remove_stale_entries and remove_stale_entry (mix/compilers/
@@ -565,9 +681,9 @@ defmodule BreakServer do
 
   defp serve(argv) do
     with :ok <- check_arguments(argv),
-         {:ok, manifest} <-
-           Manifest.load(Path.join(Mix.Project.manifest_path(), "compile.elixir")),
-         {:ok, start} <- start(manifest, warnings_as_errors?(argv)) do
+         apps = BreakServer.Apps.list(),
+         {:ok, manifest} <- Manifest.load(apps),
+         {:ok, start} <- start(apps, manifest, "--warnings-as-errors" in argv) do
       IO.puts("@@break-check ready")
       loop(start)
     else
@@ -582,55 +698,81 @@ defmodule BreakServer do
     end
   end
 
-  # The argument, or the project's own `elixirc_options`, as mix reads them.
-  defp warnings_as_errors?(argv) do
-    "--warnings-as-errors" in argv or
-      Keyword.get(elixirc_options(), :warnings_as_errors, false)
+  # The argument, or the app's own `elixirc_options`, as mix reads them.
+  defp strict?(app, argument) do
+    argument or
+      BreakServer.Apps.within(app, fn ->
+        Keyword.get(elixirc_options(), :warnings_as_errors, false)
+      end)
   end
 
   defp elixirc_options, do: Mix.Project.config()[:elixirc_options] || []
 
-  # Loads the test helper as `mix test` does, with no at-exit run, and
-  # records what each request goes back to.
-  defp start(manifest, warnings_as_errors) do
-    app = Mix.Project.config()[:app]
-    ebin = Mix.Project.compile_path()
-    ebins = %{app: app, real: ebin, shadow: BreakServer.Shadow.make(app, ebin)}
+  # Loads each app's test helper as `mix test` does, with no at-exit run,
+  # and records what each request goes back to. An app is strict when
+  # `warnings_as_errors`, the argument, or its own `elixirc_options` say so.
+  defp start(apps, manifest, warnings_as_errors) do
+    ebins = Enum.map(apps, &ebins/1)
     # Before anything slow: a parent gone while the test helper loads ends
     # the server too. Not before the checks, whose exit 1 EOF would race.
     BreakServer.Stdin.watch(self())
     Application.ensure_loaded(:ex_unit)
     Application.put_env(:ex_unit, :autorun, false)
-    Code.require_file("test/test_helper.exs")
-    ExUnit.configure(seed: 0)
 
-    with {:ok, md5s} <- md5s(manifest),
+    apps =
+      Enum.map(
+        apps,
+        &(&1 |> load_test_helper() |> Map.put(:strict, strict?(&1, warnings_as_errors)))
+      )
+
+    with {:ok, md5s} <- md5s(apps, manifest),
          {:ok, mimic} <- Mimic.start() do
       {:ok,
        %{
+         root: File.cwd!(),
+         apps: apps,
          manifest: manifest,
          ebins: ebins,
          md5s: md5s,
          replaced: replaced(md5s),
-         warnings_as_errors: warnings_as_errors,
          app_envs: loaded_app_envs(),
          mimic: mimic
        }}
     end
   end
 
-  # The md5 of each module in the app's ebin, loaded: those mix built from
+  # The app's ebin, as mix builds it, and its shadow.
+  defp ebins(app) do
+    ebin = BreakServer.Apps.within(app, &Mix.Project.compile_path/0)
+    %{app: app.name, real: ebin, shadow: BreakServer.Shadow.make(app.name, ebin)}
+  end
+
+  # The app with the env of every loaded application once its test helper
+  # ran in its folder, as the umbrella's `mix test` runs it there: what its
+  # tests run under. Failures name their file from the root, as there.
+  defp load_test_helper(app) do
+    BreakServer.Apps.within(app, fn ->
+      Code.require_file("test/test_helper.exs")
+      ExUnit.configure(ex_unit_options(app))
+    end)
+
+    Map.put(app, :app_envs, loaded_app_envs())
+  end
+
+  defp ex_unit_options(%{dir: "."}), do: [seed: 0]
+  defp ex_unit_options(%{dir: dir}), do: [seed: 0, test_location_relative_path: dir]
+
+  # The md5 of each module in the apps' ebins, loaded: those mix built from
   # sources, and the rest, Erlang's from `src/` among them, that the manifest
-  # doesn't name. A request swaps the ebin for a shadow, so a module not
+  # doesn't name. A request swaps the ebins for shadows, so a module not
   # loaded now could not be loaded during a compile. One that won't load, as
   # when its @on_load fails, is an error naming it. With no `.app` file,
-  # only the manifest names them.
-  defp md5s(%{sources: sources}) do
+  # only the manifest names an app's.
+  defp md5s(apps, %{sources: sources}) do
     built = for {_file, %{modules: modules}} <- sources, module <- modules, do: module
-    app = Mix.Project.config()[:app]
-    Application.ensure_loaded(app)
-    modules = Enum.uniq(built ++ (Application.spec(app, :modules) || []))
-    Enum.reduce_while(modules, {:ok, %{}}, &put_md5/2)
+    Enum.each(apps, &Application.ensure_loaded(&1.name))
+    listed = Enum.flat_map(apps, &(Application.spec(&1.name, :modules) || []))
+    Enum.reduce_while(Enum.uniq(built ++ listed), {:ok, %{}}, &put_md5/2)
   end
 
   defp put_md5(module, {:ok, md5s}) do
@@ -673,9 +815,10 @@ defmodule BreakServer do
   end
 
   defp answer(start, tests, changed) do
-    with :ok <- recompile_asked(start.manifest),
-         {:ok, files} <- Plan.files(start.manifest, changed, start.replaced) do
-      compile_and_test(start, files, tests)
+    with :ok <- recompile_asked(start),
+         {:ok, groups} <- test_groups(start.apps, tests),
+         {:ok, touched} <- Plan.touched(start.manifest, changed) do
+      compile_and_test(start, touched, groups)
     else
       {:cold, reason} ->
         IO.puts(reason)
@@ -683,13 +826,34 @@ defmodule BreakServer do
     end
   end
 
+  # The request's tests by app, in the apps' order, each by its path from
+  # its app's folder. A test in no app's folder, which mix test hands to
+  # every app, only a cold run can place.
+  defp test_groups(apps, tests) do
+    case Enum.find(tests, &(BreakServer.Apps.owner(apps, &1) == nil)) do
+      nil ->
+        {:ok,
+         for(app <- apps, (group = BreakServer.Apps.in_app(tests, app)) != [], do: {app, group})}
+
+      test ->
+        {:cold, "#{test} is in no app of the umbrella"}
+    end
+  end
+
   # Before every compile, before it unloads anything, mix asks each module
   # whose record says it defines `__mix_recompile__?/0`, if it still
   # exports it, and recompiles those that answer true
   # (mix/compilers/elixir.ex lines 407-428): only a cold run says what that
-  # compile does.
-  defp recompile_asked(%{recompile: modules}) do
-    Enum.find_value(modules, :ok, fn module ->
+  # compile does. Mix asks in each app's compile, so from its folder, as a
+  # module such as a Gettext backend reads its files from there.
+  defp recompile_asked(%{apps: apps, manifest: %{recompile: recompile}}) do
+    Enum.find_value(apps, :ok, fn app ->
+      BreakServer.Apps.within(app, fn -> asked(Map.fetch!(recompile, app.name)) end)
+    end)
+  end
+
+  defp asked(modules) do
+    Enum.find_value(modules, fn module ->
       if function_exported?(module, :__mix_recompile__?, 0) and module.__mix_recompile__?(),
         do: {:cold, "#{inspect(module)} asks mix to recompile it"}
     end)
@@ -698,16 +862,14 @@ defmodule BreakServer do
   # Whatever the compile and the tests do, every module they left in memory
   # goes back to its start before the answer; one that can't ends the
   # server unanswered.
-  defp compile_and_test(start, files, tests) do
+  defp compile_and_test(start, touched, groups) do
     before = %{modules: in_memory(), files: Code.required_files()}
 
-    recheck = fn -> {:runtime, recheck_paths(start.manifest, before.modules), []} end
-
     try do
-      with {:ok, warnings, compiled} <- compile(files, start, recheck),
+      with {:ok, warnings, compiled} <- compile(touched, start, before.modules),
            :ok <- print_stored_warnings(start.manifest, compiled, before.modules),
-           :ok <- fail_on_warnings(warnings, start.warnings_as_errors) do
-        with_request_beams(fn -> run_tests(tests) end)
+           :ok <- fail_on_warnings(warnings) do
+        with_request_beams(fn -> run_tests(groups) end)
       else
         :error ->
           1
@@ -724,26 +886,16 @@ defmodule BreakServer do
     end
   end
 
-  # One compile, as mix's: the app's shadow ebin takes the real one's place
-  # on the code path and the modules of each cycle's files are unloaded, so
-  # a file that needs one of them waits in the compiler for its new
-  # definition, as under mix, which deletes their beams. After the first
-  # cycle come mix's export cycles (`each_cycle/3`). The last cycle puts the
-  # real ebin back before the re-check: its type check reads the signatures
-  # of the modules this request didn't compile from their beams
-  # (module/parallel_checker.ex lines 426-443). `{:ok, warnings, files}`,
-  # the compile's and the re-check's warnings and every cycle's files;
-  # :error once a file fails: the compiler has printed its error;
-  # `{:cold, reason}` when a cycle stopped the compile. A process of the
-  # app's supervision tree that fell meanwhile, or a `:telemetry` handler
-  # detached meanwhile, whatever the outcome, ends the server unanswered: a
-  # cold run, compiling before the app starts, never meets that.
-  defp compile([], _start, _recheck), do: {:ok, [], []}
+  # A process of an app's supervision tree that fell during the compile, or
+  # a `:telemetry` handler detached meanwhile, whatever the outcome, ends
+  # the server unanswered: a cold run, compiling before the apps start,
+  # never meets that.
+  defp compile([], _start, _before), do: {:ok, [], []}
 
-  defp compile(files, %{ebins: ebins} = start, recheck) do
-    processes = processes(ebins.app)
+  defp compile(touched, %{ebins: ebins} = start, before) do
+    processes = processes(ebins)
     handlers = Telemetry.handler_ids()
-    outcome = compile_cycles(files, start, recheck)
+    outcome = compile_apps(touched, start, before)
 
     case {Processes.fallen(processes), Telemetry.detached(handlers)} do
       {:ok, :ok} ->
@@ -757,57 +909,196 @@ defmodule BreakServer do
     end
   end
 
-  defp processes(app) do
-    case Processes.snapshot(app) do
-      {:ok, processes} ->
-        processes
+  defp processes(ebins) do
+    Enum.reduce(ebins, %{}, fn %{app: app}, processes ->
+      case Processes.snapshot(app) do
+        {:ok, app_processes} ->
+          Map.merge(processes, app_processes)
 
-      {:unanswered, path} ->
-        die("the supervisor at #{inspect(path)} did not answer which_children")
-    end
+        {:unanswered, path} ->
+          die("the supervisor at #{inspect(path)} did not answer which_children")
+      end
+    end)
   end
 
-  defp compile_cycles(files, %{manifest: manifest, ebins: ebins} = start, recheck) do
+  # One compile per app, in the apps' order, as mix compiles an umbrella's
+  # children, each knowing what the earlier ones compiled. `{:ok, warnings,
+  # files}`, the compile and re-check warnings of a strict app, which fail
+  # the request, and every cycle's files; :error once an app's compile
+  # fails, the compiler having printed its error: no later app compiles;
+  # `{:cold, reason}` when a cycle stopped the compile.
+  defp compile_apps(touched, %{manifest: manifest} = start, before) do
     {:ok, cycles} =
       Agent.start_link(fn ->
         %{
-          compiled: MapSet.new(files),
-          stale_exports: MapSet.new(Plan.modules(manifest, files)),
+          compiled: MapSet.new(),
+          stale_exports: MapSet.new(),
           export_cycle_modules: MapSet.new(),
-          defined: Map.new(files, &{&1, MapSet.new()}),
+          defined: %{},
           cold: nil
         }
       end)
 
+    run = %{start: start, cycles: cycles, touched: touched, before: before}
+
+    try do
+      case Enum.reduce_while(start.apps, {:ok, []}, &compile_app(&1, &2, run)) do
+        {:ok, warnings} -> compiled_or_cold(Agent.get(cycles, & &1), manifest, warnings)
+        :error -> failed_or_cold(Agent.get(cycles, & &1))
+      end
+    after
+      Agent.stop(cycles)
+    end
+  end
+
+  # The app's compile, from what the apps it depends on hand it
+  # (`Plan.carried/3`): its first cycle, then its export cycles, and the
+  # re-check of its modules that reference what changed. None when the
+  # request leaves it alone.
+  defp compile_app(app, {:ok, warnings}, %{start: %{manifest: manifest}} = run) do
+    view = Plan.app_view(manifest, app.name)
+    carried = Plan.carried(manifest, app.deps, Agent.get(run.cycles, & &1))
+    changed = Enum.filter(run.touched, &Map.has_key?(view.sources, &1))
+    files = Plan.first_cycle(view, changed, carried)
+    app_run = Map.merge(run, %{app: app, view: view, carried: carried})
+
+    if files == [] and rechecked(app_run) == [] do
+      {:cont, {:ok, warnings}}
+    else
+      case BreakServer.Apps.within(app, fn -> compile_cycles(files, app_run) end) do
+        {:ok, app_warnings} -> app_compiled(app, app_warnings, warnings)
+        :stopped -> {:halt, {:ok, warnings}}
+        :error -> {:halt, :error}
+      end
+    end
+  end
+
+  # As mix, whose compile of a strict app fails on its warnings: no later
+  # app compiles. Another app's warnings fail nothing.
+  defp app_compiled(%{strict: true}, [_ | _] = app_warnings, warnings),
+    do: {:halt, {:ok, warnings ++ app_warnings}}
+
+  defp app_compiled(_app, _app_warnings, warnings), do: {:cont, {:ok, warnings}}
+
+  # One app's compile, as mix's: every app's shadow ebin takes the real
+  # one's place on the code path and the modules of each cycle's files are
+  # unloaded, so a file that needs one of them waits in the compiler for
+  # its new definition, as under mix, which deletes their beams. After the
+  # first cycle come mix's export cycles (`each_cycle/2`). The last cycle
+  # puts the real ebins back before the re-check, with the beams this
+  # request compiled first on the code path: its type check reads the
+  # signatures of the modules this compile didn't compile from their beams
+  # (module/parallel_checker.ex lines 426-443), those an earlier app's
+  # compile wrote included, as mix's of the earlier app wrote them.
+  # `{:ok, warnings}`, the compile's and the re-check's; :error once a file
+  # fails; :stopped when a cycle stopped the compile.
+  defp compile_cycles(files, %{start: start, app: app} = run) do
     options = [
       return_diagnostics: true,
       each_module: fn file, module, binary ->
         BreakServer.Shadow.keep_beam(module, binary)
-        each_module(cycles, manifest, file, module)
+        each_module(run.cycles, start, file, module)
       end,
-      each_cycle: fn -> each_cycle(cycles, start, recheck) end
+      each_cycle: fn -> each_cycle(run) end
     ]
 
-    previous = Code.compiler_options(request_compiler_options(manifest))
+    previous = Code.compiler_options(request_compiler_options(start.manifest, app))
 
     try do
-      switch_ebin(ebins.app, ebins.shadow)
-      unload(Plan.modules(manifest, files))
+      switch_ebins(start.ebins, :shadow)
 
-      case Kernel.ParallelCompiler.compile(files, options) do
-        {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
-          compiled_or_cold(Agent.get(cycles, & &1), manifest, compile ++ runtime)
+      with :ok <- first_cycle(files, run) do
+        case Kernel.ParallelCompiler.compile(BreakServer.Apps.in_app(files, app), options) do
+          {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
+            {:ok, compile ++ runtime}
 
-        {:error, _errors, _diagnostics} ->
-          failed_or_cold(Agent.get(cycles, & &1))
+          {:error, _errors, _diagnostics} ->
+            :error
+        end
       end
     after
-      # The last cycle has put the real ebin back, unless the compile
+      # The last cycle has put the real ebins back, unless the compile
       # failed or raised; a second switch changes nothing.
-      switch_ebin(ebins.app, ebins.real)
+      switch_ebins(start.ebins, :real)
+      :code.del_path(String.to_charlist(BreakServer.Shadow.request_ebin()))
       Code.compiler_options(previous)
-      Agent.stop(cycles)
     end
+  end
+
+  defp first_cycle(files, %{start: start, cycles: cycles}) do
+    case Plan.refusal(start.manifest, files, start.replaced) do
+      :ok ->
+        modules = Plan.modules(start.manifest, files)
+        unload(modules)
+        Agent.update(cycles, &record_cycle(&1, :first, files, modules))
+
+      {:cold, reason} ->
+        Agent.update(cycles, &%{&1 | cold: reason})
+        :stopped
+    end
+  end
+
+  # Mix's each_cycle (mix/compilers/elixir.ex lines 1164-1214): the app's
+  # files not compiled yet whose export references name a stale export
+  # compile next, with their compile dependents. Once none is left, the
+  # real ebins go back and the closing check runs. A stop puts the ebins
+  # back too, and checks nothing.
+  defp each_cycle(%{cycles: cycles, view: view} = run) do
+    case Agent.get(cycles, & &1) do
+      %{cold: nil, compiled: compiled, stale_exports: stale_exports} ->
+        view
+        |> Plan.export_cycle(compiled, stale_exports)
+        |> next_cycle(run)
+
+      %{cold: _reason} ->
+        stop_compile(run.start)
+    end
+  end
+
+  defp next_cycle([], %{start: start} = run) do
+    switch_ebins(start.ebins, :real)
+    true = :code.add_patha(String.to_charlist(BreakServer.Shadow.request_ebin()), :nocache)
+    {:runtime, recheck_paths(run), []}
+  end
+
+  defp next_cycle(files, %{start: start, app: app} = run) do
+    case Plan.refusal(start.manifest, files, start.replaced) do
+      :ok ->
+        modules = Plan.modules(start.manifest, files)
+        unload(modules)
+        Agent.update(run.cycles, &record_cycle(&1, :export, files, modules))
+        {:compile, BreakServer.Apps.in_app(files, app), []}
+
+      {:cold, reason} ->
+        Agent.update(run.cycles, &%{&1 | cold: reason})
+        stop_compile(start)
+    end
+  end
+
+  defp stop_compile(%{ebins: ebins}) do
+    switch_ebins(ebins, :real)
+    {:runtime, [], []}
+  end
+
+  # A first cycle's modules are stale exports until they compile with the
+  # exports their records hold; an export cycle's that change theirs stop
+  # the compile (`compiled_module/4`).
+  defp record_cycle(cycles, :first, files, modules) do
+    %{
+      cycles
+      | compiled: Enum.into(files, cycles.compiled),
+        defined: Enum.into(files, cycles.defined, &{&1, MapSet.new()}),
+        stale_exports: Enum.into(modules, cycles.stale_exports)
+    }
+  end
+
+  defp record_cycle(cycles, :export, files, modules) do
+    %{
+      cycles
+      | compiled: Enum.into(files, cycles.compiled),
+        defined: Enum.into(files, cycles.defined, &{&1, MapSet.new()}),
+        export_cycle_modules: Enum.into(modules, cycles.export_cycle_modules)
+    }
   end
 
   # After a compile that succeeded: what it defined must be what mix built
@@ -831,10 +1122,11 @@ defmodule BreakServer do
   # compiled with the exports its manifest record holds is no stale export;
   # one with no record was never one. Mix 1.20.4 drops the stale exports of
   # a later cycle (line 1206), so one an export cycle compiled with other
-  # exports stops the compile, as only a cold run can say what follows.
-  defp each_module(cycles, manifest, file, module) do
+  # exports stops the compile, as only a cold run can say what follows. The
+  # compiler names the file from its app's folder.
+  defp each_module(cycles, %{manifest: manifest, root: root}, file, module) do
     exports = Module.get_attribute(module, :exports_md5)
-    file = Path.relative_to_cwd(file)
+    file = file |> Path.expand() |> Path.relative_to(root)
 
     Agent.update(cycles, fn state ->
       state
@@ -861,55 +1153,10 @@ defmodule BreakServer do
 
   defp compiled_module(cycles, _module, _recorded, _exports), do: cycles
 
-  # Mix's each_cycle (mix/compilers/elixir.ex lines 1164-1214): the files
-  # not compiled yet whose export references name a stale export compile
-  # next, with their compile dependents. Once none is left, the real ebin
-  # goes back and the closing check runs. A stop puts the ebin back too,
-  # and checks nothing.
-  defp each_cycle(cycles, %{manifest: manifest} = start, recheck) do
-    case Agent.get(cycles, & &1) do
-      %{cold: nil, compiled: compiled, stale_exports: stale_exports} ->
-        manifest
-        |> Plan.export_cycle(compiled, stale_exports)
-        |> next_cycle(cycles, start, recheck)
-
-      %{cold: _reason} ->
-        stop_compile(start)
-    end
-  end
-
-  defp next_cycle([], _cycles, %{ebins: ebins}, recheck) do
-    switch_ebin(ebins.app, ebins.real)
-    recheck.()
-  end
-
-  defp next_cycle(files, cycles, %{manifest: manifest} = start, _recheck) do
-    case Plan.refusal(manifest, files, start.replaced) do
-      :ok ->
-        modules = Plan.modules(manifest, files)
-        unload(modules)
-        Agent.update(cycles, &record_export_cycle(&1, files, modules))
-        {:compile, files, []}
-
-      {:cold, reason} ->
-        Agent.update(cycles, &%{&1 | cold: reason})
-        stop_compile(start)
-    end
-  end
-
-  defp record_export_cycle(cycles, files, modules) do
-    %{
-      cycles
-      | compiled: Enum.into(files, cycles.compiled),
-        defined: Enum.into(files, cycles.defined, &{&1, MapSet.new()}),
-        export_cycle_modules: Enum.into(modules, cycles.export_cycle_modules)
-    }
-  end
-
-  defp stop_compile(%{ebins: ebins}) do
-    switch_ebin(ebins.app, ebins.real)
-    {:runtime, [], []}
-  end
+  # Puts each app's `which` ebin, `:shadow` or `:real`, in the place of the
+  # app's entry on the code path.
+  defp switch_ebins(ebins, which),
+    do: Enum.each(ebins, &switch_ebin(&1.app, Map.fetch!(&1, which)))
 
   # Puts `ebin` in the place of the app's entry on the code path, leaving
   # every other entry and its cache alone. Mix adds the app's ebin uncached
@@ -926,20 +1173,21 @@ defmodule BreakServer do
     end)
   end
 
-  # The project's `elixirc_options` that are compiler options, as mix
-  # compiles with them (the server reads `warnings_as_errors` itself), and
-  # the server's own on top: a request recompiles implementations of
-  # protocols consolidated at start, which mix, compiling before it
-  # consolidates, never warns about. `infer_signatures` is the value mix
-  # compiled with, from its manifest: mix derives it from the project's
-  # option (`[:elixir | list]`, or by default `[:elixir]` plus the apps it
-  # depends on), which `elixirc_options` alone wouldn't give.
-  defp request_compiler_options(%{infer_signatures: infer_signatures}) do
+  # The `elixirc_options` of `app`, read in its project, that are compiler
+  # options, as mix compiles with them (the server reads
+  # `warnings_as_errors` itself), and the server's own on top: a request
+  # recompiles implementations of protocols consolidated at start, which
+  # mix, compiling before it consolidates, never warns about.
+  # `infer_signatures` is the value mix compiled the app with, from its
+  # manifest: mix derives it from the project's option (`[:elixir | list]`,
+  # or by default `[:elixir]` plus the apps it depends on), which
+  # `elixirc_options` alone wouldn't give.
+  defp request_compiler_options(%{infer_signatures: infer_signatures}, app) do
     elixirc_options()
     |> Keyword.take(Code.available_compiler_options())
     |> Keyword.merge(
       ignore_already_consolidated: true,
-      infer_signatures: infer_signatures
+      infer_signatures: Map.fetch!(infer_signatures, app.name)
     )
   end
 
@@ -952,18 +1200,24 @@ defmodule BreakServer do
   end
 
   # The compiler printed the warnings; mix's own line says why they fail.
-  defp fail_on_warnings([_ | _], true) do
+  defp fail_on_warnings([]), do: :ok
+
+  defp fail_on_warnings(_warnings) do
     IO.puts(:stderr, @failed_on_warnings)
     :error
   end
 
-  defp fail_on_warnings(_warnings, _warnings_as_errors), do: :ok
+  # The modules of the app mix checks again, without recompiling them, at
+  # the end of its compile: those whose export or runtime references name a
+  # module this request compiled, in any app, or a stale one the apps it
+  # depends on hand it.
+  defp rechecked(%{view: view, carried: carried, before: before}),
+    do: Plan.checked_again(view, compiled_since(before) ++ MapSet.to_list(carried.stale))
 
-  # Each module mix would check again, with the beam mix built: the
-  # dependents of what this request compiled.
-  defp recheck_paths(manifest, before) do
-    for module <- Plan.checked_again(manifest, compiled_since(before)),
-        do: {module, Path.join(Mix.Project.compile_path(), "#{module}.beam")}
+  # Each of them with the beam mix built in the app's ebin.
+  defp recheck_paths(%{start: %{ebins: ebins}, app: app} = run) do
+    %{real: real} = Enum.find(ebins, &(&1.app == app.name))
+    for module <- rechecked(run), do: {module, Path.join(real, "#{module}.beam")}
   end
 
   # What this request compiled: the modules new or changed in memory since
@@ -1043,8 +1297,21 @@ defmodule BreakServer do
   end
 
   # 1 when `mix test` would exit non-zero: a failed or an invalid test, or a
-  # test file that doesn't compile.
-  defp run_tests(tests) do
+  # test file that doesn't compile. Each app's tests run in its own project,
+  # under the env its test helper left, as the umbrella's `mix test` runs
+  # them; a test file that doesn't compile stops the run there, as it stops
+  # mix test.
+  defp run_tests(groups) do
+    Enum.reduce_while(groups, 0, fn {app, tests}, status ->
+      case BreakServer.Apps.within(app, fn -> run_app_tests(app, tests) end) do
+        :not_compiled -> {:halt, 1}
+        app_status -> {:cont, max(status, app_status)}
+      end
+    end)
+  end
+
+  defp run_app_tests(app, tests) do
+    restore_app_envs(app.app_envs)
     Code.unrequire_files(Enum.map(tests, &Path.expand/1))
 
     case require_tests(tests) do
@@ -1054,7 +1321,7 @@ defmodule BreakServer do
 
       {:error, _errors, _diagnostics} ->
         drain_queued_tests()
-        1
+        :not_compiled
     end
   end
 

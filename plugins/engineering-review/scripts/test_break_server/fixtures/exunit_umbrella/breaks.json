@@ -1,0 +1,50 @@
+[
+  {
+    "name": "total adds one",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "net + tax",
+    "to": "net + tax + 1",
+    "tests": [
+      "apps/break_core/test/word_test.exs",
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "currency changes",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "\"EUR\"",
+    "to": "\"USD\"",
+    "tests": [
+      "apps/break_core/test/word_test.exs",
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "total loses its parenthesis",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "def total(net, tax)",
+    "to": "def total(net, tax",
+    "tests": [
+      "apps/break_core/test/word_test.exs",
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "shop renamed",
+    "file": "apps/break_core/lib/break_core/label.ex",
+    "from": "\"corner shop\"",
+    "to": "\"big shop\"",
+    "tests": [
+      "apps/break_web/test/checkout_test.exs"
+    ]
+  },
+  {
+    "name": "word grows",
+    "file": "apps/break_core/priv/word.txt",
+    "from": "hello",
+    "to": "hello there",
+    "tests": [
+      "apps/break_core/test/word_test.exs"
+    ]
+  }
+]
