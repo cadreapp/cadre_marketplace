@@ -126,7 +126,7 @@ The runner's Minitest tests are in `scripts/test_break_check/`, against a stub t
 - a red baseline;
 - a run killed mid-break, then recovered by the next command;
 - the lock held by another run;
-- the ledger: a proof recorded, made stale, replayed, gone and dropped;
+- the ledger: a proof recorded, made stale, replayed, gone and dropped; a proof kept fresh by a test file that only gained lines, made stale by one that lost, changed or reordered a line, and the copies of its test files dropped with its last proof;
 - a name a proof that is not fresh no longer holds, and a replay that doesn't compile;
 - a replay of two profiles, each proof with its own, and a line without one with the default;
 - `--uncovered` and `--table` on a small git repository: added lines, and deletions at the top, middle and end of a file, beside a rewritten comment, and of noise or doc lines; a path git quotes refused, and an untracked file read whose name git quotes or is not UTF-8 (skipped where the filesystem refuses such a name); `--table BASE` keeping the proofs on added lines, around a deletion, in an untracked file or outside the watched paths, and dropping one in a file only renamed;

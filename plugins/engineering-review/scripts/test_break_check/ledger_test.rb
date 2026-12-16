@@ -131,6 +131,103 @@ class LedgerTest < Minitest::Test
     end
   end
 
+  def test_a_test_file_that_only_gained_lines_keeps_the_entry_fresh
+    with_repo(FILES.merge("test/a_test.exs" => "first\nlast\n")) do |root|
+      ledger = recorded(root)
+      File.write("test/a_test.exs", "new above\nfirst\nnew between\nlast\nnew below")
+
+      assert_equal({replayable: [], gone: []}, ledger.stale)
+      assert_equal ["a break"], ledger.fresh_entries.map { _1["name"] }
+    end
+  end
+
+  def test_a_test_file_that_lost_a_line_makes_the_entry_replayable
+    with_repo(FILES.merge("test/a_test.exs" => "first\nlast\n")) do |root|
+      ledger = recorded(root)
+      File.write("test/a_test.exs", "first\nnew\n")
+
+      assert_equal({replayable: ["a break"], gone: []}, names(ledger.stale))
+    end
+  end
+
+  def test_a_test_file_with_lines_reordered_makes_the_entry_replayable
+    with_repo(FILES.merge("test/a_test.exs" => "first\nlast\n")) do |root|
+      ledger = recorded(root)
+      File.write("test/a_test.exs", "last\nfirst\n")
+
+      assert_equal({replayable: ["a break"], gone: []}, names(ledger.stale))
+    end
+  end
+
+  # Only the test files' lines can grow: any change to the source file
+  # still makes a proof stale.
+  def test_a_source_file_that_only_gained_lines_makes_the_entry_replayable
+    with_repo(FILES) do |root|
+      ledger = recorded(root)
+      File.write("lib/a.ex", SOURCE + "def y, do: 1\n")
+
+      assert_equal({replayable: ["a break"], gone: []}, names(ledger.stale))
+    end
+  end
+
+  # A proof whose hashes are not of the test files here has nothing to
+  # compare their lines with.
+  def test_a_test_file_with_no_copy_of_its_proven_lines_is_stale_once_it_changes
+    with_repo(FILES) do |root|
+      ledger = BreakCheck::Ledger.new(root)
+      hashes = BreakCheck.file_hashes(root, ["lib/a.ex"]).merge("test/a_test.exs" => Digest::SHA256.hexdigest("tes"))
+      ledger.record(brk, line: 1, tests_failed: ["t"], profile: "exunit", hashes:)
+      File.write("test/a_test.exs", "test\nmore")
+
+      assert_equal({replayable: ["a break"], gone: []}, names(ledger.stale))
+    end
+  end
+
+  def test_the_copies_of_proven_test_files_go_with_their_last_proof
+    with_repo(FILES.merge("lib/b.ex" => "def y, do: 1\n", "test/b_test.exs" => "test b")) do |root|
+      ledger = recorded(root)
+      ledger.record(brk(name: "b", file: "lib/b.ex", from: "1", to: "2", tests: ["test/b_test.exs"]), line: 1, tests_failed: ["t"], profile: "exunit")
+
+      ledger.drop(ledger.entries.select { _1["name"] == "a break" })
+
+      assert_equal [Digest::SHA256.hexdigest("test b")], Dir.children(".breaks/snapshots")
+    end
+  end
+
+  def test_a_ledger_an_earlier_runner_wrote_drops_with_no_copies_kept
+    with_repo(FILES) do |root|
+      ledger = recorded(root)
+      FileUtils.rm_rf(".breaks/snapshots")
+
+      ledger.drop(ledger.entries)
+
+      assert_empty ledger.entries
+    end
+  end
+
+  # A test file once proven with the source file's very text leaves a copy
+  # under the source's hash: the source still counts as changed.
+  def test_a_source_file_that_gained_lines_is_stale_even_with_a_copy_under_its_hash
+    with_repo(FILES.merge("test/a_test.exs" => SOURCE)) do |root|
+      ledger = recorded(root)
+      File.write("lib/a.ex", SOURCE + "def y, do: 1\n")
+
+      assert_equal({replayable: ["a break"], gone: []}, names(ledger.stale))
+    end
+  end
+
+  # A proof is written only once its `from` was found once; one whose
+  # hashes hold a file with it twice, from another runner or by hand, is
+  # gone all the same.
+  def test_a_from_found_twice_in_a_file_its_hashes_match_makes_the_entry_gone
+    with_repo(FILES.merge("lib/a.ex" => SOURCE * 2)) do |root|
+      ledger = BreakCheck::Ledger.new(root)
+      ledger.record(brk, line: 1, tests_failed: ["t"], profile: "exunit")
+
+      assert_equal({replayable: [], gone: ["a break"]}, names(ledger.stale))
+    end
+  end
+
   def test_a_from_that_is_gone_makes_the_entry_gone
     with_repo(FILES) do |root|
       ledger = recorded(root)

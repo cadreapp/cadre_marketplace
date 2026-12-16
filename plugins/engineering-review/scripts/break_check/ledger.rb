@@ -10,6 +10,7 @@ module BreakCheck
     def initialize(root)
       @root = root
       @path = File.join(root, ".breaks", "ledger.jsonl")
+      @snapshots = File.join(root, ".breaks", "snapshots")
     end
 
     def self.to_break(entry)
@@ -33,6 +34,7 @@ module BreakCheck
         "tests_failed" => tests_failed, "hashes" => hashes || BreakCheck.file_hashes(@root, [brk.file, *brk.tests]), "profile" => profile
       }
       kept = entries.reject { same_swap?(_1, brk) || (same_name?(_1, brk) && !fresh?(_1)) }
+      snapshot(entry)
       write(kept + [entry])
     end
 
@@ -100,7 +102,48 @@ module BreakCheck
 
     private
 
-    def fresh?(entry) = entry["hashes"] == BreakCheck.file_hashes(@root, entry["hashes"].keys) && once?(entry)
+    # Fresh: the source file as it was, and each test file as it was or with
+    # lines added only, every line it had still there, in order: adding a
+    # test leaves the test that caught the break as it was.
+    def fresh?(entry)
+      now = BreakCheck.file_hashes(@root, entry["hashes"].keys)
+      entry["hashes"].all? do |path, hash|
+        now[path] == hash || (path != entry["file"] && only_gained_lines?(path, hash))
+      end && once?(entry)
+    end
+
+    def only_gained_lines?(path, hash)
+      copy = File.join(@snapshots, hash)
+      current = File.join(@root, path)
+      return false unless File.file?(copy) && File.file?(current)
+
+      lines = BreakCheck.read(current).lines(chomp: true)
+      position = 0
+      BreakCheck.read(copy).lines(chomp: true).all? do |line|
+        position += 1 until position == lines.size || lines[position] == line
+        (position += 1) <= lines.size
+      end
+    end
+
+    # A copy of each test file as the proof ran it, named by its hash, so a
+    # later change can be read as lines added only. A file that differs here
+    # from the hash it was proven with gets no copy.
+    def snapshot(entry)
+      FileUtils.mkdir_p(@snapshots)
+      Ledger.test_files(entry).each do |path|
+        hash = entry["hashes"][path]
+        next unless BreakCheck.file_hashes(@root, [path])[path] == hash
+
+        FileUtils.cp(File.join(@root, path), File.join(@snapshots, hash))
+      end
+    end
+
+    # A copy goes once no proof holds its hash.
+    def prune(all)
+      return unless File.directory?(@snapshots)
+
+      (Dir.children(@snapshots) - all.flat_map { _1["hashes"].values }).each { File.delete(File.join(@snapshots, _1)) }
+    end
 
     def same_swap?(entry, brk) = entry["file"] == brk.file && entry["from"] == brk.from && entry["to"] == brk.to
 
@@ -130,6 +173,7 @@ module BreakCheck
       temp = "#{@path}.tmp"
       File.write(temp, all.map { JSON.generate(_1) + "\n" }.join)
       File.rename(temp, @path)
+      prune(all)
     end
   end
 end
