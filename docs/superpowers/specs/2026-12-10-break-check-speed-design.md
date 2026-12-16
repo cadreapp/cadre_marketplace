@@ -388,7 +388,7 @@ Extensive means each of these, all in CI, one job per stack:
 - **Deployable alone:** a repo whose profile names the server gets it with the plugin update, and nothing else changes for it.
 - **Consumers:** cadre now, and colette-api from its half of increment 3.
 - **Code files:** about 3 — `exunit.exs`, `plugin.json`, `marketplace.json`, plus `server.md`, `contract.md` and the fixture tests.
-- [ ] PR
+- [x] PR cadreapp/cadre_marketplace#65
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
