@@ -261,6 +261,28 @@ class RecompileTest < Minitest::Test
     end
   end
 
+  # The test helper replaces Asker with a module that no longer defines
+  # `__mix_recompile__?/0`: mix asks only a module that exports it
+  # (mix/compilers/elixir.ex line 420), so the server does too.
+  def test_a_module_that_no_longer_exports_the_question_is_not_asked
+    brk = fixture_break("platforms drop vercel", file: "breaks.json")
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each do |root|
+          compile(root) { add_asker(root) }
+          append_to_helper(root, %(Code.compile_string("defmodule BreakFixture.Asker, do: nil")\n))
+        end
+
+        served = verdict(server(served_root), brk, "exunit")
+        cold = cold(brk, root: cold_root)
+
+        assert_equal :caught, cold.result, cold.reason
+        assert_equal [cold.result, cold.tests_failed], [served.result, served.tests_failed]
+      end
+    end
+  end
+
   private
 
   def asker_marker(root) = File.join(root, "asker.marker")

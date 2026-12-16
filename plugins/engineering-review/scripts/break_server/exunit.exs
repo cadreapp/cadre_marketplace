@@ -609,12 +609,14 @@ defmodule BreakServer do
   end
 
   # Before every compile, before it unloads anything, mix asks each module
-  # whose record says it defines `__mix_recompile__?/0`, and recompiles
-  # those that answer true (mix/compilers/elixir.ex lines 407-428): only a
-  # cold run says what that compile does.
+  # whose record says it defines `__mix_recompile__?/0`, if it still
+  # exports it, and recompiles those that answer true
+  # (mix/compilers/elixir.ex lines 407-428): only a cold run says what that
+  # compile does.
   defp recompile_asked(%{recompile: modules}) do
     Enum.find_value(modules, :ok, fn module ->
-      if module.__mix_recompile__?(), do: {:cold, "#{inspect(module)} asks mix to recompile it"}
+      if function_exported?(module, :__mix_recompile__?, 0) and module.__mix_recompile__?(),
+        do: {:cold, "#{inspect(module)} asks mix to recompile it"}
     end)
   end
 
