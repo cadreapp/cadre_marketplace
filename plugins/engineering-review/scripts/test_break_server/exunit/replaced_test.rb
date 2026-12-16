@@ -76,41 +76,6 @@ class ReplacedTest < Minitest::Test
     end
   end
 
-  # Setup reads Platforms at compile time. Blank only matches a %Counter{},
-  # an export reference and no runtime one, and BlankCheck reads Blank at
-  # compile time. The helper replaced Setup and BlankCheck.
-  def test_a_change_whose_dependent_the_helper_replaced_answers_cold
-    fresh_copy do |root|
-      File.write(File.join(root, "lib/break_fixture/blank.ex"), <<~EX)
-        defmodule BreakFixture.Blank do
-          def blank?(counter), do: match?(%BreakFixture.Counter{count: 0}, counter)
-        end
-      EX
-      File.write(File.join(root, "lib/break_fixture/blank_check.ex"), <<~EX)
-        defmodule BreakFixture.BlankCheck do
-          @blank BreakFixture.Blank.blank?(%{})
-
-          def blank?, do: @blank
-        end
-      EX
-      append_to_helper(root, <<~EXS)
-        Code.compile_file("lib/break_fixture/setup.ex")
-        Code.compile_file("lib/break_fixture/blank_check.ex")
-      EXS
-      worker = server(root)
-
-      setup = broken_run(worker, fixture_break("platforms drop vercel", file: "breaks.json"))
-      blank = broken_run(worker, fixture_break("counter starts at ten", file: "more_breaks.json"))
-      after = green(worker, ["test/setup_test.exs", "test/tally_test.exs"])
-
-      assert_equal :cold, setup.status, setup.output
-      assert_includes setup.output, "BreakFixture.Setup was not loaded from its beam at start"
-      assert_equal :cold, blank.status, blank.output
-      assert_includes blank.output, "BreakFixture.BlankCheck was not loaded from its beam at start"
-      assert_equal :passed, after.status, after.output
-    end
-  end
-
   # Each death ends its server, so the second case starts another.
   def test_a_change_to_a_helper_module_with_no_beam_is_a_death
     fresh_copy do |root|
@@ -144,8 +109,4 @@ class ReplacedTest < Minitest::Test
       assert_includes gone.output, "cannot put BreakFixture.Helped back: it was compiled in memory and is gone"
     end
   end
-
-  private
-
-  def append_to_helper(root, code) = File.write(File.join(root, "test/test_helper.exs"), code, mode: "a")
 end

@@ -1,11 +1,11 @@
 [
   {
-    "name": "base value grows",
-    "file": "lib/break_fixture/cycle/base.ex",
-    "from": "def value, do: 1",
-    "to": "def value, do: 10",
+    "name": "shared helper grows",
+    "file": "test/shared/shared_helper.exs",
+    "from": "do: 3",
+    "to": "do: 30",
     "tests": [
-      "test/cycle_test.exs"
+      "test/uses_shared_test.exs"
     ]
   }
 ]

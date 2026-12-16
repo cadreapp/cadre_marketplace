@@ -88,5 +88,59 @@
     "tests": [
       "test/mirror_test.exs"
     ]
+  },
+  {
+    "name": "base value grows",
+    "file": "lib/break_fixture/cycle/base.ex",
+    "from": "def value, do: 1",
+    "to": "def value, do: 10",
+    "tests": [
+      "test/cycle_test.exs"
+    ]
+  },
+  {
+    "name": "source label changes",
+    "file": "lib/break_fixture/exports/source.ex",
+    "from": "def label, do: \"source\"",
+    "to": "def label, do: \"sauce\"",
+    "tests": [
+      "test/exports_test.exs"
+    ]
+  },
+  {
+    "name": "source gains a function",
+    "file": "lib/break_fixture/exports/source.ex",
+    "from": "def label, do: \"source\"",
+    "to": "def label, do: \"source\"\n\n  def extra, do: 1",
+    "tests": [
+      "test/exports_test.exs"
+    ]
+  },
+  {
+    "name": "source gains a field",
+    "file": "lib/break_fixture/exports/source.ex",
+    "from": "defstruct count: 0",
+    "to": "defstruct count: 0, extra: nil",
+    "tests": [
+      "test/exports_test.exs"
+    ]
+  },
+  {
+    "name": "source count becomes total",
+    "file": "lib/break_fixture/exports/source.ex",
+    "from": "defstruct count: 0",
+    "to": "defstruct total: 0",
+    "tests": [
+      "test/exports_test.exs"
+    ]
+  },
+  {
+    "name": "chain a gains a field",
+    "file": "lib/break_fixture/exports/chain_a.ex",
+    "from": "defstruct a: 0",
+    "to": "defstruct a: 0, extra: nil",
+    "tests": [
+      "test/export_chain_test.exs"
+    ]
   }
 ]

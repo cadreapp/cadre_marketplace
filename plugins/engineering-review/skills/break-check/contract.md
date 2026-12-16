@@ -108,7 +108,7 @@ How the runner talks to a profile's `server`: line-based, over the server's stdi
 4. **Answer.** The server runs those tests against the files as they are on disk now, prints what the cold command would print for the same run, gets back to how it was at its start, then prints `@@break-check done <id> <status>` on a line of its own:
    - `0`: every test passed;
    - `1`: a test failed, or the change doesn't compile;
-   - `cold`: the server can't apply this change faithfully (a file it can't map, a compile cycle, anything it isn't sure of).
+   - `cold`: the server can't apply this change faithfully (a file it can't map, a module set unlike mix's, a module that asks mix to recompile it, anything it isn't sure of).
 
    A request's output is every line the server prints after the previous done line, or after ready: output printed between requests counts toward the next one. Only a done line with the request's own `id` ends it, so a test's own `@@break-check done` or `@@break-check ready` line is output. A ready or done line ending `\r\n` reads as one ending `\n`. A done line starts its line: a test's output without a final newline merges into it and the request times out, so a server prints a newline before its done line. `timeout` runs from before the request is written.
 5. **Back to start** is the server's business, and done before `done`: the next request sees only what its own `changed` names.
@@ -145,13 +145,15 @@ The ExUnit server's tests are in `scripts/test_break_server/exunit/`, apart from
 
 - `fixture_test.rb`: the fixture green cold, and each break's cold verdict;
 - `harness_test.rb`: a copy waits for a later second than its last compile before a break, since mix misses a swap made in that second that leaves the file the size mix recorded at that compile, an earlier break's size included;
-- `start_test.rb`: ready, a green and a red request, the project's `test_elixirc_options`, ExUnit's settings put back, EOF while it starts and between requests, `--warnings-as-errors`, an unknown argument or manifest shape, or a module that won't load, stopping it before ready;
+- `start_test.rb`: ready, a green and a red request, the project's `test_elixirc_options`, ExUnit's settings put back, EOF while it starts and between requests, a request that isn't JSON removing the shadow, `--warnings-as-errors`, an unknown argument or manifest shape, or a module that won't load, stopping it before ready; mix's `infer_signatures`, an Erlang module in the `ebin` found while a request compiles, and an app with no `.app` file served from the manifest's modules;
 - `request_test.rb`: `0`, `1` with mix's compile banner, a test file that doesn't compile, `test/support`, an external resource, a path mix doesn't compile answered `cold`;
-- `restore_test.rb`: back to start after each break, an application's env a request set put back, the modules a break or a failed compile defined gone, a beam that won't load or was built from other code a death;
+- `restore_test.rb`: back to start after each break, an application's env a request set put back, a module a break adds or removes, or one another file also defines, answered `cold`, a protocol change answered `cold` and an implementation's served, the modules a failed compile defined gone, the code path the same after each kind of request, a beam that won't load or was built from other code a death;
 - `replaced_test.rb`: a file a test requires required again, a module a test loads from other code and one mix didn't build put back from their beams, a change reaching a module the test helper replaced answered `cold`, and a change to a helper module with no beam a death;
-- `recompile_test.rb`: what it recompiles and in which order, a compile cycle answered `cold`;
+- `recompile_test.rb`: what mix recompiles, each file waiting for the modules it reads: a compile-time reader, a struct user, a runtime dependent's reader, a compile cycle served as cold serves it, a true deadlock failing as cold does, a file reading its app's `priv` at compile time, a reader at the end of a runtime chain, a file defining no module compiled only when it changed, a module asking mix to recompile it answered `cold` and one that doesn't served as cold;
+- `export_cycle_test.rb`: an export dependent left alone when exports are kept, compiled when a function is added or a struct field changes; an export change two levels deep, a replaced module an export cycle reaches and a module an export cycle adds answered `cold`, the first of two export changes giving the reason; a stop checking no dependent, its type check reading untouched modules; a file failing in an export cycle putting everything back;
+- `processes_test.rb`: an app process gone during a compile that succeeds, fails or stops for `cold`, a supervisor that doesn't answer, and a telemetry handler detached, each a death, though a request that compiles nothing walks no process; a `:telemetry` module whose application isn't started, a finished child with no pid, and an app with no supervision tree, served;
 - `warnings_test.rb`: `--warnings-as-errors`, and the project's `elixirc_options`, as cold, a derived protocol implementation compiled again, a test file's own one and a test file redefining a module included;
-- `stored_warnings_test.rb`: the warnings mix stored printed as cold prints them;
+- `stored_warnings_test.rb`: the warnings mix stored printed as cold prints them, a file compiled before an export cycle included;
 - `kit_test.rb`: the protocol kit;
 - `end_to_end_test.rb`, `end_to_end_more_test.rb`, `end_to_end_more_rest_test.rb` and `end_to_end_cold_test.rb`: the fixture's breaks files through the real command line, served and `--cold`, giving the same verdicts and proofs.
 

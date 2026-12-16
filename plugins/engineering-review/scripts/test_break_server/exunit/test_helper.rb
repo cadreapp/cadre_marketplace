@@ -287,6 +287,68 @@ module ExunitHelper
     BreakCheck::Breaks.load(File.join(FIXTURE, file)).find { _1.name == name } || raise(KeyError, "no break #{name} in #{file}")
   end
 
+  CODE_PATH_TEST = "test/code_path_test.exs".freeze
+
+  # A test file in the copy that prints the ebin and the code path.
+  def write_code_path_test(root)
+    File.write(File.join(root, CODE_PATH_TEST), <<~EXS)
+      defmodule BreakFixture.CodePathTest do
+        use ExUnit.Case, async: true
+
+        test "prints the code path" do
+          IO.puts("ebin: " <> Mix.Project.compile_path())
+          IO.puts("code path: " <> JSON.encode!(Enum.map(:code.get_path(), &to_string/1)))
+        end
+      end
+    EXS
+  end
+
+  # The ebin and the code path a green run of CODE_PATH_TEST printed.
+  def code_path(run)
+    assert_equal :passed, run.status, run.output
+    [run.output[/^ebin: (.+)$/, 1], JSON.parse(run.output[/^code path: (.+)$/, 1])]
+  end
+
+  def append_to_helper(root, code) = File.write(File.join(root, "test/test_helper.exs"), code, mode: "a")
+
+  # Compiles the copy after the block's edit, in a later second than its
+  # last compile, so mix sees the edit.
+  def compile(root)
+    ExunitHelper.settle(root)
+    yield
+    output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
+    ExunitHelper.touched(root)
+    assert_predicate status, :success?, output
+  end
+
+  # The JSON value of `expression`, Elixir that reads `sources`, the copy's
+  # manifest as the server's own BreakServer.Manifest.load/1 reads it: the
+  # server's modules evaluated without its last line, which starts it.
+  def manifest_value(root, expression)
+    script = <<~EXS
+      {:__block__, _, forms} = Code.string_to_quoted!(File.read!(#{SERVER.inspect}))
+      Code.eval_quoted({:__block__, [], Enum.drop(forms, -1)})
+      path = Path.join(Mix.Project.manifest_path(), "compile.elixir")
+      {:ok, %{sources: sources}} = BreakServer.Manifest.load(path)
+      IO.puts("value: " <> JSON.encode!(#{expression}))
+    EXS
+    output, status = run_capped(["mix", "run", "--no-compile", "-e", script], chdir: root, env: {"MIX_ENV" => "test"})
+    assert_predicate status, :success?, output
+    JSON.parse(output[/^value: (.+)$/, 1])
+  end
+
+  # Each of `files`' compile, export and runtime references, inspected.
+  def manifest_references(root, files)
+    manifest_value(root, <<~EXS)
+      Map.new(#{JSON.generate(files)}, fn file ->
+        {file, Map.new([:compile, :export, :runtime], &{&1, Enum.map(sources[file][&1], fn m -> inspect(m) end)})}
+      end)
+    EXS
+  end
+
+  # The manifest's source files in the order the server walks them.
+  def manifest_order(root) = manifest_value(root, "Enum.map(sources, fn {file, _source} -> file end)")
+
   private
 
   # The profile as .break-check.json holds it, `env` over its env and its

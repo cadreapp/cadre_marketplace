@@ -25,10 +25,18 @@ class FixtureTest < Minitest::Test
       "counter starts at ten for the census" => [:caught, ["test the census view counts from zero (BreakFixture.CensusTest)"]],
       "platforms drop vercel for the snapshot" => [:caught, ["test the snapshot lists every platform (BreakFixture.SnapshotTest)"]],
       "motto grows" => [:caught, ["test the banner shouts the motto (BreakFixture.MottoTest)"]],
-      "platforms drop vercel for the mirror" => [:caught, ["test the mirror lists every platform (BreakFixture.MirrorTest)"]]
+      "platforms drop vercel for the mirror" => [:caught, ["test the mirror lists every platform (BreakFixture.MirrorTest)"]],
+      "base value grows" => [:caught, ["test every cycle module takes the base value (BreakFixture.CycleTest)"]],
+      "source label changes" => [:caught, ["test the keeper shouts the source's label (BreakFixture.ExportsTest)"]],
+      "source gains a function" => [:not_caught, []],
+      "source gains a field" => [:caught, ["test a source holds a count only (BreakFixture.ExportsTest)"]],
+      # Elixir 1.20 finds Keeper's unknown `count:` key as it type checks,
+      # which the profile's compile_error doesn't read.
+      "source count becomes total" => [:inconclusive, []],
+      "chain a gains a field" => [:caught, ["test chain b holds chain a's fields (BreakFixture.ExportChainTest)"]]
     }],
     "cold_breaks.json" => ["exunit", {
-      "base value grows" => [:caught, ["test every cycle module takes the base value (BreakFixture.CycleTest)"]]
+      "shared helper grows" => [:caught, ["test the shared helper gives three (BreakFixture.UsesSharedTest)"]]
     }],
     "strict_breaks.json" => ["exunit_strict", {
       "double drops m" => [:doesnt_compile, []],

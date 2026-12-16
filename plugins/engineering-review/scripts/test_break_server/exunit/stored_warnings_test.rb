@@ -16,6 +16,7 @@ class StoredWarningsTest < Minitest::Test
   EX
 
   WARNINGS = ['variable "unused" is unused', "BreakFixture.Calc.missing/0 is undefined or private"].freeze
+  NOISY_TALLY = "lib/break_fixture/noisy_tally.ex".freeze
 
   def test_a_request_that_compiles_nothing_prints_the_stored_warnings_as_cold
     served = green(server(noisy_copy(:served)), ["test/calc_test.exs"])
@@ -64,7 +65,48 @@ class StoredWarningsTest < Minitest::Test
     assert_equal [[0, 0], [0, 0]], [counts(served.output), counts(cold.output)], served.output + cold.output
   end
 
+  # NoisyTally's new field starts the export cycle that compiles its user:
+  # its warning prints once, from its compile, and not again from the
+  # manifest.
+  def test_a_file_compiled_before_an_export_cycle_prints_its_warnings_once_as_cold
+    brk = BreakCheck::Break.new(name: "noisy tally gains a field", file: NOISY_TALLY, from: "defstruct count: 0",
+      to: "defstruct count: 0, extra: nil", tests: ["test/calc_test.exs"])
+
+    fresh_copy do |served_root|
+      fresh_copy do |cold_root|
+        [served_root, cold_root].each { |root| compile(root) { add_noisy_tally(root) } }
+
+        served = broken_run(server(served_root), brk)
+        cold = cold_broken_run(brk, root: cold_root)
+
+        assert_equal 1, served.output.scan("compiling the tally user").size, served.output
+        assert_equal 1, served.output.scan(WARNINGS.first).size, served.output
+        assert_equal cold.output.scan(WARNINGS.first).size, served.output.scan(WARNINGS.first).size, cold.output
+      end
+    end
+  end
+
   private
+
+  def add_noisy_tally(root)
+    File.write(File.join(root, NOISY_TALLY), <<~EX)
+      defmodule BreakFixture.NoisyTally do
+        defstruct count: 0
+
+        def value do
+          unused = 1
+          :ok
+        end
+      end
+    EX
+    File.write(File.join(root, "lib/break_fixture/noisy_tally_user.ex"), <<~EX)
+      defmodule BreakFixture.NoisyTallyUser do
+        IO.puts("compiling the tally user")
+
+        def tally?(term), do: match?(%BreakFixture.NoisyTally{}, term)
+      end
+    EX
+  end
 
   def counts(output) = WARNINGS.map { output.scan(_1).size }
 
