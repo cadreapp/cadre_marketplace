@@ -40,8 +40,9 @@ module BreakCheck
     # a name only from a proof that is not fresh, whose new proof then
     # replaces it.
     def name_conflicts(breaks)
+      all = entries
       breaks.filter_map do |brk|
-        next unless entries.any? { same_name?(_1, brk) && !same_swap?(_1, brk) && fresh?(_1) }
+        next unless all.any? { same_name?(_1, brk) && !same_swap?(_1, brk) && fresh?(_1) }
 
         "#{brk.name}: a proof in #{brk.file} already has this name"
       end
@@ -67,8 +68,12 @@ module BreakCheck
       start..(start + entry["from"].count("\n"))
     end
 
-    # The fresh proof of this exact break, if there is one.
-    def proof(brk) = fresh_entries.find { same_swap?(_1, brk) }
+    # Each break that has a fresh proof of its exact swap, with that proof:
+    # the ledger read and hashed once, however many breaks.
+    def proofs(breaks)
+      fresh = fresh_entries
+      breaks.filter_map { |brk| (entry = fresh.find { same_swap?(_1, brk) }) && [brk, entry] }.to_h
+    end
 
     # The fresh proofs whose `from` spans a line `change` touches in their
     # file: one it adds or changes, or one just above or below a deletion.

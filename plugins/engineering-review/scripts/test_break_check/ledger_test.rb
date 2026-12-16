@@ -149,6 +149,17 @@ class LedgerTest < Minitest::Test
     end
   end
 
+  def test_proofs_gives_each_break_its_fresh_proof_only
+    with_repo(FILES.merge("lib/b.ex" => "def y, do: 1\n")) do |root|
+      ledger = recorded(root)
+      other = brk(name: "b", file: "lib/b.ex", from: "1", to: "2")
+      ledger.record(other, line: 1, tests_failed: ["t"], profile: "exunit")
+      File.write("lib/b.ex", "def y, do: 1\n# edited\n")
+
+      assert_equal({brk => "a break"}, ledger.proofs([brk, other, brk(name: "c", to: "a > 2")]).transform_values { _1["name"] })
+    end
+  end
+
   def test_to_break_gives_back_the_tests
     with_repo(FILES) do |root|
       recorded(root).entries => [entry]
