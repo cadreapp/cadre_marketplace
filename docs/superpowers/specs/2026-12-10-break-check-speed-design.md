@@ -260,6 +260,7 @@ Two interfaces cross: **where** a break happens (a worker) and **how** a test ru
   7. **Replaced modules.** A file of any cycle that defines a module the test helper replaced answers `cold`. When a later cycle reaches one, the compile stops at that `each_cycle`, and the request goes back to start before answering.
   8. **Compiler options as mix's.** A request compiles with the `infer_signatures` mix passes (`mix/tasks/compile.elixir.ex` lines 140–154), not the compiler's default (`[:elixir]`), so its inferred signatures match cold's. 0.27 had this gap too.
   9. **Everything the app's ebin holds is loaded at start**, `Application.spec(app, :modules)` and not only the manifest's modules. Otherwise a module mix didn't build from Elixir sources, such as one compiled from Erlang source into the same folder, couldn't load while a shadow `ebin` stands in for the folder.
+- **Mimic** *(increment 3c)*. `Mimic.copy` in a test helper marks a module to copy, and registers an after_suite callback that unmarks it and drops any copy; the copy itself happens at a test's first stub (Mimic 2.4 and later). In a server every request's `ExUnit.run` runs those callbacks, so from the second request on every stub failed with `Module X has not been copied`, which turned colette-api's baselines red. The server records Mimic's coordinator state once the helper has run and puts it back after each request. Mimic clears a test's stubs and allowances itself when the test's process exits. It exits before ready when it can't: a Mimic before 2.4, which keeps its copies in a table only its own server writes, and a helper that copied a module already. Mimic copies a stubbed module from its beam (`:code.get_object_code/1`), which a request never writes, so a stub of a module the break changed ran the unbroken code: while a request's tests run, the beams it compiled sit first on the code path, in a folder under the shadow.
 - **Tests.** Each request unrequires its test files (`Code.unrequire_files`) and requires them again, so test modules always compile against the code as it is now, then runs `ExUnit.run/0` with seed 0. A test file that doesn't compile prints mix's compile error and status 1, never crashes the server. Reusing compiled test modules would save about 1.2 s on a long LiveView test file but is wrong when a test reads a broken module at compile time (a router path in `~p`): not done.
 - **Back to start.** Each module the request compiled (from the compiler's own return, not only the manifest) is purged and loaded again from its beam in `_build`, which the server never writes. A module compiled that has no beam is purged and deleted. A module unloaded for a cycle that didn't compile it again, because a file failed first or a `cold` answer stopped the compile, is loaded from its beam too. Then each restored module's md5 must match its start value; a mismatch makes the server print why and exit, which the runner treats as a death (a leak a later restore heals would escape every green run).
 - **A compile error** prints `== Compilation error in file <path> ==`, as mix does, and status 1.
@@ -389,6 +390,14 @@ Extensive means each of these, all in CI, one job per stack:
 - **Consumers:** cadre now, and colette-api from its half of increment 3.
 - **Code files:** about 3 — `exunit.exs`, `plugin.json`, `marketplace.json`, plus `server.md`, `contract.md` and the fixture tests.
 - [x] PR cadreapp/cadre_marketplace#65
+
+### Increment 3c — The ExUnit server keeps Mimic's copies (cadre marketplace)
+
+- **Delivers:** `exunit.exs` puts Mimic's coordinator back after each request, and runs a request's tests with the beams it compiled first on the code path (The ExUnit server, Mimic). A second fixture, `fixtures/exunit_mimic/`, depends on Mimic; `mimic_test.rb` compares its breaks with cold runs. engineering-review 0.29.0.
+- **Measured:** the PR records colette-api's breaks file from increment 3, cold and served: 3b alone serves its compile cycle, and this increment keeps its Mimic stubs working.
+- **Deployable alone:** a repo whose helper copies nothing with Mimic sees no change.
+- **Consumers:** colette-api, from its half of increment 3.
+- [ ] PR
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
