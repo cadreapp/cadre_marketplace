@@ -16,13 +16,14 @@ module ExunitHelper
   include RepoHelper
 
   FIXTURE = File.expand_path("../fixtures/exunit", __dir__)
+  MIMIC_FIXTURE = File.expand_path("../fixtures/exunit_mimic", __dir__)
   SERVER = File.expand_path("../../break_server/exunit.exs", __dir__)
 
   ELIXIR_REQUIRED = "the ExUnit server's tests need Elixir 1.20: run them under " \
     "LANG=en_US.UTF-8 mise exec elixir@1.20.4-otp-29 erlang@29.0.6 --".freeze
 
   # What a copy of the fixture leaves out: a build and a break check's state.
-  SKIPPED = %w[_build .breaks].freeze
+  SKIPPED = %w[_build deps .breaks].freeze
 
   COPIES = []
   SHARED = {}
@@ -92,13 +93,13 @@ module ExunitHelper
     abort ELIXIR_REQUIRED
   end
 
-  # A new copy of the fixture, compiled for tests; removed at the end of the
-  # run, unless the caller removes it first.
-  def self.new_copy
+  # A new copy of `fixture`, its dependencies fetched and compiled for
+  # tests; removed at the end of the run, unless the caller removes it first.
+  def self.new_copy(fixture)
     root = Dir.mktmpdir("exunit_fixture")
     COPIES << root
-    (Dir.children(FIXTURE) - SKIPPED).each { FileUtils.cp_r(File.join(FIXTURE, _1), root) }
-    output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
+    (Dir.children(fixture) - SKIPPED).each { FileUtils.cp_r(File.join(fixture, _1), root) }
+    output, status = run_capped(%w[mix do deps.get + compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
     raise "the fixture does not compile (#{status}):\n#{output}" unless status.success?
 
     touched(root)
@@ -112,19 +113,23 @@ module ExunitHelper
   end
 
   # One copy per test class and kind, made when first asked for.
-  def self.shared_copy(test_class, kind) = SHARED[[test_class, kind]] ||= new_copy
+  def self.shared_copy(test_class, kind, fixture) = SHARED[[test_class, kind]] ||= new_copy(fixture)
 
   require_elixir
   Minitest.after_run { COPIES.dup.each { remove_copy(_1) } }
 
+  # The fixture this test class copies; a class on another fixture
+  # overrides it.
+  def fixture = FIXTURE
+
   # The root of this test class's copy, made once. Each test starts its own
   # server on it, and none writes under its `_build`.
-  def compiled_copy = ExunitHelper.shared_copy(self.class, :compiled)
+  def compiled_copy = ExunitHelper.shared_copy(self.class, :compiled, fixture)
 
   # A copy for the block only, for a test that writes under `_build`. Its
   # servers are stopped before it goes.
   def fresh_copy
-    root = ExunitHelper.new_copy
+    root = ExunitHelper.new_copy(fixture)
     yield root
   ensure
     if root
@@ -208,7 +213,7 @@ module ExunitHelper
   # Writes the breaks of the fixture's `file` named in `names`, in the file's
   # order, to a breaks file under the copy's .breaks: its path from `root`.
   def breaks_subset(root, file, names)
-    breaks = JSON.parse(File.read(File.join(FIXTURE, file))).select { names.include?(_1["name"]) }
+    breaks = JSON.parse(File.read(File.join(fixture, file))).select { names.include?(_1["name"]) }
     raise KeyError, "#{file} lacks #{names - breaks.map { _1["name"] }}" unless breaks.size == names.size
 
     FileUtils.mkdir_p(File.join(root, ".breaks"))
@@ -284,7 +289,7 @@ module ExunitHelper
   end
 
   def fixture_break(name, file:)
-    BreakCheck::Breaks.load(File.join(FIXTURE, file)).find { _1.name == name } || raise(KeyError, "no break #{name} in #{file}")
+    BreakCheck::Breaks.load(File.join(fixture, file)).find { _1.name == name } || raise(KeyError, "no break #{name} in #{file}")
   end
 
   CODE_PATH_TEST = "test/code_path_test.exs".freeze
@@ -349,6 +354,36 @@ module ExunitHelper
   # The manifest's source files in the order the server walks them.
   def manifest_order(root) = manifest_value(root, "Enum.map(sources, fn {file, _source} -> file end)")
 
+  # The server spawned on `root` with nothing between it and the test, `mix
+  # run` given `args`; its group is killed and reaped at the end, whatever
+  # happened.
+  def with_raw_server(root, env: {}, args: [])
+    Dir.mktmpdir("exunit_raw") do |scratch|
+      children = BreakCheck::Children.new(scratch)
+      process = BreakCheck::ServerProcess.new(root:, children:)
+      begin
+        process.spawn([{"MIX_ENV" => "test"}.merge(env), "mix", "run", *args, SERVER])
+        yield process
+      ensure
+        process.kill if process.unreaped?
+        process.release
+        children.stop_all
+      end
+    end
+  end
+
+  # The output to its end, read for up to 60 s.
+  def read_to_end(process)
+    deadline = BreakCheck.clock + 60
+    output = +""
+    while (line = process.next_line(deadline))
+      output << line
+    end
+    assert process.ended?, "the output did not end within 60 s:\n#{output}"
+    output
+  end
+
+
   private
 
   # The profile as .break-check.json holds it, `env` over its env and its
@@ -373,7 +408,7 @@ module ExunitHelper
   end
 
   def with_cold_worker(name, env, root)
-    root ||= ExunitHelper.shared_copy(self.class, :cold)
+    root ||= ExunitHelper.shared_copy(self.class, :cold, fixture)
     profile = load_profile(root, name, env)
     children = children_for(root)
     worker = BreakCheck::TreeWorker.new(root:, executor: BreakCheck::ColdExecutor.new(profile:, root:, children:), workspace: workspace(root))

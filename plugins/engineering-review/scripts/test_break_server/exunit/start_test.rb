@@ -357,35 +357,6 @@ class StartTest < Minitest::Test
     end
   end
 
-  # The server spawned on `root` with nothing between it and the test, `mix
-  # run` given `args`; its group is killed and reaped at the end, whatever
-  # happened.
-  def with_raw_server(root, env: {}, args: [])
-    Dir.mktmpdir("exunit_raw") do |scratch|
-      children = BreakCheck::Children.new(scratch)
-      process = BreakCheck::ServerProcess.new(root:, children:)
-      begin
-        process.spawn([MIX_TEST.merge(env), "mix", "run", *args, SERVER])
-        yield process
-      ensure
-        process.kill if process.unreaped?
-        process.release
-        children.stop_all
-      end
-    end
-  end
-
-  # The output to its end, read for up to 60 s.
-  def read_to_end(process)
-    deadline = BreakCheck.clock + 60
-    output = +""
-    while (line = process.next_line(deadline))
-      output << line
-    end
-    assert process.ended?, "the output did not end within 60 s:\n#{output}"
-    output
-  end
-
   # The output up to and including the first line the block accepts, read
   # for up to 60 s.
   def lines_until(process)

@@ -114,7 +114,7 @@ class StoredWarningsTest < Minitest::Test
   # so mix's manifest holds its warnings.
   def noisy_copy(kind)
     ExunitHelper::SHARED[[self.class, kind]] ||= begin
-      root = ExunitHelper.new_copy
+      root = ExunitHelper.new_copy(fixture)
       File.write(File.join(root, "lib/break_fixture/noisy.ex"), NOISY)
       output, status = run_capped(%w[mix compile], chdir: root, env: {"MIX_ENV" => "test"}, timeout: 120)
       raise "noisy.ex does not compile (#{status}):\n#{output}" unless status.success?
