@@ -1344,8 +1344,8 @@ class PrDescriptionTest < Minitest::Test
   def test_each_part_is_captions_within_its_limit
     assert_includes parts, "A caption is one fact on one line"
     assert_includes parts, "A part holds the story, captions, a diagram or a table, and nothing longer."
-    ["the diagram first", "5 captions", "20 words", "for every change that adds or changes behaviour. When a diagram is needed, the diagram first",
-     "A change inside one function is one or two captions, with no diagram."].each { |text| assert_includes part(3), text }
+    ["the diagram first", "5 captions", "20 words", "When a diagram is needed, the diagram first", "at most 5 captions of at most 20 words",
+     "A change inside one function is one or two captions of at most 20 words, with no diagram."].each { |text| assert_includes part(3), text }
     ["One bullet for each item that applies, at most 25 words", "sub-bullets of at most 25 words each"].each { |text| assert_includes part(4), text }
     assert_includes part(5), "one caption line"
   end
