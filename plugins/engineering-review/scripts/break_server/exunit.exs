@@ -1326,7 +1326,7 @@ defmodule BreakServer do
       with :ok <- first_cycle(files, run) do
         case Kernel.ParallelCompiler.compile(BreakServer.Apps.in_app(files, app), options) do
           {:ok, _modules, %{compile_warnings: compile, runtime_warnings: runtime}} ->
-            unless_redone(run.cycles, compile ++ runtime)
+            {:ok, compile ++ runtime}
 
           {:error, _errors, _diagnostics} ->
             :error
@@ -1339,11 +1339,6 @@ defmodule BreakServer do
       :code.del_path(String.to_charlist(BreakServer.Shadow.request_ebin()))
       Code.compiler_options(previous)
     end
-  end
-
-  # A compile a skip made untrustworthy stops: no later app compiles.
-  defp unless_redone(cycles, warnings) do
-    if Agent.get(cycles, & &1.redo), do: :stopped, else: {:ok, warnings}
   end
 
   defp first_cycle(files, %{start: start, cycles: cycles}) do

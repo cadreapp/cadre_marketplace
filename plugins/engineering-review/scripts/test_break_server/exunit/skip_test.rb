@@ -129,6 +129,16 @@ class SkipTest < Minitest::Test
     assert_compiled verdicts, "SkipFixture.Own.Reader"
   end
 
+  # The warm-up breaks Source so that it no longer calls Inner: Reader's
+  # compile then runs Source alone, which the break changed, so what it ran
+  # describes no compile from the start's code, and is no recording.
+  def test_what_a_compile_ran_through_a_broken_module_is_no_recording
+    verdicts = verdicts("path inner grows", warm_up: fixture_break("path source skips inner", file: "breaks.json"))
+
+    assert_equal [:caught, :caught], verdicts.results, verdicts.output
+    assert_compiled verdicts, "SkipFixture.Path.Reader"
+  end
+
   # The break puts Source back from its beam, and Reader's compile, which
   # ran the broken Source, teaches nothing. A request on Other then
   # compiles Reader, which calls the Source put back: what it learns names

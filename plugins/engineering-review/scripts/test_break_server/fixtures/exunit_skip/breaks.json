@@ -133,5 +133,23 @@
     "tests": [
       "test/env_test.exs"
     ]
+  },
+  {
+    "name": "path source skips inner",
+    "file": "lib/skip_fixture/path/source.ex",
+    "from": "def limit, do: SkipFixture.Path.Inner.value()",
+    "to": "def limit, do: 10",
+    "tests": [
+      "test/path_test.exs"
+    ]
+  },
+  {
+    "name": "path inner grows",
+    "file": "lib/skip_fixture/path/inner.ex",
+    "from": "do: 10",
+    "to": "do: 20",
+    "tests": [
+      "test/path_test.exs"
+    ]
   }
 ]
