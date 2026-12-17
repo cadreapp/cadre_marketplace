@@ -2195,6 +2195,15 @@ class BreakCheckTest(unittest.TestCase):
                      "`partition <N> is held by another break check (<lock path>)`", "tests red before their breaks", once):
             self.assertIn(text, skill)
         self.assertNotIn("tests red before any break", skill)
+        spot = "`rechecking the server's NOT CAUGHT and doesn't compile cold: <name> is <verdict> on the server, <verdict> cold`"
+        self.assertIn(spot, skill)
+        self.assertIn(spot, contract)
+        self.assertIn("a server's first `NOT CAUGHT` and its first `doesn't compile` in the run, its **spot checks**", contract)
+        self.assertIn("once a cold rerun of the first of each agrees", server)
+        self.assertIn("only a green run of the set a break runs shows that the break made it fail", contract)
+        self.assertIn("one request over every test file the held breaks name", contract)
+        self.assertIn("A run killed before the closing run loses every proof the server holds", contract)
+        self.assertIn("a server's `caught` once its closing green run passes after its last chunk", skill)
         self.assertEqual(1, skill.count("is held by another break check"))
         self.assertIn("\n## The protocol\n", contract)
         self.assertIn("- [The protocol](#the-protocol)", contract)

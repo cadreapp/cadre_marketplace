@@ -74,7 +74,7 @@ A breaks file is a JSON array, one object per branch:
 
 ## Results
 
-A run prints one line per break once its verdict is final: the `proven` ones first, before any test runs, then chunk by chunk (the breaks that share one set of test files), a server's `caught` once its chunk's closing green run passes, and what the server hands back to cold runs at the end. Then a summary line (`<n> caught, <n> not caught, <n> doesn't compile, <n> inconclusive`), one per profile on a replay:
+A run prints one line per break once its verdict is final: the `proven` ones first, before any test runs, then chunk by chunk (the breaks that share one set of test files), a server's `caught` once its closing green run passes after its last chunk, what the server hands back to cold runs at the end, and then its other `NOT CAUGHT` and `doesn't compile`, which stand once a cold rerun of the first of each agrees. Then a summary line (`<n> caught, <n> not caught, <n> doesn't compile, <n> inconclusive`), one per profile on a replay:
 
 | Line | Means | Do |
 |---|---|---|
@@ -83,6 +83,8 @@ A run prints one line per break once its verdict is final: the `proven` ones fir
 | `NOT CAUGHT  <name>` | no test notices the break | follow step 4 of [After a task's tests are green](#after-a-tasks-tests-are-green); on a replay, put the proof's swap in a breaks file with the test files that now cover it |
 | `doesn't compile  <name>` | not a valid break | write another break for that branch; on a replay the proof stays stale until it is proven again, and the new break may take its name |
 | `inconclusive  <name>  (<reason>)` | a timeout, the infrastructure, another test run, or output the runner cannot read | rerun it |
+
+`rechecking the server's NOT CAUGHT and doesn't compile cold: <name> is <verdict> on the server, <verdict> cold` means a cold rerun disagreed with the server, so every `NOT CAUGHT` and `doesn't compile` it gave reran cold: the lines printed are cold verdicts. The server is wrong: run `--cold` until it is fixed.
 
 `server didn't start (<reason>): running cold` means the run went on with the profile's `command`: its verdicts hold, only slower. When it keeps printing, run the server by hand to see why, as [server.md](server.md) says, and fix it.
 

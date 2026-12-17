@@ -1,6 +1,6 @@
 # Writing a break-check server
 
-A **server** keeps a profile's tests warm: the runner starts it once per run, and again after a death, a timeout, or a baseline or closing run that doesn't pass, and sends it each test run as a request, so a break costs its tests, not the suite's start. A cold run of the profile's `command` stays the reference: the server's verdicts must match it, and anything the server isn't sure of it answers `cold`, which the runner reruns with `command`. [contract.md](contract.md#the-protocol) holds the rules, step by step; this guide is how to meet them, in the server's own language.
+A **server** keeps a profile's tests warm: the runner starts it once per run, and again after a death, a timeout, or a baseline or closing run that doesn't pass, and sends it each test run as a request, so a break costs its tests, not the suite's start. A cold run of the profile's `command` stays the reference: the server's verdicts must match it, and anything the server isn't sure of it answers `cold`, which the runner reruns with `command`. Its `NOT CAUGHT` and `doesn't compile` stand once a cold rerun of the first of each agrees, so a server that misses breaks shows at that spot check. [contract.md](contract.md#the-protocol) holds the rules, step by step; this guide is how to meet them, in the server's own language.
 
 An ExUnit suite on Elixir 1.20 uses [the ExUnit server](#the-exunit-server) this plugin ships rather than one of its own.
 
@@ -46,7 +46,7 @@ Protocol steps 3 to 5, for each request line:
 
 1. Run `tests`, in their order, against the files as they are on disk now; `changed` names the ones that differ from the start.
 2. Print what the cold command prints for the same run: the profile's patterns read the server's output as they read a cold run's.
-3. Get back to how the server was at its start, then answer: undo what the request loaded or compiled. A leak shows up as a closing run that comes back red, which drops the chunk's proofs and replaces the server.
+3. Get back to how the server was at its start, then answer: undo what the request loaded or compiled. A leak shows up as a closing run that comes back red, which drops the proofs the server holds and replaces it.
 4. Print a newline, then the done line with the request's `id` and its status (step 4 gives the statuses and why the newline). Answer `cold` rather than guess: it never counts against the server.
 
 Print nothing between requests (step 4). When the server finds it can't get back to start, it exits rather than answer: a death, which reruns the break cold.
@@ -142,7 +142,7 @@ Its output differs from a cold run's in lines no verdict reads: a warning's loca
 
 After each request it puts back the modules the request changed, the env of every application loaded at its start, and Mimic's coordinator, as the test helper left them: each run's after_suite callbacks, which `Mimic.copy` registers, unmark the modules the test helper marked to copy, which a later request's stubs need. Its limits:
 
-- It resets nothing else a request leaves behind: `:persistent_term`, `Logger.configure`, the env of an application not loaded at the server's start, ETS tables and process state of the app and its dependencies, Mimic's aside, a module mix didn't build that a test loads from a file other than its own beam (`:code.load_binary/3`). Such a leak reaches the next request. It can turn a closing run or a baseline red, which sends that chunk's breaks cold; it can also make a break read `caught` that a cold run doesn't catch, and the closing run, which passes, records the proof. Run `--cold` on a suite whose tests leave such state set.
+- It resets nothing else a request leaves behind: `:persistent_term`, `Logger.configure`, the env of an application not loaded at the server's start, ETS tables and process state of the app and its dependencies, Mimic's aside, a module mix didn't build that a test loads from a file other than its own beam (`:code.load_binary/3`). Such a leak reaches the next request. It can turn a closing run or a baseline red, which sends the held proofs or that chunk's breaks cold; it can also make a break read `caught` that a cold run doesn't catch, and the closing run, which passes, records the proof. Run `--cold` on a suite whose tests leave such state set.
 - A repository's `test --warnings-as-errors` alias isn't mirrored: the server requires test files without it, so a break that only makes a test file warn answers `0` where cold exits 1. It reads `NOT CAUGHT` on the server and reruns cold.
 - While files compile, `Application.app_dir` and `:code.priv_dir` give the shadow's path. A file read through them is the real one, as the shadow links every other entry of the app's folder, but a module that stores the path string at compile time holds another string than cold's.
 - A process that ends normally during a compile counts as a death, as does a supervisor busy for more than 5 s: an app with short-lived supervised tasks reruns cold more often.

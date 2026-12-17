@@ -184,6 +184,23 @@ class SchedulerTest < Minitest::Test
     end
   end
 
+  def test_a_server_closes_once_over_the_test_files_of_every_proof_it_holds
+    files = FILES.merge("lib/c.ex" => "mode=pass\n", "lib/d.ex" => "mode=pass\n", "test/b_test.exs" => "test", "test/c_test.exs" => "test")
+    with_repo(files) do |root|
+      breaks = [mode_break("fail"), mode_break("fail_utf8", file: "lib/b.ex").with(tests: ["test/b_test.exs"]),
+        mode_break("garbage", file: "lib/c.ex").with(tests: ["test/c_test.exs"]), mode_break("two_failures", file: "lib/d.ex")]
+      out = StringIO.new
+
+      outcomes = schedule(breaks, out:, server: true)
+
+      assert_equal [:caught, :caught, :inconclusive, :caught], outcomes.map(&:result)
+      assert_equal ["test/a_test.exs"] * 3 + ["test/b_test.exs"] * 2 + ["test/c_test.exs"] * 2 + ["test/a_test.exs,test/b_test.exs"],
+        File.readlines(".server_tests", chomp: true)
+      assert_equal ["inconclusive  mode garbage", "caught  mode fail", "caught  mode two_failures", "caught  mode fail_utf8"], printed(out)
+      assert_equal ["mode fail", "mode two_failures", "mode fail_utf8"], BreakCheck::Ledger.new(root).entries.map { _1["name"] }
+    end
+  end
+
   def test_a_server_chunk_that_holds_no_proof_sends_no_closing_run
     with_repo(FILES) do
       outcomes = schedule([mode_break("server_misses")], server: true)
@@ -247,6 +264,37 @@ class SchedulerTest < Minitest::Test
       assert_equal breaks.map(&:name), BreakCheck::Ledger.new(root).entries.map { _1["name"] }
     end
   end
+
+# x is NOT CAUGHT, and mode compile doesn't compile, on the server and
+# cold alike: the first of each kind is rerun cold, the others stand.
+def test_a_servers_negatives_stand_once_their_spot_checks_agree
+  with_repo(FILES.merge("lib/a.ex" => "mode=pass\nx = 1\ny = 1\n", "lib/c.ex" => "mode=pass\n")) do
+    breaks = [brk(name: "x", from: "x = 1", to: "x = 2"), mode_break("compile", file: "lib/b.ex"),
+      brk(name: "y", from: "y = 1", to: "y = 2"), mode_break("compile", name: "c compile", file: "lib/c.ex")]
+    out = StringIO.new
+
+    outcomes = schedule(breaks, out:, server: true)
+
+    assert_equal [:not_caught, :doesnt_compile, :not_caught, :doesnt_compile], outcomes.map(&:result)
+    assert_equal ["pass", "pass", "compile"], File.readlines(".cold_log").map { _1.split.first }
+    assert_equal ["NOT CAUGHT  x", "doesn't compile  mode compile", "NOT CAUGHT  y", "doesn't compile  c compile"], printed(out)
+  end
+end
+
+# The fake server misses mode server_misses, which a cold run catches.
+def test_a_spot_check_that_disagrees_reruns_the_servers_negatives_cold
+  with_repo(FILES.merge("lib/a.ex" => "mode=pass\nx = 1\n")) do
+    breaks = [mode_break("server_misses", file: "lib/b.ex"), brk(name: "x", from: "x = 1", to: "x = 2")]
+    out = StringIO.new
+
+    outcomes = schedule(breaks, out:, server: true)
+
+    assert_equal [:caught, :not_caught], outcomes.map(&:result)
+    assert_equal ["pass", "server_misses", "pass", "pass"], File.readlines(".cold_log").map { _1.split.first }
+    assert_includes out.string.lines,
+      "rechecking the server's NOT CAUGHT and doesn't compile cold: mode server_misses is NOT CAUGHT on the server, caught cold\n"
+  end
+end
 
   def test_the_cold_queue_runs_once_the_server_is_gone
     with_repo(FILES) do
@@ -318,6 +366,60 @@ class SchedulerTest < Minitest::Test
     end
   end
 
+  def test_a_death_sends_every_held_proof_cold
+    with_repo(FILES.merge("test/b_test.exs" => "test")) do
+      breaks = [mode_break("fail"), mode_break("die", file: "lib/b.ex").with(tests: ["test/b_test.exs"])]
+
+      outcomes = schedule(breaks, server: true)
+
+      assert_equal [:caught, :caught], outcomes.map(&:result)
+      assert_equal ["pass", "fail", "pass", "die"], File.readlines(".cold_log").map { _1.split.first }
+    end
+  end
+
+  # The fake server dies in a green run of more than one test file.
+  def test_a_death_at_the_closing_run_sends_every_held_proof_cold
+    with_repo(FILES.merge(".server_mode" => "dies_union", "test/b_test.exs" => "test")) do |root|
+      breaks = [mode_break("fail"), mode_break("fail_utf8", file: "lib/b.ex").with(tests: ["test/b_test.exs"])]
+
+      outcomes = schedule(breaks, server: true)
+
+      assert_equal [:caught, :caught], outcomes.map(&:result)
+      assert_equal ["pass", "fail", "pass", "fail_utf8"], File.readlines(".cold_log").map { _1.split.first }
+      assert_equal ["mode fail", "mode fail_utf8"], BreakCheck::Ledger.new(root).entries.map { _1["name"] }
+    end
+  end
+
+  # The fake server never answers a request on a test file named slow.
+  def test_a_timed_out_baseline_sends_every_held_proof_cold
+    with_repo(FILES.merge("test/slow_test.exs" => "test")) do
+      breaks = [mode_break("fail"), mode_break("fail_utf8", file: "lib/b.ex").with(tests: ["test/slow_test.exs"])]
+
+      outcomes = schedule(breaks, profile: FakeProfile.call(server: true, timeout: 2))
+
+      assert_equal [:caught, :caught], outcomes.map(&:result)
+      assert_equal 1, File.readlines(".server_starts").size
+      assert_equal ["pass", "fail", "pass", "fail_utf8"], File.readlines(".cold_log").map { _1.split.first }
+    end
+  end
+
+  # The server_red baseline is red, so the held proof closes first; the
+  # fake server dies in that closing run, of two test files, and every
+  # server after it exits right after ready: the second death in a row
+  # runs the chunk cold.
+  def test_a_death_at_the_closing_run_a_red_baseline_asks_for_counts_toward_two_in_a_row
+    with_repo(FILES.merge(".server_mode" => "dies_union", "test/c_test.exs" => "test", "test/server_red_test.exs" => "test")) do
+      breaks = [mode_break("fail").with(tests: ["test/a_test.exs", "test/c_test.exs"]),
+        mode_break("fail_utf8", file: "lib/b.ex").with(tests: ["test/server_red_test.exs"])]
+
+      outcomes = schedule(breaks, server: true)
+
+      assert_equal [:caught, :caught], outcomes.map(&:result)
+      assert_equal 2, File.readlines(".server_starts").size
+      assert_equal ["pass", "fail_utf8", "pass", "fail"], File.readlines(".cold_log").map { _1.split.first }
+    end
+  end
+
   def test_a_server_that_dies_at_its_baseline_is_replaced_for_the_chunk
     with_repo(FILES.merge(".server_mode" => "exit_after_ready_once")) do
       outcomes = schedule([mode_break("fail")], server: true)
@@ -356,9 +458,10 @@ class SchedulerTest < Minitest::Test
     end
   end
 
-  # The fake server dies at its closing run, and every server after it
-  # exits right after ready.
-  def test_a_death_at_the_closing_run_counts_toward_two_in_a_row
+  # The fake server dies at its first green run after a break, here the
+  # second chunk's baseline, and every server after it exits right after
+  # ready.
+  def test_a_death_at_a_green_run_after_a_break_counts_toward_two_in_a_row
     with_repo(FILES.merge(".server_mode" => "dies_closing", "test/b_test.exs" => "test", "lib/c.ex" => "mode=pass\n", "test/c_test.exs" => "test")) do
       breaks = [mode_break("fail"), mode_break("fail", file: "lib/b.ex").with(tests: ["test/b_test.exs"]),
         mode_break("fail", file: "lib/c.ex").with(tests: ["test/c_test.exs"])]
@@ -396,25 +499,24 @@ class SchedulerTest < Minitest::Test
     end
   end
 
-  # The fake server answers cold to its closing run, and the next server
-  # exits right after ready: a death only if the cold closing run counted
-  # none.
-  def test_a_cold_closing_run_queues_the_held_proofs_and_replaces_the_server_with_no_death
-    with_repo(FILES.merge(".server_mode" => "cold_closing", "test/b_test.exs" => "test")) do
+  # The fake server answers cold to a green run of more than one test file.
+  def test_a_cold_closing_run_queues_every_held_proof
+    with_repo(FILES.merge(".server_mode" => "cold_union", "test/b_test.exs" => "test")) do |root|
       breaks = [mode_break("fail"), mode_break("fail_utf8", file: "lib/b.ex").with(tests: ["test/b_test.exs"])]
 
       outcomes = schedule(breaks, server: true)
 
       assert_equal [:caught, :caught], outcomes.map(&:result)
-      assert_equal 3, File.readlines(".server_starts").size
-      assert_equal ["pass", "fail"], File.readlines(".cold_log").map { _1.split.first }
+      assert_equal 1, File.readlines(".server_starts").size
+      assert_equal ["pass", "fail", "pass", "fail_utf8"], File.readlines(".cold_log").map { _1.split.first }
+      assert_equal ["mode fail", "mode fail_utf8"], BreakCheck::Ledger.new(root).entries.map { _1["name"] }
     end
   end
 
   private
 
   # Each printed line, its label and break name only.
-  def printed(out) = out.string.lines.map { _1.split("  ").first(2).join("  ") }
+  def printed(out) = out.string.lines(chomp: true).map { _1.split("  ").first(2).join("  ") }
 
   def schedule(breaks, out: StringIO.new, server: false, profile: FakeProfile.call(server:))
     root = Dir.pwd
