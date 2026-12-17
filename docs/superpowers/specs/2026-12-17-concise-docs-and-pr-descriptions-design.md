@@ -176,7 +176,7 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 
 `engineering-review:docs-pages` with its worked page, EP-F3 naming it, review pass 4 item 1 checking the contract, the `docs-page-wordy` eval. engineering-review version bump.
 
-- [ ] PR
+- [x] PR cadreapp/cadre_marketplace#71
 
 ### Increment 2 — PR descriptions and docs tasks (cadre marketplace)
 
