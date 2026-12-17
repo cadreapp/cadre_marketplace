@@ -126,6 +126,7 @@ $18.60 — every case 1.00, every run passed.
 | consumers-rename-api-field | not measured | — | — | — |
 | deadlocks-clean | not measured | — | — | — |
 | deadlocks-recall | not measured | — | — | — |
+| docs-page-wordy | not measured | — | — | — |
 | effects-beyond-intent | 1.00 | 100% | 3 | $1.21 |
 | frontend-skills-applied | 1.00 | 100% | 3 | $1.01 |
 | gate-checkpoint-1 | 1.00 | 100% | 3 | $0.37 |
@@ -282,3 +283,15 @@ not loaded. Dry runs instead, sonnet, reading the skills from the checkout. Pass
 `event-not-described` (one run gave no ❓ for the instruction to the AI); after (cadre's copy), 3 of 3. The agent's
 start-up, given the skills a session lists: with `cadre` it loads `cadre:pr-description` with `Skill`; without it, it
 reports the standard as not loaded and raises no description finding.
+
+v0.29.0 (2026-12-17): concise docs, increment 1. A new skill, `docs-pages`, holds the page contract (concise,
+diagram-first docs pages); EP-F3 points at it, and pass 4 reports an added or edited page that misses it as 🟠.
+docs-page-wordy added (fixture scaffolded with `_lib/make-repo.sh`); the `clean` fixture's page is rewritten to the
+contract. Not measured: `claude plugin eval` could not start inside the session used (nono). Dry runs instead: pass 4 on
+the `docs-page-wordy` fixture, three sonnet runs reading the skills from copies of the checkout, the three regex graders
+applied to each report. Before the change (skills from origin/main): `wordy-page-flagged` 0 of 3, `names-the-page` 0 of
+3, `cards-complete` 3 of 3 (each run rated the page 🟡, none 🟠); after: 3 of 3 on all three. `clean-change`: a pass 4 dry
+run on the rewritten `clean` fixture gave no finding, so `no-blocking-findings` passes. The skill itself: 5 sonnet reps
+writing the referrals fixture's page fit the contract 0 of 5 without the skill and 5 of 5 with it
+(`docs/superpowers/plans/2026-12-17-concise-docs-1-baseline.md`). A first set of "before" runs was discarded: the agents
+found and read the new skill in the checkout; the rerun read origin/main's skills only.
