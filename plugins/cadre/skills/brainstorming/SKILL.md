@@ -18,6 +18,7 @@ Invoke `superpowers:brainstorming` with the person's request, and with the spec 
 
 - **Size.** A feature always gets a written spec, even when it fits in one milestone.
 - **Ground to cover.** Add the repos it touches, which one must deploy first, and the apps that use what changes. Name the apps of a repo that has several, such as an API on Fly and a frontend on Vercel, in deploy order, so a milestone's `repos` can hold `repo/app` steps.
+- **No repo yet.** When the session runs outside a git checkout, as a New project prompt whose `Repos:` line reads `not known yet.` opens it, ask the person, before recon, which repos the feature changes, which one is home, and the folder of the home repo's checkout. Then work in that folder: recon reads it, and the spec is written and committed there.
 - **Recon.** Read the current repo's code without asking, to ground your questions and size the milestones, and say so in your next message. Ask before reading anything outside it; for a repo you can't read, mark its code-file count as your guess.
 - **Skipping the questions.** When the person says to skip the questions, the brainstorm still ends with the spec: write it from what they said, mark every open point as your call, skip the builder check, and ask them once to approve the spec, with its milestones and your calls.
 - **The written design** is the feature spec below.

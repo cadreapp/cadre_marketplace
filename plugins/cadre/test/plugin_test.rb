@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.44.0", manifest["version"]
+    assert_equal "0.45.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -343,6 +343,14 @@ class SkillTest < Minitest::Test
      "a likely one in `docs/superpowers/specs/` once you ask and the person confirms it is this feature",
      "This step is done when you hold that spec.",
      "When there is none, or the spec the person names lacks either section, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one."].each { |text| assert_includes create_section, text }
+  end
+
+  def test_it_keeps_the_home_repo_the_launch_prompt_marks
+    ["`home_repo`: the repo the launch prompt's `Repos:` line marks `(home)`, or the one the person names as home.",
+     "When neither names one, leave it out: Cadre takes the first repo of the first milestone.",
+     "It must be one of the milestones' repos: when it is in none, ask the person which milestone changes it, or which repo is home."].each { |text| assert_includes create_section, text }
+    assert_includes create_section, "Play the project's home repo and every milestone back one last time"
+    assert_includes example, "\"home_repo\": \"shop-api\""
   end
 
   def test_it_writes_a_spec_and_draws_the_canvas_through_canvas_md
@@ -1656,6 +1664,13 @@ class BrainstormingTest < Minitest::Test
      "follow it as written", %q{Invoke it directly from this skill, so "The handoff" below runs.},
      "Where they differ from it, they win"].each { |text| assert_includes skill, text }
     refute_includes skill, "wraps it"
+  end
+
+  def test_outside_a_checkout_it_settles_the_repos_and_works_in_the_home_checkout
+    run = section(skill, "## Run superpowers brainstorming")
+    rule = "- **No repo yet.** When the session runs outside a git checkout, as a New project prompt whose `Repos:` line reads `not known yet.` opens it, ask the person, before recon, which repos the feature changes, which one is home, and the folder of the home repo's checkout. Then work in that folder: recon reads it, and the spec is written and committed there."
+    assert_includes run, rule
+    assert_operator run.index("**No repo yet.**"), :<, run.index("**Recon.**")
   end
 
   def test_it_leaves_the_conversation_to_superpowers

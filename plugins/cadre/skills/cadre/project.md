@@ -10,6 +10,7 @@ Cadre's New project prompt starts here, and its `Cadre organization: <slug>.` li
    - `slug`: the name in kebab case, lowercase letters and digits only.
    - `end_goal`: the text of the End goal section.
    - `milestones`: one per `### Increment`, in spec order, its `title` the increment's title and its `repos` as "A milestone's `repos`" says.
+   - `home_repo`: the repo the launch prompt's `Repos:` line marks `(home)`, or the one the person names as home. When neither names one, leave it out: Cadre takes the first repo of the first milestone. It must be one of the milestones' repos: when it is in none, ask the person which milestone changes it, or which repo is home.
 3. Check that the feature spec says it is tracked in Cadre, on the line under its title, so whoever implements it uses the `cadre:cadre` skill:
 
    ```markdown
@@ -19,7 +20,7 @@ Cadre's New project prompt starts here, and its `Cadre organization: <slug>.` li
    When a spec the person named lacks the line, add it and leave the commit to them.
 4. Draw the project's canvas as [canvas.md](canvas.md) says, and keep the canvas link and each milestone's design link, built as "Link a milestone to its design" says. When no milestone has a screen, the project has no canvas: go to step 5.
 5. Write one spec per milestone, as "Write a milestone's spec" says.
-6. Play every milestone back one last time, as it will be registered: its title, its repos in deploy order, its consumers, what it delivers and its design link, then the files each app's styles were read from. When this run created the canvas, ask the person to confirm the canvas is shared with the team: you can't change its sharing, and every link must open for the team. Register nothing until the person approves them and, for a new canvas, confirms it is shared. Fix what they correct first. When a correction changes the feature spec, update the spec. When the brainstorm wrote it, commit only the spec file, with the `git` commands "The handoff" in [the brainstorming skill](../brainstorming/SKILL.md) gives; when the person named it, leave the commit to them.
+6. Play the project's home repo and every milestone back one last time, as they will be registered: a milestone's title, its repos in deploy order, its consumers, what it delivers and its design link, then the files each app's styles were read from. When this run created the canvas, ask the person to confirm the canvas is shared with the team: you can't change its sharing, and every link must open for the team. Register nothing until the person approves them and, for a new canvas, confirms it is shared. Fix what they correct first. When a correction changes the feature spec, update the spec. When the brainstorm wrote it, commit only the spec file, with the `git` commands "The handoff" in [the brainstorming skill](../brainstorming/SKILL.md) gives; when the person named it, leave the commit to them.
 7. Add them to the project: `canvas_url` is the canvas link and, per milestone, `spec` is its markdown and `design_url` its design link.
 8. Write the JSON to a temporary file and run `cadre project create <file> --json`. On a `422`, fix it as "When `cadre` refuses" says.
 9. Report the `url` field of the JSON body the command printed. When the session had no Artifact tool, say the project has no design yet.
@@ -29,6 +30,7 @@ Cadre's New project prompt starts here, and its `Cadre organization: <slug>.` li
   "name": "Wish reminders",
   "slug": "wish-reminders",
   "end_goal": "Members never miss a wish that is about to expire.",
+  "home_repo": "shop-api",
   "milestones": [
     {
       "title": "Members get a reminder before a wish expires",

@@ -13,7 +13,7 @@
       "name": "cadre",
       "source": "./plugins/cadre",
       "description": "Run Cadre from Claude Code: register a feature's milestones, start them, connect repos and deploy them, tracked across repos in deploy order.",
-      "version": "0.44.0",
+      "version": "0.45.0",
       "author": {
         "name": "Colette Club"
       },
