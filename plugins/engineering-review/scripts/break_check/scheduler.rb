@@ -4,17 +4,20 @@ require_relative "executor"
 module BreakCheck
   # Drives its workers through the breaks, chunk by chunk: the chunk's green
   # baseline, each break, and on a server the chunk's closing green run.
-  # Only a server's caught is kept, once that closing run vouches for it;
-  # its other verdicts that are not final rerun cold once the servers are
-  # gone. A server lost mid-chunk is replaced, and the chunk goes on; one
+  # Only a server's caught is kept, once that closing run vouches for it.
+  # Its first NOT CAUGHT and first doesn't compile rerun cold once the
+  # servers are gone, as spot checks: the others stand when those agree,
+  # and rerun cold too when one doesn't. A server lost mid-chunk is
+  # replaced, and the chunk goes on; one
   # that won't start, or dies twice in a row, leaves its worker cold for
   # the rest of the run. A cold answer is no death: it can't apply a run
   # faithfully, so what it touched reruns cold; nor is a server's red or
   # timed-out baseline, whose chunk reruns cold for its cold baseline to
   # judge.
   class Scheduler
-    # A server's verdicts the cold queue reruns.
-    RERUN_COLD = %i[not_caught doesnt_compile].freeze
+    # A server's verdicts that stand once a cold rerun of the first of
+    # their kind agrees with it.
+    SPOT_CHECKED = %i[not_caught doesnt_compile].freeze
 
     # A server's answers that say nothing of the tests: it died, or it
     # can't take the run.
@@ -52,6 +55,10 @@ module BreakCheck
     def call(breaks)
       @outcomes = {}
       @cold_queue = []
+      # The spot checks' breaks, each with the server's verdict on it, and
+      # the server's verdicts that stand once those agree.
+      @spot_checks = {}
+      @standing = []
       @deaths = 0
       # Not started yet: a server starts at the first chunk that needs it.
       @worker.replace_executor(@make_server.call(@worker)) if @make_server
@@ -118,11 +125,14 @@ module BreakCheck
     end
 
     # A server's caught goes to `held`, its Proof kept only once the
-    # chunk's closing run passes; its not caught, doesn't compile and cold
-    # rerun cold; every other verdict is final.
+    # chunk's closing run passes; its cold reruns cold; its not caught and
+    # doesn't compile wait on their spot check; every other verdict is
+    # final.
     def judge(brk, outcome, held)
-      if outcome == :cold || RERUN_COLD.include?(outcome.result)
+      if outcome == :cold
         @cold_queue << brk
+      elsif SPOT_CHECKED.include?(outcome.result)
+        spot_check_or_stand(outcome)
       elsif outcome.result == :caught
         held << proof(brk, outcome)
       else
@@ -130,12 +140,33 @@ module BreakCheck
       end
     end
 
+    # The first of its kind in the run is its spot check, rerun cold; the
+    # others stand on it.
+    def spot_check_or_stand(outcome)
+      if @spot_checks.value?(outcome.result)
+        @standing << outcome
+      else
+        @spot_checks[outcome.brk] = outcome.result
+        @cold_queue << outcome.brk
+      end
+    end
+
     # The cold queue runs once the servers are stopped, so no server's
-    # state reaches its runs.
+    # state reaches its runs. Then the server's standing verdicts are
+    # final, or, when a spot check disagreed, rerun cold as well.
     def run_cold_queue
       go_cold
-      Scheduler.chunks(@cold_queue, 1).each { run_chunk(_1) }
+      run_cold(@cold_queue)
+      disagreement = @spot_checks.find { |brk, result| @outcomes.fetch(brk).result != result }
+      return @standing.each { final(_1) } unless disagreement
+
+      brk, result = disagreement
+      @out.puts "rechecking the server's NOT CAUGHT and doesn't compile cold: " \
+        "#{brk.name} is #{Outcome::LABELS.fetch(result)} on the server, #{@outcomes.fetch(brk).label} cold"
+      run_cold(@standing.map(&:brk))
     end
+
+    def run_cold(breaks) = Scheduler.chunks(breaks, 1).each { run_chunk(_1) }
 
     # A server's held proofs are kept only once a green run after them
     # passes: a red one means a break's state leaked into the server, and a

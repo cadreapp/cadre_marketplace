@@ -1,6 +1,6 @@
 # Writing a break-check server
 
-A **server** keeps a profile's tests warm: the runner starts it once per run, and again after a death, a timeout, or a baseline or closing run that doesn't pass, and sends it each test run as a request, so a break costs its tests, not the suite's start. A cold run of the profile's `command` stays the reference: the server's verdicts must match it, and anything the server isn't sure of it answers `cold`, which the runner reruns with `command`. [contract.md](contract.md#the-protocol) holds the rules, step by step; this guide is how to meet them, in the server's own language.
+A **server** keeps a profile's tests warm: the runner starts it once per run, and again after a death, a timeout, or a baseline or closing run that doesn't pass, and sends it each test run as a request, so a break costs its tests, not the suite's start. A cold run of the profile's `command` stays the reference: the server's verdicts must match it, and anything the server isn't sure of it answers `cold`, which the runner reruns with `command`. Its `NOT CAUGHT` and `doesn't compile` stand once a cold rerun of the first of each agrees, so a server that misses breaks shows at that spot check. [contract.md](contract.md#the-protocol) holds the rules, step by step; this guide is how to meet them, in the server's own language.
 
 An ExUnit suite on Elixir 1.20 uses [the ExUnit server](#the-exunit-server) this plugin ships rather than one of its own.
 

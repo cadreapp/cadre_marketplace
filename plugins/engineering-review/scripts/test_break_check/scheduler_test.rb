@@ -248,6 +248,37 @@ class SchedulerTest < Minitest::Test
     end
   end
 
+# x is NOT CAUGHT, and mode compile doesn't compile, on the server and
+# cold alike: the first of each kind is rerun cold, the others stand.
+def test_a_servers_negatives_stand_once_their_spot_checks_agree
+  with_repo(FILES.merge("lib/a.ex" => "mode=pass\nx = 1\ny = 1\n", "lib/c.ex" => "mode=pass\n")) do
+    breaks = [brk(name: "x", from: "x = 1", to: "x = 2"), mode_break("compile", file: "lib/b.ex"),
+      brk(name: "y", from: "y = 1", to: "y = 2"), mode_break("compile", name: "c compile", file: "lib/c.ex")]
+    out = StringIO.new
+
+    outcomes = schedule(breaks, out:, server: true)
+
+    assert_equal [:not_caught, :doesnt_compile, :not_caught, :doesnt_compile], outcomes.map(&:result)
+    assert_equal ["pass", "pass", "compile"], File.readlines(".cold_log").map { _1.split.first }
+    assert_equal ["NOT CAUGHT  x", "doesn't compile  mode compile", "NOT CAUGHT  y", "doesn't compile  c compile"], printed(out)
+  end
+end
+
+# The fake server misses mode server_misses, which a cold run catches.
+def test_a_spot_check_that_disagrees_reruns_the_servers_negatives_cold
+  with_repo(FILES.merge("lib/a.ex" => "mode=pass\nx = 1\n")) do
+    breaks = [mode_break("server_misses", file: "lib/b.ex"), brk(name: "x", from: "x = 1", to: "x = 2")]
+    out = StringIO.new
+
+    outcomes = schedule(breaks, out:, server: true)
+
+    assert_equal [:caught, :not_caught], outcomes.map(&:result)
+    assert_equal ["pass", "server_misses", "pass", "pass"], File.readlines(".cold_log").map { _1.split.first }
+    assert_includes out.string.lines,
+      "rechecking the server's NOT CAUGHT and doesn't compile cold: mode server_misses is NOT CAUGHT on the server, caught cold\n"
+  end
+end
+
   def test_the_cold_queue_runs_once_the_server_is_gone
     with_repo(FILES) do
       schedule([mode_break("server_misses")], server: true)
@@ -414,7 +445,7 @@ class SchedulerTest < Minitest::Test
   private
 
   # Each printed line, its label and break name only.
-  def printed(out) = out.string.lines.map { _1.split("  ").first(2).join("  ") }
+  def printed(out) = out.string.lines(chomp: true).map { _1.split("  ").first(2).join("  ") }
 
   def schedule(breaks, out: StringIO.new, server: false, profile: FakeProfile.call(server:))
     root = Dir.pwd
