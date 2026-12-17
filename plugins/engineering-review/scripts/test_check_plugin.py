@@ -1000,22 +1000,26 @@ class SkillContentTest(unittest.TestCase):
         self.assertIn("| Part | Status | Findings |", report)
         for part in ("Title", "What it does", "How it works", "Behind the scenes", "Screenshots and videos"):
             self.assertIn(f"| {part} |", report)
+        for row in ("| What it does | <present · missing · outdated> |", "| How it works | <present · missing · outdated · not needed> |"):
+            self.assertIn(row, report)
         self.assertIn("no PR description yet", report)
 
     def test_the_description_check_raises_only_outdated_and_incomplete(self):
         passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
         item = passes.split("**5. The PR title and description (EP-F5).**", 1)[1].split("\n**Report.**", 1)[0]
-        title = next(line for line in item.splitlines() if line.startswith("- **Title.**"))
+        title = next((line for line in item.splitlines() if line.startswith("- **Title.**")), "")
+        how = next((line for line in item.splitlines() if line.startswith("- **How it works.**")), "")
 
-        for text in ("**Outdated**, a claim or diagram that contradicts the code",
+        for text in ("One light read against `cadre:pr-description`",
+                     "**Outdated**, a claim or diagram that contradicts the code: 🟠;",
                      "**Incomplete**, a part `cadre:pr-description` requires that is missing",
-                     "The story, the limits and what to cut stay the writer's."):
+                     "The story, the limits, what to cut and the title's wording stay the writer's."):
             self.assertIn(text, item)
         self.assertEqual(re.findall(r"^- \*\*([^*]+)\*\*", item, re.M),
                          ["Title.", "What it does.", "How it works.", "Before deploying (EP-F5).", "Screenshots and videos,",
                           "Cadre line (EP-F5).", "Break checks (EP-F5).", "Behind the scenes"])
         self.assertIn("🟠", title)
-        self.assertNotIn("🟡", title)
+        self.assertIn("one that contradicts the code is Outdated.", how)
 
     def test_a_pasted_description_is_always_checked_and_reaches_pass_6(self):
         passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
@@ -1186,7 +1190,7 @@ class SkillContentTest(unittest.TestCase):
     def test_behind_the_scenes_is_never_not_needed(self):
         report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
 
-        self.assertIn("| Behind the scenes | <present · missing items> |", report)
+        self.assertIn("| Behind the scenes | <present · missing items · outdated> |", report)
         row = next(line for line in report.splitlines() if line.startswith("| Behind the scenes |"))
         self.assertNotIn("not needed", row)
 
@@ -1261,12 +1265,13 @@ class SkillContentTest(unittest.TestCase):
             self.assertIn(rule, section)
         self.assertIn("Title findings go in the lists too.", section)
         self.assertIn("an outdated or incomplete finding", section)
+        self.assertIn("**Required** holds the 🔴 and 🟠 ones of those gaps", section)
 
     def test_the_agent_checks_the_description_for_what_is_outdated_or_missing(self):
         agent = (PLUGIN_DIR / "agents" / "review-companion.md").read_text(encoding="utf-8")
 
-        self.assertIn("for only what is outdated or missing", agent)
-        self.assertIn("its place in the title", agent)
+        self.assertIn("for only what is outdated or missing: its place in the title", agent)
+        self.assertIn("a short comment, when the description has an outdated or incomplete finding, of what is required", agent)
 
     def test_a_rewrite_keeps_the_repository_template(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
