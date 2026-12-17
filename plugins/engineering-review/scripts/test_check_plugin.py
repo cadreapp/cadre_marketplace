@@ -1025,13 +1025,35 @@ class SkillContentTest(unittest.TestCase):
 
     def test_a_description_names_what_the_skill_is_and_when_to_load_it_and_nothing_else(self):
         triggers = {"engineering-principles": ". Use when ", "review-companion": ". Use when ",
-                    "break-check": ". Use when ", "review-passes": ", which loads this when ", "review-report": ", which loads this when "}
+                    "break-check": ". Use when ", "docs-pages": ". Use when ",
+                    "review-passes": ", which loads this when ", "review-report": ", which loads this when "}
         for name, trigger in triggers.items():
             frontmatter = check_plugin.parse_frontmatter((PLUGIN_DIR / "skills" / name / "SKILL.md").read_text(encoding="utf-8"))
             description = frontmatter["description"]
 
             self.assertLessEqual(len(description.split()), 30, name)
             self.assertIn(trigger, description, name)
+
+    def test_docs_pages_holds_the_contract(self):
+        skill_md = (PLUGIN_DIR / "skills" / "docs-pages" / "SKILL.md").read_text(encoding="utf-8")
+        description = check_plugin.parse_frontmatter(skill_md)["description"]
+
+        self.assertTrue(description.startswith("Docs page"), description)
+        for phrase in ("caption", "25 words", "20 words", "150 lines", "docs/<context>/<feature>.md",
+                       "docs/README.md", "superpowers' specs and plans", "docs/superpowers/", "docs/plans/",
+                       "](example/README.md)"):
+            self.assertIn(phrase, skill_md)
+
+    def test_docs_pages_is_reached_from_every_docs_rule(self):
+        principles = (PLUGIN_DIR / "skills" / "engineering-principles" / "SKILL.md").read_text(encoding="utf-8")
+        passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
+        f3 = next(line for line in principles.splitlines() if line.startswith("- **EP-F3**"))
+        item = passes.split("## 4. Documentation", 1)[1].split("**2. Existing docs are still true**", 1)[0]
+
+        self.assertIn("`engineering-review:docs-pages`", f3)
+        for phrase in ("`engineering-review:docs-pages`", "adds or edits", "superpowers' specs and plans",
+                       "docs/superpowers/", "docs/plans/", "\U0001F7E0"):
+            self.assertIn(phrase, item)
 
     def test_the_writer_knows_when_a_draft_is_done(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
