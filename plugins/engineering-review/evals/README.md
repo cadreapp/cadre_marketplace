@@ -284,7 +284,7 @@ not loaded. Dry runs instead, sonnet, reading the skills from the checkout. Pass
 start-up, given the skills a session lists: with `cadre` it loads `cadre:pr-description` with `Skill`; without it, it
 reports the standard as not loaded and raises no description finding.
 
-v0.29.0 (2026-12-17): concise docs, increment 1. A new skill, `docs-pages`, holds the page contract (concise,
+v0.33.0 (2026-12-17): concise docs, increment 1. A new skill, `docs-pages`, holds the page contract (concise,
 diagram-first docs pages); EP-F3 points at it, and pass 4 reports an added or edited page that misses it as 🟠.
 docs-page-wordy added (fixture scaffolded with `_lib/make-repo.sh`); the `clean` fixture's page is rewritten to the
 contract. Not measured: `claude plugin eval` could not start inside the session used (nono). Dry runs instead: pass 4 on
