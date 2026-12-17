@@ -1,6 +1,6 @@
 {
   "name": "engineering-review",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Language-agnostic engineering principles, a break check that proves each branch a change adds or changes has a test, and a review companion that supports human code review with explained findings, recommendations and diagrams.",
   "author": {
     "name": "Colette Club",

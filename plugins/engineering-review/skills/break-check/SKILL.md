@@ -51,7 +51,8 @@ In the worktree that holds the ledger (a scratch worktree has none):
 
 1. `<runner> --stale --replay` reruns every stale proof and drops the gone ones, whose branches `--uncovered` then lists again, except a branch outside the watched paths: break it again from the `gone` line the replay printed.
 2. `<runner> --uncovered <the PR's base commit>`, and `git diff <the PR's base commit>` for the branches outside the watched paths that `<runner> --table <the PR's base commit>` shows no fresh proof for; break those as in steps 2–4 of "After a task's tests are green". A test added to a test file leaves its proofs fresh; a test file edited any other way makes them stale: when `<runner> --stale` lists any, then run step 1 once more.
-3. Once `--stale` ends with `0 stale` and the lines and branches of step 2 meet the Done line of "After a task's tests are green", `<runner> --table <the PR's base commit>` prints the Break checks part of the PR description (`cadre:pr-description`), with this change's proofs only.
+3. Each test that `git diff <the PR's base commit>` adds or changes is named in the Caught by of a fresh proof that `<runner> --table` prints. A test written after its branch was proven, such as one a review round adds, is not: put that branch's break in a breaks file with the test's file in `tests`, and run `<runner> --recheck <that file>`, which breaks it even though it is proven. Its `caught` line names the test. A test that no break catches proves nothing: fix it or delete it.
+4. Once `--stale` ends with `0 stale`, the lines and branches of step 2 meet the Done line of "After a task's tests are green", and every test of step 3 is named, `<runner> --table <the PR's base commit>` prints the Break checks part of the PR description (`cadre:pr-description`), with this change's proofs only.
 
 Done when the table is printed after the last break.
 

@@ -15,8 +15,9 @@ module BreakCheck
   class Run
     # `partitions` are the ones this run claims; a caller that already
     # holds them (a replay of several profiles) passes none. `cold` runs
-    # every break with the profile's command, server or not.
-    def initialize(profile:, out: $stdout, children: Children.new(Dir.pwd), partitions: [profile.partition].compact, cold: false)
+    # every break with the profile's command, server or not. `recheck`
+    # runs every break, a fresh proof of its swap or not.
+    def initialize(profile:, out: $stdout, children: Children.new(Dir.pwd), partitions: [profile.partition].compact, cold: false, recheck: false)
       @out = out
       @root = Dir.pwd
       @workspace = Workspace.new(@root, out:)
@@ -25,6 +26,7 @@ module BreakCheck
       @profile = profile
       @workers = [TreeWorker.new(root: @root, executor: cold_executor(@root).start, workspace: @workspace)]
       @partitions = partitions
+      @recheck = recheck
       make_server = !cold && profile.server && ->(worker) { ServerExecutor.new(profile:, root: worker.root, children:) }
       @scheduler = Scheduler.new(profile:, workers: @workers, ledger: @ledger, out:,
         make_cold: ->(worker) { cold_executor(worker.root) }, make_server:)
@@ -52,7 +54,7 @@ module BreakCheck
     # Proven breaks print first, before any test runs; the rest go to the
     # scheduler. The outcomes come back in the breaks order.
     def outcomes(breaks)
-      skipped = @ledger.proofs(breaks).to_h { |brk, proof| [brk, proven(brk, proof)] }
+      skipped = @recheck ? {} : @ledger.proofs(breaks).to_h { |brk, proof| [brk, proven(brk, proof)] }
       ran = scheduled(breaks - skipped.keys).to_h { |outcome| [outcome.brk, outcome] }
       breaks.map { |brk| skipped.fetch(brk) { ran.fetch(brk) } }
     end
