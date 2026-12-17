@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.44.0", manifest["version"]
+    assert_equal "0.44.1", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -343,6 +343,14 @@ class SkillTest < Minitest::Test
      "a likely one in `docs/superpowers/specs/` once you ask and the person confirms it is this feature",
      "This step is done when you hold that spec.",
      "When there is none, or the spec the person names lacks either section, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one."].each { |text| assert_includes create_section, text }
+  end
+
+  def test_it_keeps_the_home_repo_the_launch_prompt_marks
+    ["`home_repo`: the repo the launch prompt's `Repos:` line marks `(home)`, or the one the person names as home.",
+     "When neither names one, leave it out: Cadre takes the first repo of the first milestone.",
+     "It must be one of the milestones' repos: when it is in none, ask the person which milestone changes it, or which repo is home."].each { |text| assert_includes create_section, text }
+    assert_includes create_section, "Play the project's home repo and every milestone back one last time"
+    assert_includes example, "\"home_repo\": \"shop-api\""
   end
 
   def test_it_writes_a_spec_and_draws_the_canvas_through_canvas_md
