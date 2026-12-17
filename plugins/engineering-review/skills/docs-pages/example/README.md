@@ -23,4 +23,4 @@ flowchart LR
   SlackDelivery -->|users.lookupByEmail, chat.postMessage| SlackAPI[Slack Web API]
 ```
 
-- An excerpt: the Notifications context, and every edge its two features have.
+- Notify me and Slack delivery hand a message to each other by inserting a job.

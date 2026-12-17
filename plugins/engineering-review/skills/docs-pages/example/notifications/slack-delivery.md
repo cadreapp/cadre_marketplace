@@ -62,9 +62,9 @@ stateDiagram-v2
 ```
 
 - Slack is usable while the row exists and `refused_at` is null.
-- A member's choice is `memberships.notify_by`: email, the default, or slack.
+- Each member's choice is email, the default, or Slack.
 - A Slack choice is kept while Slack is not usable, and applies again once it is.
-- A second refusal keeps the first time: the mark runs only while `refused_at` is null.
+- A second refusal keeps the time of the first.
 - Connecting, marking refused and disconnecting broadcast the id alone on `slack_connections:changed`.
 
 ## Interactions
@@ -75,7 +75,7 @@ stateDiagram-v2
 | out | email job with `"by" => "email"`, the fallback | Notify me | [Notify me](notify-me.md) |
 | in  | `ConnectSlack.run`, `disconnect_slack` | Setup page | `setup/setup-page.md` |
 | in  | `send_mine_by`, `my_delivery` | Project page | `projects/project-page.md` |
-| out | `slack_connections:changed` broadcast | Setup page, Project page | `setup/setup-page.md` |
+| out | `slack_connections:changed` broadcast | Setup page, Project page | `setup/setup-page.md`, `projects/project-page.md` |
 | out | `users.lookupByEmail`, `chat.postMessage` | Slack Web API | — |
 
 ## Errors

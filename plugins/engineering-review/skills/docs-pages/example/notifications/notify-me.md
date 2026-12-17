@@ -50,14 +50,14 @@ erDiagram
     uuid id PK
     uuid organization_id FK
     uuid membership_id FK "indexed for the cascade"
-    uuid milestone_id FK "unique per membership; null for a project"
-    uuid project_id FK "unique per membership; null for a milestone"
+    uuid milestone_id FK "upsert key with membership_id; check: exactly one of milestone_id, project_id"
+    uuid project_id FK "upsert key with membership_id"
     utc_datetime_usec inserted_at "purged after six months"
   }
 ```
 
-- A row follows one milestone or one project: a check constraint holds exactly one.
-- Following twice keeps one row: an upsert on the unique index.
+- A row follows exactly one milestone or one project.
+- Following twice keeps one row.
 - A daily purge deletes the rows of archived targets and rows over six months old.
 - A member reads and deletes only their own rows.
 

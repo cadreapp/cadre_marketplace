@@ -21,13 +21,14 @@ Its parts, in this order:
 | Summary | one `>` sentence: who does what, and what they get | ≤ 25 words |
 | At a glance | right under the summary, a table of the feature's cases, when it has more than one | one row per case |
 | `## How it works` | a `sequenceDiagram`; a `flowchart` where the path branches | one diagram per flow |
-| `## Data` | an `erDiagram`; a `stateDiagram-v2` per lifecycle field | one diagram per table group or field |
+| `## Data` | an `erDiagram`; a `stateDiagram-v2` per lifecycle field | one `erDiagram`; one state diagram per lifecycle field |
 | `## Interactions` | a table: direction, what, counterpart, page link | one row per edge |
 | `## Errors` | a table: error, when, what is written | one row per error |
 | `## Entry points` | a list: entry point — path | one line each |
 
 - Each section opens on its diagram or table, and its captions follow it.
-- The `##` headings are exactly these five, in this order, each kept when it has something to show. A section with nothing to show is left out.
+- The `##` headings are exactly these five, in this order. A section with nothing to show is left out.
+- A case is one way someone uses the feature, such as following a milestone or following a project. Its outcomes go in How it works and Errors.
 - A flow across more than one module, a data model and a state each get their diagram. A pure function, with no flow across modules, no data and no state, is a summary, its captions and its Entry points.
 - The page's line on the map is written in `docs/README.md` itself, in the same change.
 
@@ -50,8 +51,8 @@ Two captions under the sequence diagram of a feature that sends one message per 
 
 A page is ≤ 150 lines, diagrams included.
 
-- A feature with more rules than its captions hold is two features: split it into two pages, each with its own summary and its own line on the map, each linking the other in Interactions.
-- Code-level detail (indexes, check constraints, column types) goes in the `erDiagram` annotations or in the code's contract docs.
+- A feature with more rules than its captions hold is split into as many pages as it needs, each with its own summary and its own line on the map, each linking the others it shares an edge with in Interactions.
+- Code-level detail (indexes, check constraints, column types) goes in the `erDiagram` annotations or in the code's contract docs. The caption keeps the guarantee that detail gives: "Following twice keeps one row."
 
 ## The map
 
@@ -65,7 +66,7 @@ A change that edits only the map is held to the map's shape.
 
 ## An edited page
 
-A change that edits a page leaves the whole page in the contract, the lines it did not touch included, split in two when it outgrows the budget.
+A change that edits a page leaves the whole page in the contract, the lines it did not touch included, split into as many pages as it needs, each on the map, when it outgrows the budget.
 
 ## Done
 
@@ -75,7 +76,8 @@ A page is done when:
 - [ ] the summary is one `>` sentence of ≤ 25 words;
 - [ ] every other line of text, Entry points aside, is a caption within its limits: one fact, ≤ 20 words, at most 5 per section;
 - [ ] the page is ≤ 150 lines;
-- [ ] each Interactions row is an edge on the map, labelled with the same mechanism, and each of the feature's edges on the map is a row.
+- [ ] each Interactions row is an edge on the map, labelled with the same mechanism, and each of the feature's edges on the map is a row;
+- [ ] when the change edits the map: its summary is one `>` sentence of ≤ 25 words, each feature has one line (its link and ≤ 12 words), and every edge between features is on its flowchart, labelled with its mechanism.
 
 ## Example
 
