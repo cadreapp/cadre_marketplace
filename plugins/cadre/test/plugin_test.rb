@@ -1824,7 +1824,9 @@ class WritingPlansTest < Minitest::Test
 
   def test_the_plan_has_a_docs_task_when_the_repo_has_a_docs_page
     ["a page under `docs/` other than `docs/superpowers/` and `docs/plans/`", "each page and map edge", "`engineering-review:docs-pages`",
-     "when that skill is among your available skills", "the page checked", "A repo with no such page has no docs task."].each { |text| assert_includes docs_task_rule, text }
+     "when that skill is among your available skills", "the page checked", "A repo with no such page has no docs task.",
+     "otherwise to the repo's own docs convention, and you tell the person the skill is missing", "listed among its skills",
+     "and why, for the description's Docs line", "the plan's last task before the final review is a docs task"].each { |text| assert_includes docs_task_rule, text }
     assert_operator run_section.index("**Skills per task.**"), :<, run_section.index("**The docs task.**")
     assert_operator run_section.index("**The docs task.**"), :<, run_section.index("**The final review.**")
   end
