@@ -3,16 +3,16 @@ require_relative "executor"
 
 module BreakCheck
   # Drives its workers through the breaks, chunk by chunk: the chunk's green
-  # baseline, each break, and on a server the chunk's closing green run.
-  # Only a server's caught is kept, once that closing run vouches for it.
-  # Its first NOT CAUGHT and first doesn't compile rerun cold once the
-  # servers are gone, as spot checks: the others stand when those agree,
-  # and rerun cold too when one doesn't. A server lost mid-chunk is
-  # replaced, and the chunk goes on; one
-  # that won't start, or dies twice in a row, leaves its worker cold for
-  # the rest of the run. A cold answer is no death: it can't apply a run
-  # faithfully, so what it touched reruns cold; nor is a server's red or
-  # timed-out baseline, whose chunk reruns cold for its cold baseline to
+  # baseline, then each break; then, on a server, one closing green run
+  # over the test files of every caught it holds. Only a server's caught is
+  # kept, once that closing run vouches for it. Its first NOT CAUGHT and
+  # first doesn't compile rerun cold once the servers are gone, as spot
+  # checks: the others stand when those agree, and rerun cold too when one
+  # doesn't. A server lost mid-chunk is replaced, and the chunk goes on;
+  # one that won't start, or dies twice in a row, leaves its worker cold
+  # for the rest of the run. A cold answer is no death: it can't apply a
+  # run faithfully, so what it touched reruns cold; nor is a server's red
+  # or timed-out baseline, whose chunk reruns cold for its cold baseline to
   # judge.
   class Scheduler
     # A server's verdicts that stand once a cold rerun of the first of
@@ -55,6 +55,8 @@ module BreakCheck
     def call(breaks)
       @outcomes = {}
       @cold_queue = []
+      # The server's caught breaks, as Proofs, until its closing run.
+      @held = []
       # The spot checks' breaks, each with the server's verdict on it, and
       # the server's verdicts that stand once those agree.
       @spot_checks = {}
@@ -64,6 +66,7 @@ module BreakCheck
       @worker.replace_executor(@make_server.call(@worker)) if @make_server
       # One worker: one chunk per set of tests.
       Scheduler.chunks(breaks, 1).each { run_chunk(_1) }
+      close_held
       run_cold_queue
       breaks.map { @outcomes.fetch(_1) }
     end
@@ -97,44 +100,52 @@ module BreakCheck
       end
     end
 
-    # A server lost mid-chunk is replaced: the break it died in and the
-    # chunk's held proofs go to the cold queue, and the breaks not yet run
-    # go on after a fresh baseline.
+    # A server lost mid-chunk is replaced: the break it died in and every
+    # held proof go to the cold queue, and the breaks not yet run go on
+    # after a fresh baseline.
     def server_chunk(chunk)
       tests = chunk.first.tests
       baseline = @worker.run(tests, changed: [])
       return server_died([], chunk) if baseline.status == :died
       # The server stays for the later chunks.
       return @cold_queue.concat(chunk) if baseline.status == :cold
-      # A red or timed-out baseline on a server is no verdict on the tests:
-      # the chunk's cold baseline gives it. No death: the server answered.
-      return replace_server(chunk, []) unless baseline.passed?
+      return red_baseline(chunk) unless baseline.passed?
       # Every request on this server comes after this green one.
       @deaths = 0
-      held = []
       chunk.each_with_index do |brk, index|
         outcome = swapped_verdict(brk)
         rest = chunk.drop(index + 1)
-        return server_died([*breaks_of(held), brk], rest) if outcome == :died
+        return server_died([brk], rest) if outcome == :died
 
-        judge(brk, outcome, held)
+        judge(brk, outcome)
         # A request that timed out stopped its server.
-        return replace_server(breaks_of(held), rest) unless @worker.executor.alive?
+        return replace_server([], rest) unless @worker.executor.alive?
       end
-      close_chunk(tests, held)
     end
 
-    # A server's caught goes to `held`, its Proof kept only once the
-    # chunk's closing run passes; its cold reruns cold; its not caught and
-    # doesn't compile wait on their spot check; every other verdict is
-    # final.
-    def judge(brk, outcome, held)
+    # A red or timed-out baseline on a server is no verdict on the tests:
+    # the chunk's cold baseline gives it. No death: the server answered.
+    # A red one may be a held break's leak, though: while the server
+    # lives, the closing run tells, and the server that replaces a leaky
+    # one runs the chunk again.
+    def red_baseline(chunk)
+      server = @worker.executor
+      close_held if server.alive?
+      return run_chunk(chunk) unless @worker.executor.equal?(server)
+
+      replace_server(chunk, [])
+    end
+
+    # A server's caught is held, its Proof kept only once the closing run
+    # passes; its cold reruns cold; its not caught and doesn't compile
+    # wait on their spot check; every other verdict is final.
+    def judge(brk, outcome)
       if outcome == :cold
         @cold_queue << brk
       elsif SPOT_CHECKED.include?(outcome.result)
         spot_check_or_stand(outcome)
       elsif outcome.result == :caught
-        held << proof(brk, outcome)
+        @held << proof(brk, outcome)
       else
         final(outcome)
       end
@@ -168,21 +179,21 @@ module BreakCheck
 
     def run_cold(breaks) = Scheduler.chunks(breaks, 1).each { run_chunk(_1) }
 
-    # A server's held proofs are kept only once a green run after them
-    # passes: a red one means a break's state leaked into the server, and a
-    # cold one can't vouch that it is back where it started. With nothing
-    # held there is nothing to vouch for: the next chunk's baseline still
-    # runs before its breaks.
-    def close_chunk(tests, held)
-      return if held.empty?
+    # A server's held proofs are kept only once a green run of every test
+    # file they name passes after them: a red one means a break's state
+    # leaked into the server, and a cold one can't vouch that it is back
+    # where it started. With nothing held there is nothing to vouch for.
+    def close_held
+      return if @held.empty?
 
-      closing = @worker.run(tests, changed: [])
+      closing = @worker.run(@held.flat_map { _1.outcome.brk.tests }.uniq, changed: [])
       if closing.passed?
-        held.each { keep(_1) }
+        @held.each { keep(_1) }
+        @held = []
       elsif closing.status == :died
-        server_died(breaks_of(held), [])
+        server_died([], [])
       else
-        replace_server(breaks_of(held), [])
+        replace_server([], [])
       end
     end
 
@@ -191,11 +202,13 @@ module BreakCheck
       replace_server(breaks, rest)
     end
 
-    # `breaks` go to the cold queue. The server is replaced by one that
-    # starts when the worker runs again, or after DEATHS_IN_A_ROW by cold
-    # runs; then `rest`, the chunk's breaks not yet run, go on.
+    # The held proofs, which only this server's closing run could vouch
+    # for, and `breaks` go to the cold queue. The server is replaced by one
+    # that starts when the worker runs again, or after DEATHS_IN_A_ROW by
+    # cold runs; then `rest`, the chunk's breaks not yet run, go on.
     def replace_server(breaks, rest)
-      @cold_queue.concat(breaks)
+      @cold_queue.concat(breaks_of(@held), breaks)
+      @held = []
       if @deaths >= DEATHS_IN_A_ROW
         go_cold
       else

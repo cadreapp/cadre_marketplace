@@ -74,7 +74,7 @@ A breaks file is a JSON array, one object per branch:
 
 ## Results
 
-A run prints one line per break once its verdict is final: the `proven` ones first, before any test runs, then chunk by chunk (the breaks that share one set of test files), a server's `caught` once its chunk's closing green run passes, what the server hands back to cold runs at the end, and then its other `NOT CAUGHT` and `doesn't compile`, which stand once a cold rerun of the first of each agrees. Then a summary line (`<n> caught, <n> not caught, <n> doesn't compile, <n> inconclusive`), one per profile on a replay:
+A run prints one line per break once its verdict is final: the `proven` ones first, before any test runs, then chunk by chunk (the breaks that share one set of test files), a server's `caught` once its closing green run passes after its last chunk, what the server hands back to cold runs at the end, and then its other `NOT CAUGHT` and `doesn't compile`, which stand once a cold rerun of the first of each agrees. Then a summary line (`<n> caught, <n> not caught, <n> doesn't compile, <n> inconclusive`), one per profile on a replay:
 
 | Line | Means | Do |
 |---|---|---|

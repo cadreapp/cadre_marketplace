@@ -115,6 +115,7 @@ loop do
   id, tests, changed = request.values_at("id", "tests", "changed")
   # Each request, a break's or a green run's, in the order it came.
   File.write(".server_requests", changed.any? ? "break\n" : "green\n", mode: "a")
+  File.write(".server_tests", "#{tests.join(",")}\n", mode: "a")
   broke ||= changed.any?
   # Dies at the first green run after a break, and leaves every server
   # after it exiting right after ready.
@@ -122,12 +123,14 @@ loop do
     File.write(".server_mode", "exit_after_ready")
     exit 4
   end
-  # Answers cold at the first green run after a break, and leaves the next
-  # server exiting right after ready, once.
-  if start == "cold_closing" && broke && changed.empty?
-    File.write(".server_mode", "exit_after_ready_once")
-    start = "normal"
-    next done(id, "cold")
+  # Answers a green run of more than one test file after a break, a
+  # closing run over several sets, cold, or dies in it and leaves every
+  # server after it exiting right after ready.
+  union = broke && changed.empty? && tests.size > 1
+  next done(id, "cold") if start == "cold_union" && union
+  if start == "dies_union" && union
+    File.write(".server_mode", "exit_after_ready")
+    exit 4
   end
   # Never answers a spoof request that names changed files.
   next if start == "changed_unanswered" && changed.any? && tests.any? { _1.include?("spoof") }
