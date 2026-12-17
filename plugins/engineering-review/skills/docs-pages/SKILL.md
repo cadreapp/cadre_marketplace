@@ -49,7 +49,7 @@ Two captions under the sequence diagram of a feature that sends one message per 
 
 ## Budget and splitting
 
-A page is ≤ 150 lines, diagrams included.
+A page other than the map is ≤ 150 lines, diagrams included.
 
 - A feature with more rules than its captions hold is split into as many pages as it needs, each with its own summary and its own line on the map, each linking the others it shares an edge with in Interactions.
 - Code-level detail (indexes, check constraints, column types) goes in the `erDiagram` annotations or in the code's contract docs. The caption keeps the guarantee that detail gives: "Following twice keeps one row."
@@ -62,11 +62,11 @@ A page is ≤ 150 lines, diagrams included.
 - One `##` per context, with one line per feature: the link to its page, a dash, and ≤ 12 words.
 - `## How they connect`: one `flowchart` holding every edge between features, each edge labelled with its mechanism (the call, job, event or broadcast that carries it).
 
-A change that edits only the map is held to the map's shape.
+The map is an index: it is never split, and nearly every change edits it. A change keeps these limits on each line and edge it adds or edits on the map.
 
 ## An edited page
 
-A change that edits a page leaves the whole page in the contract, the lines it did not touch included, split into as many pages as it needs, each on the map, when it outgrows the budget.
+A change that edits a page other than the map leaves the whole page in the contract, the lines it did not touch included, split into as many pages as it needs, each on the map, when it outgrows the budget.
 
 ## Done
 
@@ -75,9 +75,9 @@ A page is done when:
 - [ ] every flow across modules, every data model and every state has its diagram;
 - [ ] the summary is one `>` sentence of ≤ 25 words;
 - [ ] every other line of text, Entry points aside, is a caption within its limits: one fact, ≤ 20 words, at most 5 per section;
-- [ ] the page is ≤ 150 lines;
+- [ ] a page other than the map is ≤ 150 lines;
 - [ ] each Interactions row is an edge on the map, labelled with the same mechanism, and each of the feature's edges on the map is a row;
-- [ ] when the change edits the map: its summary is one `>` sentence of ≤ 25 words, each feature has one line (its link and ≤ 12 words), and every edge between features is on its flowchart, labelled with its mechanism.
+- [ ] on the map, each line and edge the change adds or edits keeps the map's limits: a summary of one `>` sentence of ≤ 25 words, a feature line of its link and ≤ 12 words, an edge on the flowchart labelled with its mechanism.
 
 ## Example
 
