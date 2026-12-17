@@ -184,17 +184,21 @@ class RestoreTest < Minitest::Test
     end
   end
 
-  # The request's beams sit first on the code path only while its tests
-  # run: the next request's compile sees the path a cold compile sees.
+  # The request's beams sit first on the code path while it compiles and
+  # while its tests run, and go with it: the next request's compile reads
+  # no beam an earlier request compiled.
   def test_the_next_compile_has_no_request_ebin_on_its_code_path
     probe = "lib/break_fixture/path_probe.ex"
     fresh_copy do |root|
       compile(root) do
         File.write(File.join(root, probe), <<~EX)
           defmodule BreakFixture.PathProbe do
-            @paths Enum.map(:code.get_path(), &to_string/1)
+            @beams for path <- :code.get_path(),
+                       String.ends_with?(to_string(path), "request_ebin"),
+                       beam <- File.ls!(path),
+                       do: beam
 
-            def paths, do: @paths
+            def beams, do: @beams
           end
         EX
         File.write(File.join(root, "test/path_probe_test.exs"), <<~EXS)
@@ -202,35 +206,37 @@ class RestoreTest < Minitest::Test
             use ExUnit.Case, async: true
 
             test "prints the code path at compile time" do
-              IO.puts("compile path: " <> JSON.encode!(BreakFixture.PathProbe.paths()))
+              IO.puts("request beams at compile: " <> JSON.encode!(BreakFixture.PathProbe.beams()))
             end
           end
         EXS
       end
       worker = server(root)
       verdict(worker, fixture_break("add adds one", file: "breaks.json"), "exunit")
-      brk = BreakCheck::Break.new(name: "probe again", file: probe, from: "def paths, do: @paths",
-        to: "def paths, do: @paths ++ []", tests: ["test/path_probe_test.exs"])
+      brk = BreakCheck::Break.new(name: "probe again", file: probe, from: "def beams, do: @beams",
+        to: "def beams, do: @beams ++ []", tests: ["test/path_probe_test.exs"])
 
       run = broken_run(worker, brk)
 
       assert_equal :passed, run.status, run.output
-      paths = JSON.parse(run.output[/^compile path: (.+)$/, 1])
-      assert_empty paths.grep(/request_ebin/), paths.join("\n")
+      assert_equal [], JSON.parse(run.output[/^request beams at compile: (.+)$/, 1]), run.output
     end
   end
 
-  # A compile that fails on a warning under the flag runs no test, so only
-  # the compile takes off the code path the request's beams its check read.
+  # A compile that fails on a warning under the flag runs no test: its
+  # beams go all the same, so the next request's compile reads none.
   def test_a_compile_that_fails_on_warnings_leaves_no_request_ebin_on_the_path
     probe = "lib/break_fixture/path_probe.ex"
     fresh_copy do |root|
       compile(root) do
         File.write(File.join(root, probe), <<~EX)
           defmodule BreakFixture.PathProbe do
-            @paths Enum.map(:code.get_path(), &to_string/1)
+            @beams for path <- :code.get_path(),
+                       String.ends_with?(to_string(path), "request_ebin"),
+                       beam <- File.ls!(path),
+                       do: beam
 
-            def paths, do: @paths
+            def beams, do: @beams
           end
         EX
         File.write(File.join(root, "test/path_probe_test.exs"), <<~EXS)
@@ -238,22 +244,21 @@ class RestoreTest < Minitest::Test
             use ExUnit.Case, async: true
 
             test "prints the code path at compile time" do
-              IO.puts("compile path: " <> JSON.encode!(BreakFixture.PathProbe.paths()))
+              IO.puts("request beams at compile: " <> JSON.encode!(BreakFixture.PathProbe.beams()))
             end
           end
         EXS
       end
       worker = server(root, profile: "exunit_strict")
       warned = verdict(worker, fixture_break("double drops m", file: "strict_breaks.json"), "exunit_strict")
-      brk = BreakCheck::Break.new(name: "probe again", file: probe, from: "def paths, do: @paths",
-        to: "def paths, do: @paths ++ []", tests: ["test/path_probe_test.exs"])
+      brk = BreakCheck::Break.new(name: "probe again", file: probe, from: "def beams, do: @beams",
+        to: "def beams, do: @beams ++ []", tests: ["test/path_probe_test.exs"])
 
       run = broken_run(worker, brk)
 
       assert_equal :doesnt_compile, warned.result, warned.reason
       assert_equal :passed, run.status, run.output
-      paths = JSON.parse(run.output[/^compile path: (.+)$/, 1])
-      assert_empty paths.grep(/request_ebin/), paths.join("\n")
+      assert_equal [], JSON.parse(run.output[/^request beams at compile: (.+)$/, 1]), run.output
     end
   end
 

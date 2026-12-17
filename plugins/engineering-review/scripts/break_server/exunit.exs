@@ -1299,13 +1299,14 @@ defmodule BreakServer do
   # One app's compile, as mix's: every app's shadow ebin takes the real
   # one's place on the code path and the modules of each cycle's files are
   # unloaded, so a file that needs one of them waits in the compiler for
-  # its new definition, as under mix, which deletes their beams. After the
-  # first cycle come mix's export cycles (`each_cycle/2`). The last cycle
-  # puts the real ebins back before the re-check, with the beams this
-  # request compiled first on the code path: its type check reads the
-  # signatures of the modules this compile didn't compile from their beams
+  # its new definition, as under mix, which deletes their beams. The beams
+  # this request compiled come first on the code path throughout, as mix's
+  # ebins hold the beams its compile wrote: the type check reads the
+  # signatures of the modules a compile didn't compile from their beams
   # (module/parallel_checker.ex lines 426-443), those an earlier app's
-  # compile wrote included, as mix's of the earlier app wrote them.
+  # compile wrote included. After the first cycle come mix's export cycles
+  # (`each_cycle/2`). The last cycle puts the real ebins back before the
+  # re-check.
   # `{:ok, warnings}`, the compile's and the re-check's; :error once a file
   # fails; :stopped when a cycle stopped the compile.
   defp compile_cycles(files, %{start: start, app: app} = run) do
@@ -1322,6 +1323,7 @@ defmodule BreakServer do
 
     try do
       switch_ebins(start.ebins, :shadow)
+      true = :code.add_patha(String.to_charlist(BreakServer.Shadow.request_ebin()), :nocache)
 
       with :ok <- first_cycle(files, run) do
         case Kernel.ParallelCompiler.compile(BreakServer.Apps.in_app(files, app), options) do
@@ -1395,7 +1397,6 @@ defmodule BreakServer do
 
   defp next_cycle([], %{start: start} = run) do
     switch_ebins(start.ebins, :real)
-    true = :code.add_patha(String.to_charlist(BreakServer.Shadow.request_ebin()), :nocache)
     {:runtime, recheck_paths(run), []}
   end
 

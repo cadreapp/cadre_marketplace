@@ -17,5 +17,14 @@
       "apps/break_core/test/word_test.exs",
       "apps/break_web/test/checkout_test.exs"
     ]
+  },
+  {
+    "name": "currency becomes a number",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "def currency, do: \"EUR\"",
+    "to": "def currency, do: 1",
+    "tests": [
+      "apps/break_admin/test/banner_test.exs"
+    ]
   }
 ]

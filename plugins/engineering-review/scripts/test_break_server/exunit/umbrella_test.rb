@@ -23,7 +23,8 @@ class UmbrellaTest < Minitest::Test
     },
     ["strict_breaks.json", "exunit_strict"] => {
       "total renamed" => [:doesnt_compile, []],
-      "total adds one, strictly" => [:caught, ["test bill adds the tax (BreakWeb.CheckoutTest)"]]
+      "total adds one, strictly" => [:caught, ["test bill adds the tax (BreakWeb.CheckoutTest)"]],
+      "currency becomes a number" => [:doesnt_compile, []]
     }
   }.freeze
 
