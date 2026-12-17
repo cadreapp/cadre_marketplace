@@ -19,14 +19,22 @@ sequenceDiagram
   L->>DB: debit the source if it holds enough
   L->>DB: credit the destination
   L-->>C: {:ok, :transferred}
+```
+
+- Both accounts are locked in id order before either balance changes.
+- The source is debited only if it holds enough.
+
+```mermaid
+sequenceDiagram
+  participant C as caller
+  participant L as App.Ledger
+  participant DB as PostgreSQL
   C->>L: record_entry(statement_id, amount_cents)
   L->>DB: insert the entry
   L->>DB: add one to the statement's entry_count
   L-->>C: {:ok, entry}
 ```
 
-- Both accounts are locked in id order before either balance changes.
-- The source is debited only if it holds enough.
 - An entry and its statement's `entry_count` change in one transaction.
 
 ## Data
