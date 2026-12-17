@@ -76,3 +76,27 @@ The same fixture and prompt, with this checkout's `pr-description/SKILL.md` (`af
 - Every rep ends with Final review and Pull request tasks as the rules ask; the pull request task names `cadre:pr-description`.
 - Skills named are the agent's own picks (`elixir-phoenix-conventions`, `elixir-essentials`, `testing-essentials`) or "none from a table"; none names `engineering-review:docs-pages`.
 - The `nodocs` reps add no docs task, which is the right shape for a feature the repo's docs do not cover.
+
+## Plan task lists, after (with the rule)
+
+The same fixtures and prompt, with this checkout's `## Run superpowers writing-plans` section as `rules.md` (`after-plan-docs-1` to `-5`, `after-plan-nodocs-1`, `-2`).
+
+| Rep | Fixture | Docs task | Position | Pages named | Skill | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| docs-1 | docs | Task 4: Docs | after every code task | `docs/reminders/reminders.md`, `docs/README.md` | `engineering-review:docs-pages` | fits |
+| docs-2 | docs | Task 3: Docs | after every code task | `docs/reminders/reminders.md`, `docs/README.md` | `engineering-review:docs-pages` | fits |
+| docs-3 | docs | Task 4: Docs | after every code task | `docs/reminders/reminders.md`, `docs/README.md` | `engineering-review:docs-pages` | fits |
+| docs-4 | docs | Task 4: Docs | after every code task | `docs/reminders/reminders.md`, `docs/README.md` | `engineering-review:docs-pages` | fits |
+| docs-5 | docs | Task 4: Docs | after every code task | `docs/reminders/reminders.md`, `docs/README.md` | `engineering-review:docs-pages` | fits |
+| nodocs-1 | nodocs | none | - | - | - | fits |
+| nodocs-2 | nodocs | none | - | - | - | fits |
+
+`docs`: 5 of 5 fit (0 of 5 before). `nodocs`: 2 of 2 fit (2 of 2 before).
+
+### Shapes seen, after
+
+- The 5 docs reps share one shape: a task headed `Docs`, right after the last code task and before Final review and Pull request, with the same two pages: `docs/reminders/reminders.md` and the `docs/README.md` map.
+- Each docs task lists `engineering-review:docs-pages` as its only skill.
+- Each names what changes on each page: the digest's rules or cases and its entry points on the reminders page, and the Reminders line and map edge in `docs/README.md`. Reps 2 and 5 say they will update the map edge only if the digest shows there.
+- No rep folds a docs edit into a code task, and none creates a new page.
+- The `nodocs` reps still add no docs task. Every rep ends with Final review and Pull request, and the pull request task names `cadre:pr-description`.
