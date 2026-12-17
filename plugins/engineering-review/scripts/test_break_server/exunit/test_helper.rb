@@ -18,6 +18,7 @@ module ExunitHelper
   FIXTURE = File.expand_path("../fixtures/exunit", __dir__)
   MIMIC_FIXTURE = File.expand_path("../fixtures/exunit_mimic", __dir__)
   UMBRELLA = File.expand_path("../fixtures/exunit_umbrella", __dir__)
+  SKIP_FIXTURE = File.expand_path("../fixtures/exunit_skip", __dir__)
   SERVER = File.expand_path("../../break_server/exunit.exs", __dir__)
 
   ELIXIR_REQUIRED = "the ExUnit server's tests need Elixir 1.20: run them under " \
@@ -28,6 +29,13 @@ module ExunitHelper
 
   COPIES = []
   SHARED = {}
+
+  # Every BEAM the tests start, a cold run's, a server's or a copy's
+  # compile, leaves its idle schedulers asleep: spinning, as they do by
+  # default, they take the CPU from the others on a busy machine, which
+  # made the umbrella kit 82 s and 203 s beside twelve busy loops, against
+  # 48 s and 56 s without.
+  ENV["ERL_FLAGS"] = [ENV["ERL_FLAGS"], "+sbwt none +sbwtdcpu none +sbwtdio none"].compact.join(" ")
 
   # Runs `command` from `chdir` in its own process group, `stdin` written
   # and closed, and kills and reaps the group at `timeout` seconds, or once
@@ -144,10 +152,12 @@ module ExunitHelper
   RUNNER = File.expand_path("../../break_check.rb", __dir__)
   KIT = File.expand_path("../kit.rb", __dir__)
 
-  # The cap on a test's kit or runner runs, all of them together, under a
-  # test file's 60 s: a hang fails its test, not the break check that runs
-  # the file.
-  SCRIPT_TIMEOUT = 50
+  # The cap on a test's kit or runner runs, all of them together: a hang
+  # fails its test, not the break check that runs the file, whose profile
+  # gives a file 300 s. Sized from the umbrella kit beside twelve busy loops
+  # on twelve cores, 48 s and 56 s: one such test per file, with its two
+  # copies, stays within the 300 s.
+  SCRIPT_TIMEOUT = 90
 
   # This checkout's `script` (RUNNER or KIT) run from `root`, `env` over
   # this process's: its output and its Process::Status. It starts in a later

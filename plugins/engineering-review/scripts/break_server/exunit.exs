@@ -671,10 +671,243 @@ defmodule BreakServer.Mimic do
   end
 end
 
+defmodule BreakServer.CompileTrace do
+  @moduledoc false
+
+  # The writes a file's compile can read in another's without calling the
+  # module that wrote them.
+  @shared_state_writes [{:persistent_term, :put, 2}, {:application, :set_env, :_}]
+  @shared_state_writers for {module, function, _arity} <- @shared_state_writes,
+                            do: {module, function}
+
+  @process_flags [:call, :arity, :procs, :set_on_spawn]
+
+  @doc """
+  Sets up the server's trace session, once: a breakpoint on the calls from
+  other modules to every function of `app_modules`, of every module loaded
+  later, such as one a request compiles or puts back, and of the writes
+  another file's compile can read without a call. A module's code runs
+  through such a call, or through a fun it made, which a compile gets from
+  such a call too, or from shared state. They stay for the server's life,
+  and cost an untraced process a few nanoseconds per call: `run/2` traces
+  only the processes of a compile. A session of its own, so a test's
+  `:dbg` leaves them alone.
+  """
+  def setup(app_modules) do
+    tables = %{
+      calls: :ets.new(:break_server_calls, [:set, :public]),
+      writes: :ets.new(:break_server_writes, [:set, :public]),
+      spawns: :ets.new(:break_server_spawns, [:set, :public])
+    }
+
+    tracer = spawn_link(fn -> trace_receiver(tables) end)
+    session = :trace.session_create(:break_server, tracer, [])
+    Enum.each(app_modules, &:trace.function(session, {&1, :_, :_}, true, [:global]))
+    :trace.function(session, :on_load, true, [:global])
+    Enum.each(@shared_state_writes, &:trace.function(session, &1, true, [:global]))
+
+    Map.merge(tables, %{
+      session: session,
+      tracer: tracer,
+      app_modules: MapSet.new(app_modules),
+      server: self()
+    })
+  end
+
+  @doc """
+  `fun`'s result, run with the calling process traced, and every process
+  it spawns. `ran/1` and `wrote_shared_state?/1` read what they called
+  until the next run.
+  """
+  def run(%{session: session} = trace, fun) do
+    Enum.each([trace.calls, trace.writes, trace.spawns], &:ets.delete_all_objects/1)
+    :trace.process(session, self(), true, @process_flags)
+
+    try do
+      fun.()
+    after
+      :trace.process(session, :all, false, @process_flags)
+      sync(trace)
+    end
+  end
+
+  @doc """
+  Whether a process the run traced has written `:persistent_term` or an
+  application's env so far.
+  """
+  def wrote_shared_state?(trace) do
+    sync(trace)
+    :ets.info(trace.writes, :size) > 0
+  end
+
+  @doc """
+  For each file the run compiled, by its absolute path, the modules the
+  processes of its compile called from other modules, the app's and those
+  loaded since the last `untrace_others/1`. Every traced process but the
+  server's own descends from it, and one the server spawned for a file is
+  that file's; the server's others, outside every file's compile, count
+  for none.
+  """
+  def ran(%{calls: calls, server: server} = trace) do
+    names = spawn_names(trace)
+    files = for {_child, {^server, file}} when is_binary(file) <- names, do: file
+
+    called =
+      Enum.group_by(
+        :ets.tab2list(calls),
+        fn {{pid, _module}} -> name(pid, names, server) end,
+        fn {{_pid, module}} -> module end
+      )
+
+    Map.new(files, &{&1, MapSet.new(Map.get(called, &1, []))})
+  end
+
+  @doc """
+  Takes the breakpoints off every module loaded since `setup/1` that isn't
+  one of the app's, such as a dependency a test loaded first or a test
+  module, so a later compile sends no message for their calls.
+  """
+  def untrace_others(%{session: session, app_modules: app_modules}) do
+    for {module, _file} <- :code.all_loaded(),
+        not MapSet.member?(app_modules, module),
+        :trace.info(session, {module, :module_info, 0}, :traced) == {:traced, :global},
+        do: :trace.function(session, {module, :_, :_}, false, [:global])
+
+    :ok
+  end
+
+  # Every trace message sent so far reached the receiver, which has stored
+  # it.
+  defp sync(%{tracer: tracer}) do
+    ref = :erlang.trace_delivered(:all)
+
+    receive do
+      {:trace_delivered, :all, ^ref} -> :ok
+    end
+
+    send(tracer, {:sync, self(), ref})
+
+    receive do
+      {^ref, :synced} -> :ok
+    end
+  end
+
+  defp spawn_names(%{spawns: spawns}),
+    do: Map.new(:ets.tab2list(spawns), fn {child, parent, file} -> {child, {parent, file}} end)
+
+  # A process the server spawned for a file is that file's; another, its
+  # parent's.
+  defp name(server, _names, server), do: :server
+
+  defp name(pid, names, server) do
+    case Map.fetch!(names, pid) do
+      {^server, file} when is_binary(file) -> file
+      {parent, _file} -> name(parent, names, server)
+    end
+  end
+
+  defp trace_receiver(tables) do
+    Process.flag(:priority, :high)
+    Process.flag(:message_queue_data, :off_heap)
+    receive_traces(tables)
+  end
+
+  defp receive_traces(tables) do
+    receive do
+      {:trace, pid, :call, {module, function, _arity}} ->
+        if {module, function} in @shared_state_writers,
+          do: :ets.insert(tables.writes, {pid}),
+          else: :ets.insert(tables.calls, {{pid, module}})
+
+      {:trace, parent, :spawn, child, mfa} ->
+        :ets.insert(tables.spawns, {child, parent, compiled_file(mfa)})
+
+      {:sync, from, ref} ->
+        send(from, {ref, :synced})
+
+      _other ->
+        :ok
+    end
+
+    receive_traces(tables)
+  end
+
+  # The parallel compiler spawns each file's process with a closure over
+  # the file's absolute path (kernel/parallel_compiler.ex, spawn_workers).
+  defp compiled_file({:erlang, :apply, [fun, []]}) when is_function(fun, 0) do
+    {:env, env} = :erlang.fun_info(fun, :env)
+    Enum.find(env, &(is_binary(&1) and Path.extname(&1) == ".ex"))
+  end
+
+  defp compiled_file(_mfa), do: nil
+end
+
+defmodule BreakServer.Recordings do
+  @moduledoc false
+
+  @doc """
+  The files of one app's `plan`, mix's first cycle, to compile, in its
+  order: the `touched` ones, then, to a fixed point, every file with no
+  recording, or whose recording names a module of `compiled`, those the
+  apps before it compiled, or of a file selected so far. A recording is
+  what a file's compile ran, by the file's path from the root.
+  """
+  def select(recordings, manifest, %{plan: plan, touched: touched, compiled: compiled}) do
+    context = %{recordings: recordings, manifest: manifest, plan: plan, compiled: compiled}
+    selected = grow(MapSet.new(touched), context)
+    Enum.filter(plan, &MapSet.member?(selected, &1))
+  end
+
+  defp grow(selected, context) do
+    changed =
+      Enum.into(
+        BreakServer.Plan.modules(context.manifest, Enum.to_list(selected)),
+        MapSet.new(context.compiled)
+      )
+
+    next =
+      for file <- context.plan,
+          compiles?(Map.get(context.recordings, file), changed),
+          into: selected,
+          do: file
+
+    if MapSet.size(next) == MapSet.size(selected), do: selected, else: grow(next, context)
+  end
+
+  defp compiles?(nil, _changed), do: true
+  defp compiles?(ran, changed), do: not MapSet.disjoint?(ran, changed)
+
+  @doc """
+  `recordings` with what each file of `compiled` ran (`ran`, by file) as
+  its recording when none of those modules is one of `changed`, whose code
+  this compile changed: the file compiled against the start's code. A file
+  that ran one loses its recording. A `touched` file compiled from a source
+  that may differ from the start's: it keeps its recording.
+  """
+  def learn(recordings, ran, %{compiled: compiled, touched: touched, changed: changed}) do
+    Enum.reduce(compiled -- touched, recordings, fn file, recordings ->
+      file_ran = Map.fetch!(ran, file)
+
+      if MapSet.disjoint?(file_ran, changed),
+        do: Map.put(recordings, file, file_ran),
+        else: Map.delete(recordings, file)
+    end)
+  end
+end
+
 defmodule BreakServer do
   @moduledoc false
 
-  alias BreakServer.{Manifest, Mimic, Plan, Processes, Restore, Telemetry}
+  alias BreakServer.{
+    CompileTrace,
+    Manifest,
+    Mimic,
+    Plan,
+    Processes,
+    Recordings,
+    Restore,
+    Telemetry
+  }
 
   # What `mix test` 1.20 requires test files with, under the project's own
   # `test_elixirc_options` (lib/mix/compilers/test.ex).
@@ -722,6 +955,8 @@ defmodule BreakServer do
   # Loads each app's test helper as `mix test` does, with no at-exit run,
   # and records what each request goes back to. An app is strict when
   # `warnings_as_errors`, the argument, or its own `elixirc_options` say so.
+  # Sets up the trace of what each file's compile runs, and the
+  # recordings it keeps between requests, none yet.
   defp start(apps, manifest, warnings_as_errors) do
     BreakServer.Shadow.prepare()
     ebins = Enum.map(apps, &ebins/1)
@@ -739,6 +974,8 @@ defmodule BreakServer do
 
     with {:ok, md5s} <- md5s(apps, manifest),
          {:ok, mimic} <- Mimic.start() do
+      {:ok, recordings} = Agent.start_link(fn -> %{} end)
+
       {:ok,
        %{
          root: File.cwd!(),
@@ -748,7 +985,9 @@ defmodule BreakServer do
          md5s: md5s,
          replaced: replaced(md5s),
          app_envs: loaded_app_envs(),
-         mimic: mimic
+         mimic: mimic,
+         trace: CompileTrace.setup(Map.keys(md5s)),
+         recordings: recordings
        }}
     end
   end
@@ -819,6 +1058,7 @@ defmodule BreakServer do
         status = answer(start, tests, changed)
         restore_app_envs(start.app_envs)
         Mimic.restore(start.mimic)
+        CompileTrace.untrace_others(start.trace)
         # A test's output without a final newline would swallow the done line.
         IO.write("\n")
         IO.puts("@@break-check done #{id} #{status}")
@@ -934,12 +1174,28 @@ defmodule BreakServer do
   end
 
   # One compile per app, in the apps' order, as mix compiles an umbrella's
-  # children, each knowing what the earlier ones compiled. `{:ok, warnings,
-  # files}`, the compile and re-check warnings of a strict app, which fail
-  # the request, and every cycle's files; :error once an app's compile
-  # fails, the compiler having printed its error: no later app compiles;
+  # children, each knowing what the earlier ones compiled, first skipping
+  # the files of mix's plan whose recordings say their compile would run
+  # nothing this request changes. When a skip can't be trusted
+  # (`skipped_unsafely?/2`), the request goes back to start and compiles
+  # mix's whole plan, as with no recording. `{:ok, warnings, files}`, the
+  # compile and re-check warnings of a strict app, which fail the request,
+  # and every cycle's files; :error once an app's compile fails, the
+  # compiler having printed its error: no later app compiles;
   # `{:cold, reason}` when a cycle stopped the compile.
-  defp compile_apps(touched, %{manifest: manifest} = start, before) do
+  defp compile_apps(touched, start, before) do
+    case compile_apps(touched, start, before, Agent.get(start.recordings, & &1)) do
+      :redo ->
+        put_back(start, before)
+        BreakServer.Shadow.drop_beams()
+        compile_apps(touched, start, before, %{})
+
+      outcome ->
+        outcome
+    end
+  end
+
+  defp compile_apps(touched, start, before, recordings) do
     {:ok, cycles} =
       Agent.start_link(fn ->
         %{
@@ -947,34 +1203,82 @@ defmodule BreakServer do
           stale_exports: MapSet.new(),
           export_cycle_modules: MapSet.new(),
           defined: %{},
+          skipped: [],
+          redo: false,
           cold: nil
         }
       end)
 
-    run = %{start: start, cycles: cycles, touched: touched, before: before}
+    run = %{
+      start: start,
+      cycles: cycles,
+      touched: touched,
+      before: before,
+      recordings: recordings
+    }
 
     try do
-      case Enum.reduce_while(start.apps, {:ok, []}, &compile_app(&1, &2, run)) do
-        {:ok, warnings} -> compiled_or_cold(Agent.get(cycles, & &1), manifest, warnings)
-        :error -> failed_or_cold(Agent.get(cycles, & &1))
-      end
+      start.trace
+      |> CompileTrace.run(fn ->
+        Enum.reduce_while(start.apps, {:ok, []}, &compile_app(&1, &2, run))
+      end)
+      |> compiled_apps(Agent.get(cycles, & &1), run)
     after
       Agent.stop(cycles)
     end
   end
 
+  defp compiled_apps(_outcome, %{redo: true}, _run), do: :redo
+
+  defp compiled_apps({:ok, warnings}, cycles, %{start: start} = run) do
+    learn(cycles, run)
+    compiled_or_cold(cycles, start.manifest, warnings)
+  end
+
+  defp compiled_apps(:error, cycles, _run), do: failed_or_cold(cycles)
+
+  # What the compile teaches (`Recordings.learn/3`), its files by their path
+  # from the root.
+  defp learn(%{compiled: compiled}, %{start: start, touched: touched}) do
+    files = MapSet.to_list(compiled)
+
+    ran =
+      Map.new(CompileTrace.ran(start.trace), fn {file, modules} ->
+        {Path.relative_to(file, start.root), modules}
+      end)
+
+    facts = %{compiled: files, touched: touched, changed: changed_modules(start, files)}
+    Agent.update(start.recordings, &Recordings.learn(&1, ran, facts))
+  end
+
+  # The modules of `files` whose code now differs from the start's.
+  defp changed_modules(%{manifest: manifest, md5s: md5s}, files) do
+    for module <- Plan.modules(manifest, files),
+        module.module_info(:md5) != Map.fetch!(md5s, module),
+        into: MapSet.new(),
+        do: module
+  end
+
   # The app's compile, from what the apps it depends on hand it
-  # (`Plan.carried/3`): its first cycle, then its export cycles, and the
-  # re-check of its modules that reference what changed. None when the
-  # request leaves it alone.
+  # (`Plan.carried/3`): its first cycle, mix's but for the files
+  # `Recordings.select/3` skips, then its export cycles, and the re-check
+  # of its modules that reference what changed and of the skipped files'
+  # modules. None when mix's plan and the re-check leave it alone.
   defp compile_app(app, {:ok, warnings}, %{start: %{manifest: manifest}} = run) do
     view = Plan.app_view(manifest, app.name)
-    carried = Plan.carried(manifest, app.deps, Agent.get(run.cycles, & &1))
+    cycles = Agent.get(run.cycles, & &1)
+    carried = Plan.carried(manifest, app.deps, cycles)
     changed = Enum.filter(run.touched, &Map.has_key?(view.sources, &1))
-    files = Plan.first_cycle(view, changed, carried)
+    plan = Plan.first_cycle(view, changed, carried)
+    compiled = Plan.modules(manifest, MapSet.to_list(cycles.compiled))
+
+    files =
+      Recordings.select(run.recordings, view, %{plan: plan, touched: changed, compiled: compiled})
+
+    Agent.update(run.cycles, &%{&1 | skipped: plan -- files})
     app_run = Map.merge(run, %{app: app, view: view, carried: carried})
 
-    if files == [] and rechecked(app_run) == [] do
+    if plan == [] and rechecked(app_run) == [] do
       {:cont, {:ok, warnings}}
     else
       case BreakServer.Apps.within(app, fn -> compile_cycles(files, app_run) end) do
@@ -995,13 +1299,14 @@ defmodule BreakServer do
   # One app's compile, as mix's: every app's shadow ebin takes the real
   # one's place on the code path and the modules of each cycle's files are
   # unloaded, so a file that needs one of them waits in the compiler for
-  # its new definition, as under mix, which deletes their beams. After the
-  # first cycle come mix's export cycles (`each_cycle/2`). The last cycle
-  # puts the real ebins back before the re-check, with the beams this
-  # request compiled first on the code path: its type check reads the
-  # signatures of the modules this compile didn't compile from their beams
+  # its new definition, as under mix, which deletes their beams. The beams
+  # this request compiled come first on the code path throughout, as mix's
+  # ebins hold the beams its compile wrote: the type check reads the
+  # signatures of the modules a compile didn't compile from their beams
   # (module/parallel_checker.ex lines 426-443), those an earlier app's
-  # compile wrote included, as mix's of the earlier app wrote them.
+  # compile wrote included. After the first cycle come mix's export cycles
+  # (`each_cycle/2`). The last cycle puts the real ebins back before the
+  # re-check.
   # `{:ok, warnings}`, the compile's and the re-check's; :error once a file
   # fails; :stopped when a cycle stopped the compile.
   defp compile_cycles(files, %{start: start, app: app} = run) do
@@ -1018,6 +1323,7 @@ defmodule BreakServer do
 
     try do
       switch_ebins(start.ebins, :shadow)
+      true = :code.add_patha(String.to_charlist(BreakServer.Shadow.request_ebin()), :nocache)
 
       with :ok <- first_cycle(files, run) do
         case Kernel.ParallelCompiler.compile(BreakServer.Apps.in_app(files, app), options) do
@@ -1054,22 +1360,43 @@ defmodule BreakServer do
   # files not compiled yet whose export references name a stale export
   # compile next, with their compile dependents. Once none is left, the
   # real ebins go back and the closing check runs. A stop puts the ebins
-  # back too, and checks nothing.
-  defp each_cycle(%{cycles: cycles, view: view} = run) do
+  # back too, and checks nothing, as does a skip made untrustworthy, which
+  # the request redoes whole.
+  defp each_cycle(%{cycles: cycles} = run) do
     case Agent.get(cycles, & &1) do
-      %{cold: nil, compiled: compiled, stale_exports: stale_exports} ->
-        view
-        |> Plan.export_cycle(compiled, stale_exports)
-        |> next_cycle(run)
+      %{cold: nil} = state ->
+        if skipped_unsafely?(state, run.start.trace),
+          do: redo(run),
+          else: export_cycle(state, run)
 
       %{cold: _reason} ->
         stop_compile(run.start)
     end
   end
 
+  defp export_cycle(%{compiled: compiled, stale_exports: stale_exports}, %{view: view} = run) do
+    view
+    |> Plan.export_cycle(compiled, stale_exports)
+    |> next_cycle(run)
+  end
+
+  defp redo(%{cycles: cycles, start: start}) do
+    Agent.update(cycles, &%{&1 | redo: true})
+    stop_compile(start)
+  end
+
+  # Whether the files the app's compile skips may compile otherwise than at
+  # the start, though their recordings name none of the modules it changed:
+  # a module compiled so far changed its exports, which a file can test
+  # without a call (`function_exported?/3`), or a file's compile wrote what
+  # another's can read without one. Never with none skipped.
+  defp skipped_unsafely?(%{skipped: []}, _trace), do: false
+
+  defp skipped_unsafely?(%{stale_exports: stale_exports}, trace),
+    do: MapSet.size(stale_exports) > 0 or CompileTrace.wrote_shared_state?(trace)
+
   defp next_cycle([], %{start: start} = run) do
     switch_ebins(start.ebins, :real)
-    true = :code.add_patha(String.to_charlist(BreakServer.Shadow.request_ebin()), :nocache)
     {:runtime, recheck_paths(run), []}
   end
 
@@ -1227,10 +1554,15 @@ defmodule BreakServer do
   defp rechecked(%{view: view, before: before}),
     do: Plan.checked_again(view, compiled_since(before))
 
-  # Each of them with the beam mix built in the app's ebin.
-  defp recheck_paths(%{start: %{ebins: ebins}, app: app} = run) do
+  # Each of them, and each module of a file the compile skipped, which mix's
+  # compile would have checked against what this one changed, with the beam
+  # mix built in the app's ebin.
+  defp recheck_paths(%{start: %{ebins: ebins, manifest: manifest}, app: app} = run) do
     %{real: real} = Enum.find(ebins, &(&1.app == app.name))
-    for module <- rechecked(run), do: {module, Path.join(real, "#{module}.beam")}
+    skipped = Plan.modules(manifest, Agent.get(run.cycles, & &1.skipped))
+
+    for module <- Enum.uniq(rechecked(run) ++ skipped),
+        do: {module, Path.join(real, "#{module}.beam")}
   end
 
   # What this request compiled: the modules new or changed in memory since

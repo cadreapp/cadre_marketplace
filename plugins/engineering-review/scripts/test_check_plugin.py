@@ -2233,7 +2233,7 @@ class BreakCheckTest(unittest.TestCase):
                      "a module set unlike mix's", "defines other modules than mix built", "defines a protocol`", "A protocol implementation is served",
                      "an export change two levels deep", "changed its exports in an export cycle`", "was not loaded from its beam at start`",
                      "a module that asks mix to recompile it", "asks mix to recompile it`", "a file that defines no module compiles only when it changed itself",
-                     "It recompiles what mix would", "with the `infer_signatures` mix compiled with", "one compile that waits as mix's does", "a shadow `ebin`",
+                     "It plans what mix would recompile", "with the `infer_signatures` mix compiled with", "one compile that waits as mix's does", "a shadow `ebin`",
                      "mix's deadlock error", "the export and runtime dependents mix checks again", "every module of the app's `ebin` at start",
                      "an app process is gone during the compile", "died during the compile`", "did not answer which_children`",
                      "a telemetry handler is detached during the compile", "detached during the compile`", "only when the app has started `:telemetry`",
@@ -2241,16 +2241,23 @@ class BreakCheckTest(unittest.TestCase):
                      "Mimic copied <Module> at start`", "has no coordinator this server can put back`", "Mimic 2.4", "the modules the test helper marked to copy",
                      "`:code.get_object_code/1`", "the beams the request compiled",
                      "From an umbrella's root", "in its own project and folder", "starts every app", "outside every app's folder", "fails that app's warnings only", "a folder only its user can open",
-                     "one compile per app", "the beams earlier apps compiled"):
+                     "one compile per app", "the beams earlier apps compiled",
+                     "It then skips, of each app's first cycle, the files whose compile it has seen run nothing the request changes",
+                     "in a trace session of its own", "A file's **recording** is the app modules its compile called",
+                     "never from a file the request changed", "or whose recording names a module the request compiled",
+                     "Each module of a skipped file is checked again from its beam", "compiles all of mix's plan when",
+                     "`function_exported?/3`", "an application's env, which another file's compile can read without one",
+                     "reading an ETS table or a file another file's compile wrote", "a process it didn't spawn",
+                     "a `doesn't compile` the runner reruns cold", "A file it skips prints nothing of its compile"):
             self.assertIn(text, server)
         self.assertNotIn("fails a request on any app's warning", server)
         self.assertNotIn("Mimic's record of the modules it copied", server)
         for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile", "a module set unlike mix's",
                      "a module that asks mix to recompile it", "a file defining no module compiled only when it changed", "a module asking mix to recompile it answered `cold`",
-                     "`scripts/test_break_server/fixtures/exunit_mimic/`", "`scripts/test_break_server/fixtures/exunit_umbrella/`", "only to a compile in a later second"):
+                     "`scripts/test_break_server/fixtures/exunit_mimic/`", "`scripts/test_break_server/fixtures/exunit_umbrella/`", "`scripts/test_break_server/fixtures/exunit_skip/`", "only to a compile in a later second"):
             self.assertIn(text, contract)
         for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "export_cycle", "processes", "warnings", "stored_warnings", "kit",
-                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic", "umbrella", "umbrella_end_to_end"):
+                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic", "skip", "trace", "umbrella", "umbrella_end_to_end", "umbrella_end_to_end_more", "umbrella_kit"):
             self.assertIn(f"`{test}_test.rb`", contract)
 
     def test_ep_g4_requires_a_proof_per_branch_and_points_to_break_check(self):

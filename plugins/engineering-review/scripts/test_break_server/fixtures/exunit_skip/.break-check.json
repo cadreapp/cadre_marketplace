@@ -1,0 +1,74 @@
+{
+  "default": "exunit",
+  "profiles": {
+    "exunit": {
+      "command": [
+        "mix",
+        "test",
+        "--seed",
+        "0",
+        "{files}"
+      ],
+      "env": {
+        "MIX_ENV": "test"
+      },
+      "compile_error": "== Compilation error in file",
+      "server": {
+        "command": [
+          "mix",
+          "run",
+          "{scripts}/break_server/exunit.exs"
+        ],
+        "env": {
+          "MIX_ENV": "test"
+        },
+        "start_timeout": 120
+      },
+      "failing_test": "^\\s+\\d+\\) (test .+ \\([\\w.]+\\))$",
+      "timeout": 60,
+      "watched": [
+        "lib"
+      ],
+      "noise": "\\A\\s*(?:#(?!\\{).*|end|do|\\)|\\]|\\}|)\\s*\\z",
+      "doc_open": "\\A\\s*@(?:moduledoc|doc|typedoc)\\s+\"\"\"\\s*\\z",
+      "doc_close": "\\A\\s*\"\"\"\\s*\\z"
+    },
+    "exunit_strict": {
+      "command": [
+        "mix",
+        "do",
+        "compile",
+        "--warnings-as-errors",
+        "+",
+        "test",
+        "--seed",
+        "0",
+        "{files}"
+      ],
+      "env": {
+        "MIX_ENV": "test"
+      },
+      "compile_error": "== Compilation error in file|Compilation failed due to warnings",
+      "server": {
+        "command": [
+          "mix",
+          "run",
+          "{scripts}/break_server/exunit.exs",
+          "--warnings-as-errors"
+        ],
+        "env": {
+          "MIX_ENV": "test"
+        },
+        "start_timeout": 120
+      },
+      "failing_test": "^\\s+\\d+\\) (test .+ \\([\\w.]+\\))$",
+      "timeout": 60,
+      "watched": [
+        "lib"
+      ],
+      "noise": "\\A\\s*(?:#(?!\\{).*|end|do|\\)|\\]|\\}|)\\s*\\z",
+      "doc_open": "\\A\\s*@(?:moduledoc|doc|typedoc)\\s+\"\"\"\\s*\\z",
+      "doc_close": "\\A\\s*\"\"\"\\s*\\z"
+    }
+  }
+}
