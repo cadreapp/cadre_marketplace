@@ -2257,7 +2257,7 @@ class BreakCheckTest(unittest.TestCase):
                      "`scripts/test_break_server/fixtures/exunit_mimic/`", "`scripts/test_break_server/fixtures/exunit_umbrella/`", "`scripts/test_break_server/fixtures/exunit_skip/`", "only to a compile in a later second"):
             self.assertIn(text, contract)
         for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "export_cycle", "processes", "warnings", "stored_warnings", "kit",
-                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic", "skip", "trace", "umbrella", "umbrella_end_to_end"):
+                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic", "skip", "trace", "umbrella", "umbrella_end_to_end", "umbrella_end_to_end_more", "umbrella_kit"):
             self.assertIn(f"`{test}_test.rb`", contract)
 
     def test_ep_g4_requires_a_proof_per_branch_and_points_to_break_check(self):
