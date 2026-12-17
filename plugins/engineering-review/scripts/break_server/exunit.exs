@@ -865,13 +865,13 @@ defmodule BreakServer.Recordings do
         MapSet.new(context.compiled)
       )
 
-    more =
+    next =
       for file <- context.plan,
-          not MapSet.member?(selected, file),
           compiles?(Map.get(context.recordings, file), changed),
+          into: selected,
           do: file
 
-    if more == [], do: selected, else: grow(Enum.into(more, selected), context)
+    if MapSet.size(next) == MapSet.size(selected), do: selected, else: grow(next, context)
   end
 
   defp compiles?(nil, _changed), do: true
