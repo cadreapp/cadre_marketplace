@@ -944,7 +944,7 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("## Before deploying", "`- [ ]`", "A change that needs nothing has no section.", "keeps every `## Before deploying` item and its tick as it is, so a redraft never reopens a ticked one; a thing to do found elsewhere moves into the section as a new `- [ ]` item",
                      "is the exception: its heading is exact", "as its own section, under that heading",
-                     "<the order when this change goes first or that it doesn't matter, what stays behind a flag, what comes after the deploy"):
+                     "  - <the order when this change goes first, or that it doesn't matter>"):
             self.assertIn(text, skill)
         self.assertIn("2. **Before deploying,** only when something must happen before the code ships", skill)
         self.assertIn("| Before deploying | <present · missing items · not needed> | <…> |", report)
@@ -1059,6 +1059,7 @@ class SkillContentTest(unittest.TestCase):
         skill = PR_STANDARD.read_text(encoding="utf-8")
 
         self.assertIn("A draft is done when each part is there or left out by its own \"only when\", "
+                      "every line of text is a caption within its part's limit, "
                       "and every fact the writer does not know is a marked spot.", skill)
 
     def test_the_agents_caller_is_told_to_start_from_the_skill(self):

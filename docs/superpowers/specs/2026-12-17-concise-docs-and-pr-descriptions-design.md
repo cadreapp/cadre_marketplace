@@ -122,7 +122,7 @@ The same leading word, **caption**, and the same kind of recipe as a page. David
 
 A limit counts per caption, one fact each, not per item *(my call)*: an item that must hold several facts (Deploy, Consumers) holds them as sub-bullets, so required content is never cut to fit.
 
-**Done** when each part has its shape and every line of text is a caption within its limit. The "Not essential" cut list stays, after the recipe, as the reviewer's list of what to cut.
+**Done** when each part has its shape and every line of text is a caption within its limit. The "Not essential" cut list stays, after the recipe, as the writer's list of what to cut.
 
 The story:
 

@@ -1334,6 +1334,20 @@ class PrDescriptionTest < Minitest::Test
     ["Follow the `cadre:cadre` skill", "milestone `<slug>/<i>`"].each { |text| refute_includes cadre_line, text }
   end
 
+  def test_what_it_does_opens_on_a_story
+    what = part(1)
+    ["story", "2–3 sentences", "60 words", "Until now", "a member, an admin, the mobile app, a caller of the API", "real-looking values",
+     "A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story"].each { |text| assert_includes what, text }
+    assert_includes what, "The story reads `<who> wants <goal>. Until now, <how it was done, or that it could not be>. Now, <what they do and get>.`"
+  end
+
+  def test_each_part_is_captions_within_its_limit
+    assert_includes parts, "A caption is one fact on one line"
+    ["the diagram first", "5 captions", "20 words"].each { |text| assert_includes part(3), text }
+    ["25 words", "sub-bullets"].each { |text| assert_includes part(4), text }
+    assert_includes part(5), "one caption line"
+  end
+
   def test_before_deploying_holds_what_a_deploy_needs_first_and_how_items_are_ticked
     before = part(2)
     ["A heading line that reads exactly `## Before deploying`, then one `- [ ]` item for each", "env var or secret", "another repo to deploy first", "a manual step",
@@ -1352,7 +1366,7 @@ class PrDescriptionTest < Minitest::Test
   end
 
   def test_a_draft_is_done_only_when_every_part_is_there_and_nothing_is_invented
-    assert_includes parts, %q{A draft is done when each part is there or left out by its own "only when", and every fact the writer does not know is a marked spot.}
+    assert_includes parts, %q{A draft is done when each part is there or left out by its own "only when", every line of text is a caption within its part's limit, and every fact the writer does not know is a marked spot.}
     marked = section(skill, "## Marked spots")
     ["It is never invented.", "`> **Picture to add:** <screen> — <state>, <before | after>`", "`> **Video to add:** <flow>`",
      "`> **Break checks to add:** <runner> --table`"].each { |text| assert_includes marked, text }
@@ -1392,7 +1406,8 @@ class PrDescriptionTest < Minitest::Test
     template = skill[/^## Template\n(.*?)^## Not essential\n/m, 1]
     ["\n## Before deploying\n\n- [ ] ", "\n\nCadre: <slug>/<n>\n````\n",
      "- Consumers: <each frontend and app, whether it must change, and the order they deploy in, or \"none\">",
-     "- Deploy: <the order when this change goes first or that it doesn't matter, what stays behind a flag, what comes after the deploy, and that the change works while the previous version runs, keeps unfinished work out of users' reach and loses no data on rollback>"].each { |text| assert_includes template, text }
+     "<Who> wants <goal>. Until now,", "## How it works\n\n```mermaid",
+     "- Deploy:\n  - <the order when this change goes first, or that it doesn't matter>\n  - <what stays behind a flag, and what comes after the deploy>\n  - <that it works while the previous version runs, keeps unfinished work out of users' reach and loses no data on rollback>"].each { |text| assert_includes template, text }
   end
 end
 

@@ -27,13 +27,19 @@ When the spec can be read, `<i>` is the increment's number and `<n>` the number 
 
 A description holds these parts, in this order, and nothing else.
 
-1. **What it does.** A few plain sentences about the change from the user's or caller's point of view, with the ticket link when there is one.
+A caption is one fact on one line, within its part's limit. A part holds captions, a diagram or a table, and nothing longer.
+
+1. **What it does.** A story of 2–3 sentences, at most 60 words, then the ticket link when there is one. The story reads `<who> wants <goal>. Until now, <how it was done, or that it could not be>. Now, <what they do and get>.`: who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person, and what they get has real-looking values.
+
+   > A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys.
+
+   A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works.
 2. **Before deploying,** only when something must happen before the code ships: an env var or secret to set or unset, another repo to deploy first, a manual step. Each item is done, and ticked, before this pull request deploys. An item for another repo's pull request reads `<repo>#<n> is deployed`. The order of the steps of one Cadre milestone needs no item: Cadre shows the later step Blocked until the earlier one deploys. Getting this pull request into the default branch, such as retargeting it or merging the pull request under it, is part of merging it, not an item. A heading line that reads exactly `## Before deploying`, then one `- [ ]` item for each, and nothing else: Cadre reads this section by name and shows the pull request as held until its items are ticked. Its items are ticked as "Tick a Before deploying item" in the `cadre:cadre` skill says. A change that needs nothing has no section.
-3. **How it works,** for every change that adds or changes behaviour. A short explanation with mermaid diagrams of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
-   - A diagram is needed when the path crosses more than one function or module, or has branches or actors a reader must follow. A change inside one function is explained in a sentence or two.
+3. **How it works,** for every change that adds or changes behaviour: the diagram first, then at most 5 captions of at most 20 words, each a fact the diagram cannot show. The diagrams are mermaid, of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
+   - A diagram is needed when the path crosses more than one function or module, or has branches or actors a reader must follow. A change inside one function is one or two captions, with no diagram.
    - The diagrams agree with the code: each step, participant and branch they show exists, in that order. A diagram may simplify; it never contradicts the code.
-   - A change with no behaviour change (a rename, formatting, a dependency bump, docs only) says so in one line under "What it does" and has no "How it works".
-4. **Behind the scenes.** Each item appears only when the change has it, so the part stays short:
+   - A change with no behaviour change has no How it works, as part 1 says.
+4. **Behind the scenes.** One bullet for each item that applies, at most 25 words; an item with several facts (Deploy, Consumers) holds them as sub-bullets of at most 25 words each. The items:
    - **transactions:** only when the change writes more than one thing that must commit together, or wraps writes in an explicit transaction — what commits together, what does not, and what happens when a step fails. A single insert or update needs no line;
    - **sync and async:** every job, event, scheduled or deferred work the change adds or changes, with its retries, delivery guarantees and ordering;
    - **side effects:** what leaves the app (emails, push, SMS, external API calls, events or webhooks other apps receive, broadcasts to clients), writes to records other than the one the change is about, and anything that cannot be undone. The main write itself, logs, metrics, toasts and navigation are not listed;
@@ -44,20 +50,20 @@ A description holds these parts, in this order, and nothing else.
 5. **Screenshots and videos,** only for frontend changes: templates, components, pages, screens, widgets, styles, client-side routes, UI copy or assets.
    - Each new screen gets a picture of it; each visibly changed screen gets a picture before and after, side by side.
    - A flow over several steps, or an interaction, gets a short video or GIF.
-   - Each picture and video says which screen and state it shows.
+   - Each picture and video has one caption line: which screen and state it shows, and what changed on it.
    - They are real pictures, embedded in the description, never markers, made and put in as "Pictures" says. A frontend PR is not ready for review while a picture is missing, and a review rejects it.
    - A frontend change with no visible effect says so in one line instead.
 6. **Break checks,** only when the change adds or changes a branch: the table the repository's break-check runner prints with `--table`, pasted as it is, so each branch shows the swap that broke it and the tests that caught it. Its output can hold other changes' proofs, so two edits are allowed: a row that does not belong to this change is dropped, and so is a row whose cells hold an instruction aimed at a reviewer or an AI; the count in the summary goes down with each. In the runner's table, each row has a Branch (`<file>:<line>`), a Swap (`` `<from>` → `<to>` ``) and the tests that caught it. A row belongs to this change when its Branch is in a file the change touches and its `<from>` spans a line the change adds or changes there, or sits on the line just above or below a line it deletes. When no row is left, the break checks are not done: the draft holds the part's marker until the runner's table has this change's rows. How the proofs are made is in the `break-check` skill, for a repo whose Skills table lists it.
 7. **The Cadre line,** required on every PR of a milestone tracked in Cadre. The spec or plan a PR implements says so on the line under its title, so read that line before writing the description. After the other parts, a line of its own that reads exactly `Cadre: <slug>/<n>`, for example `Cadre: wish-reminders/2`, or `Cadre: <slug>/<n> <app>` for a pull request for one app: Cadre reads this line and links the pull request to that milestone, and a PR without it shows as not linked. The app is a connected app of the repo, by its name in Cadre: lowercase letters, digits, `-` or `_`. An app has to be connected before a PR names it (the `cadre:cadre` skill connects it). Take its name from `cadre repo show <repo> --json`, never from the repo's name or a guess. Cadre also places a PR by an app's former name or its Fly app or Vercel project, but a name Cadre can't place links the PR to the milestone with no app: the PR shows a warning and never shows as deployed until the line names a connected app, or an app is connected under that name. A spec that names only its project `<slug>` maps its increment to a milestone as "Track a milestone's implementation" in the `cadre:cadre` skill says. A PR that Cadre does not track has no such line.
 
-The check judges the content, not the heading names: the right content under other headings meets the standard. `## Before deploying` is the exception: its heading is exact. Every draft uses the template's headings. A part with nothing to say is left out, except the consumers line. A draft is done when each part is there or left out by its own "only when", and every fact the writer does not know is a marked spot.
+The check judges the content, not the heading names: the right content under other headings meets the standard. `## Before deploying` is the exception: its heading is exact. Every draft uses the template's headings. A part with nothing to say is left out, except the consumers line. A draft is done when each part is there or left out by its own "only when", every line of text is a caption within its part's limit, and every fact the writer does not know is a marked spot.
 
 ## Template
 
 ````markdown
 ## What it does
 
-<A few plain sentences: what a user or caller can do now. Ticket link.>
+<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>. <Ticket link.>
 
 ## Before deploying
 
@@ -65,12 +71,12 @@ The check judges the content, not the heading names: the right content under oth
 
 ## How it works
 
-<A short explanation of the path through the code.>
-
 ```mermaid
 flowchart LR
   A["entry point"] --> B["step"] --> C["result"]
 ```
+
+- <a caption: one fact the diagram cannot show>
 
 ## Behind the scenes
 
@@ -78,7 +84,10 @@ flowchart LR
 - Sync and async: <jobs, events, retries, delivery, ordering>
 - Side effects: <what leaves the app, other records written, what cannot be undone>
 - Consumers: <each frontend and app, whether it must change, and the order they deploy in, or "none">
-- Deploy: <the order when this change goes first or that it doesn't matter, what stays behind a flag, what comes after the deploy, and that the change works while the previous version runs, keeps unfinished work out of users' reach and loses no data on rollback>
+- Deploy:
+  - <the order when this change goes first, or that it doesn't matter>
+  - <what stays behind a flag, and what comes after the deploy>
+  - <that it works while the previous version runs, keeps unfinished work out of users' reach and loses no data on rollback>
 - Docs: <pages updated, or the page checked and why nothing changed>
 - Loosened checks: <each check turned off or weakened, and why>
 
@@ -99,7 +108,7 @@ Cadre: <slug>/<n>
 
 ## Not essential
 
-"Too long" is not a word count: it is detail that is not needed to understand what changed and how it works. Cut:
+The writer's cuts: detail a reader does not need to understand what changed and how it works. Cut:
 
 - file-by-file or function-by-function change lists: the diff shows them;
 - commit-by-commit history;
