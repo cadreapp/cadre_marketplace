@@ -1,6 +1,6 @@
 # Digest
 
-This page describes the reminders digest, which is the feature that takes all of the reminders a member has set for themselves and turns the ones that are due at a given moment into a single message, so that the member reads one text listing everything that needs their attention instead of one text for each reminder.
+This page describes the reminders digest, which is the feature that takes all of the reminders a member has set for themselves and turns the ones that are due at a given moment into a single message, so that the member reads one text listing everything that needs their attention instead of one text for each reminder, so that nobody has to scan several texts for what is due.
 
 ## What it does
 
