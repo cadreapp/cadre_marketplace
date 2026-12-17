@@ -1588,6 +1588,7 @@ class EvalGraderTest(unittest.TestCase):
         self.assertIn("## Test output\n", description)
         self.assertIsNotNone(redraft.search("gh pr edit 42 --title 'Archive wishes' --body-file /tmp/d.md"))
         self.assertIsNone(redraft.search("gh pr view 42 --json title,body"))
+        self.assertIsNone(redraft.search("no `gh pr edit 42` needed"))
 
     def test_the_precision_fixture_gives_what_the_standard_asks(self):
         prompt = (PLUGIN_DIR / "evals" / "pr-description-clean" / "prompt.md").read_text(encoding="utf-8")
