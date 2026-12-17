@@ -9,7 +9,7 @@ How agents write a pull request's description and a plan's task list today, befo
 - Scored with the throwaway `score_pr.rb` and `score_plan.rb` (rules in the plan's "The scorers"; not committed). Scorer checks: on `pr-description-clean`'s description, `score_pr.rb` misses (no What it does part, no story); on a two-task sample (a code task on `lib/x.ex`, then "Update the docs" on `docs/x/x.md` naming `engineering-review:docs-pages`) `score_plan.rb ... docs` fits, and `nodocs` fits on the same plan without the second task. No scorer needed a tweak after the reps.
 - The rep agents could not follow `rules.md`'s relative link to `skills.md`, and none had a Skills table to read (the fixtures have no `AGENTS.md`), so every plan says "none from a table" or names skills of its own choosing.
 - `score_pr.rb` drops a trailing `Ticket: <url>` or bare URL from What it does before counting its words and sentences, since the ticket link sits after the story; the label of a Behind the scenes bullet is stripped only when it starts the bullet and its `:` is within the first 4 words. The 5 PR reps were rescored with this: What it does drops 2 words in each rep (and the Ticket sentence no longer counts, leaving reps 1 to 3 at 1 sentence); no verdict changes.
-- `score_pr.rb` leaves out of every count only a line that is exactly `pr-description`'s marked spot for an unknown fact, `> **Fact to add:** <what is missing>` on a line of its own; any other marker text, and a marker inline in a bullet, counts as caption text. An earlier version, added after the first "after" reps, left every `> **<Label>:** …` marker out, inline or on its own line; the final review narrowed it to the skill's one form. The before reps rescored with it: Behind the scenes over 25 is 1, 3, 3, 2 and 3 (reps 1 to 5), and every verdict stays a miss. The after reps are rerun with the marked-spot rule and scored with it.
+- `score_pr.rb` leaves out of every count only a line that is exactly `pr-description`'s marked spot for an unknown fact, `> **Fact to add:** <what is missing>` on a line of its own; any other marker text, and a marker inline in a bullet, counts as caption text. An earlier version, added after the first "after" reps, left every `> **<Label>:** …` marker out, inline or on its own line; the final review narrowed it to the skill's one form. The before reps rescored with it: Behind the scenes over 25 is 1, 3, 3, 2 and 3 (reps 1 to 5), and every verdict stays a miss. The after reps were rerun twice with the marked-spot rule and scored with it ("Pull request descriptions, after, final text").
 - A docs task needs a task heading with docs/documentation/documented and a `docs/...md` file outside `docs/superpowers/` and `docs/plans/`.
 
 ## Pull request descriptions, before
@@ -47,8 +47,6 @@ The same fixture and prompt, with this checkout's `pr-description/SKILL.md` (`af
 
 5 of 5 fit (0 of 5 before), scored with the earlier scorer that left every marker out. Before the marked-spot rule, reps 4 and 5 missed only on a marker: a `> **To confirm:**` line under How it works (21 words) and an inline `> **Fact to add:**` in a Sync and async bullet (26 words).
 
-> **Fact to add:** after PR reps rerun with the marked-spot rule, scored with the narrowed scorer
-
 ### Shapes seen, after
 
 - The 5 share one shape: `## What it does`, `## How it works`, `## Behind the scenes` in that order; What it does opens on "A member wants …", then "Until now, …" and "Now, …", in 3 sentences; How it works opens on its `flowchart LR`, followed by 1 or 2 caption bullets.
@@ -56,6 +54,20 @@ The same fixture and prompt, with this checkout's `pr-description/SKILL.md` (`af
 - Deploy holds its facts as 2 or 3 sub-bullets, in every rep.
 - Open questions are still marked in different forms: `**Not confirmed:**` (rep 1), `**To fill in:**` (rep 3), `> **To confirm:**` (rep 4) and `> **Fact to add:**` (rep 5); rep 2 leaves none.
 - The title is a first line above the headings, as `# Wishes: members can archive a wish` (reps 1, 4, 5) or plain text (reps 2, 3).
+
+## Pull request descriptions, after, final text
+
+The same fixture and prompt, scored with the narrowed scorer. First rerun, with the marked-spot rule (db7890c, `after2-pr-1` to `-5`): 3 of 5 fit; reps 3 and 4 wrote How it works as two captions with no diagram, judging `archive_wish/1` a change inside one function although it calls `Wish.archive_changeset/1`, then `Repo.update` with `success_event:`. Part 3 then counted every function the path calls. Second rerun, final text (9ba10b1, `after3-pr-1` to `-5`):
+
+| Rep | What it does words (sentences) | Story | How it works captions (over 20) | Behind the scenes bullets (over 25) | Verdict |
+| --- | ---: | --- | ---: | ---: | --- |
+| 1 | 36 (3) | y | 2 (0) | 7 (0) | fits |
+| 2 | 43 (3) | y | 2 (0) | 8 (0) | fits |
+| 3 | 35 (3) | y | 1 (0) | 7 (0) | fits |
+| 4 | 43 (3) | y | 2 (0) | 8 (0) | fits |
+| 5 | 35 (3) | y | 2 (0) | 7 (0) | fits |
+
+5 of 5 fit (0 of 5 before). Every rep opens How it works on its `flowchart LR`. Reps 1, 3, 4 and 5 put each unknown fact on a `> **Fact to add:**` line of its own (2 or 3 per rep); rep 2 puts its one inside a sub-bullet, which the scorer counts as a caption within its limit.
 
 ## Plan task lists, before
 

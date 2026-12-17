@@ -126,7 +126,7 @@ A draft is done when each part is there in its shape or left out by its own "onl
 
 The story:
 
-> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys.
+> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now, they ring the milestone's bell and get an email when it deploys.
 
 - **Who** is a real role of the product (a member, an admin, the mobile app, a caller of the API) or a named person.
 - **Before** is how it was done until now; for a new capability, that it could not be done.
