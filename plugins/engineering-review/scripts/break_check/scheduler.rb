@@ -139,8 +139,12 @@ module BreakCheck
 
     # A server's held proofs are kept only once a green run after them
     # passes: a red one means a break's state leaked into the server, and a
-    # cold one can't vouch that it is back where it started.
+    # cold one can't vouch that it is back where it started. With nothing
+    # held there is nothing to vouch for: the next chunk's baseline still
+    # runs before its breaks.
     def close_chunk(tests, held)
+      return if held.empty?
+
       closing = @worker.run(tests, changed: [])
       if closing.passed?
         held.each { keep(_1) }

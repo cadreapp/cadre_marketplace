@@ -184,6 +184,15 @@ class SchedulerTest < Minitest::Test
     end
   end
 
+  def test_a_server_chunk_that_holds_no_proof_sends_no_closing_run
+    with_repo(FILES) do
+      outcomes = schedule([mode_break("server_misses")], server: true)
+
+      assert_equal [:caught], outcomes.map(&:result), "the cold rerun catches what the server missed"
+      assert_equal %w[green break], File.readlines(".server_requests", chomp: true)
+    end
+  end
+
   def test_a_servers_inconclusive_is_final
     with_repo(FILES) do
       outcomes = schedule([mode_break("garbage")], server: true)

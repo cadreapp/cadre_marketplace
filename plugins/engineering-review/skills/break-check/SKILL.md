@@ -9,8 +9,8 @@ A test is real only if it fails when its code breaks. A break check shows it: br
 
 - **Break:** the smallest change to one branch that still compiles (see [Breaks](#breaks)). Its **swap** is the pair `from` → `to`: the exact text it replaces, and the text it puts there.
 - **Proof:** a line in the **ledger**, written by the runner alone, when a test it names failed on a break, on tests that ran green just before. A proof starts from green tests: the red step of TDD fails because the code is not there yet, not because of the branch.
-- **Fresh:** a proof whose file and test files are unchanged since it ran, and whose `from` still occurs exactly once.
-- **Stale:** a proof whose file or one of whose test files changed since; the runner replays it.
+- **Fresh:** a proof whose file is unchanged since it ran, whose test files are unchanged or have only gained lines (every line they had still there, in order: a test added beside the one that caught the break), and whose `from` still occurs exactly once.
+- **Stale:** a proof whose file changed since, or one of whose test files lost or changed a line; the runner replays it.
 - **Gone:** a proof whose `from` no longer occurs exactly once, or whose test file is missing; its branch needs a new break.
 
 ## Before you start
@@ -21,6 +21,8 @@ A test is real only if it fails when its code breaks. A break check shows it: br
 ## Run it in your own context
 
 Whoever wrote the code runs its breaks, in the same session: a fresh agent's starting context is most of what a break check costs. The runner prints one line per break: read those lines, not the test output.
+
+Wait on the run itself: run it in the foreground with its timeout at the tool's maximum (Claude Code's Bash: 600000 ms), or start it in the tool's background mode and wait for the notice that it exited. A wait on a process name never ends: `pgrep -f break_check` matches the waiting loop itself and every other session's runner, and such loops have waited 16 hours on a run that took 10 minutes.
 
 ## The runner
 
@@ -48,7 +50,7 @@ Done when the run exits 0, every added line `--uncovered` still lists holds no b
 In the worktree that holds the ledger (a scratch worktree has none):
 
 1. `<runner> --stale --replay` reruns every stale proof and drops the gone ones, whose branches `--uncovered` then lists again, except a branch outside the watched paths: break it again from the `gone` line the replay printed.
-2. `<runner> --uncovered <the PR's base commit>`, and `git diff <the PR's base commit>` for the branches outside the watched paths that `<runner> --table <the PR's base commit>` shows no fresh proof for; break those as in steps 2–4 of "After a task's tests are green". A test added here can make other proofs stale: rerun step 1 until `<runner> --stale` ends with `0 stale`.
+2. `<runner> --uncovered <the PR's base commit>`, and `git diff <the PR's base commit>` for the branches outside the watched paths that `<runner> --table <the PR's base commit>` shows no fresh proof for; break those as in steps 2–4 of "After a task's tests are green". A test added to a test file leaves its proofs fresh; a test file edited any other way makes them stale: when `<runner> --stale` lists any, then run step 1 once more.
 3. Once `--stale` ends with `0 stale` and the lines and branches of step 2 meet the Done line of "After a task's tests are green", `<runner> --table <the PR's base commit>` prints the Break checks part of the PR description (`cadre:pr-description`), with this change's proofs only.
 
 Done when the table is printed after the last break.
@@ -104,7 +106,7 @@ A run prints one line per break once its verdict is final: the `proven` ones fir
  "profile": "exunit"}
 ```
 
-`line` is where `from` was when the break ran. `hashes` holds the SHA-256 of `file` and of each test file, which tells fresh from stale. `profile` names the profile that ran the break; a line without one reads as the file's `default` profile. A newer proof replaces the one with the same swap in the same file, and one with the same `file` and name that is not fresh.
+`line` is where `from` was when the break ran. `hashes` holds the SHA-256 of `file` and of each test file, which tells fresh from stale; `.breaks/snapshots/` keeps a copy of each test file as its proof ran it, named by that hash, so a test file that only gained lines leaves the proof fresh. `profile` names the profile that ran the break; a line without one reads as the file's `default` profile. A newer proof replaces the one with the same swap in the same file, and one with the same `file` and name that is not fresh.
 
 A proof **belongs** to a change when its `from` spans a line the change adds or changes, or sits on the line just above or below a line it deletes. `<runner> --table <base>` prints the fresh proofs that belong to the change since `<base>`, and `<runner> --table` every fresh proof in this worktree, in this shape, `|` escaped as `\|`, a newline as `⏎`, and a swap that holds a backtick fenced with more backticks than it holds:
 

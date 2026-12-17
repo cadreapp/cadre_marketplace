@@ -113,6 +113,8 @@ spoofed = false
 loop do
   request = requests.pop
   id, tests, changed = request.values_at("id", "tests", "changed")
+  # Each request, a break's or a green run's, in the order it came.
+  File.write(".server_requests", changed.any? ? "break\n" : "green\n", mode: "a")
   broke ||= changed.any?
   # Dies at the first green run after a break, and leaves every server
   # after it exiting right after ready.

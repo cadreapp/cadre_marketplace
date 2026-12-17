@@ -52,7 +52,7 @@ module BreakCheck
     # Proven breaks print first, before any test runs; the rest go to the
     # scheduler. The outcomes come back in the breaks order.
     def outcomes(breaks)
-      skipped = breaks.filter_map { |brk| (proof = @ledger.proof(brk)) && [brk, proven(brk, proof)] }.to_h
+      skipped = @ledger.proofs(breaks).to_h { |brk, proof| [brk, proven(brk, proof)] }
       ran = scheduled(breaks - skipped.keys).to_h { |outcome| [outcome.brk, outcome] }
       breaks.map { |brk| skipped.fetch(brk) { ran.fetch(brk) } }
     end

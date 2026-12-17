@@ -2100,8 +2100,11 @@ class BreakCheckTest(unittest.TestCase):
                      "narrows only by deleting lines", "its `to` the same lines with the deleted text put back", "and each branch outside the watched paths has a fresh proof", "Read `git diff <the task's base commit>` only for branches outside those paths", "`<file>:<line> | (deleted) <its first line>`", "or for a `(deleted)` one from the line it names or the line just above the deleted lines", "every `(deleted)` one removes none", "`--stale` and `--table` run once, and `--stale --replay` runs once", "break it again from the `gone` line the replay printed", "Once `--stale` ends with `0 stale`", "A proof **belongs** to a change when its `from` spans a line the change adds or changes, or sits on the line just above or below a line it deletes", "`<runner> --table <the PR's base commit>`",
                      "on a replay, put the proof's swap in a breaks file",
                      "refused while a fresh proof of another swap in that file holds it: a proof that is not fresh frees its name",
-                     "on a replay the proof stays stale until it is proven again, and the new break may take its name"):
+                     "on a replay the proof stays stale until it is proven again, and the new break may take its name",
+                     "Wait on the run itself", "its timeout at the tool's maximum", "the notice that it exited", "`pgrep -f break_check`",
+                     "unchanged or have only gained lines", "`.breaks/snapshots/`", "then run step 1 once more"):
             self.assertIn(text, skill)
+        self.assertNotIn("rerun step 1 until", skill)
         for result in ("`caught  <name>  ← <tests>`", "`proven  <name>  (fresh in the ledger)`", "`NOT CAUGHT  <name>`",
                        "`doesn't compile  <name>`", "`inconclusive  <name>  (<reason>)`", "`0 stale`", "`.breaks/`"):
             self.assertIn(result, skill)
