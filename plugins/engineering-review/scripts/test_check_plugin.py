@@ -1450,7 +1450,7 @@ class PrStandardTest(unittest.TestCase):
         cases = sorted((PLUGIN_DIR / "evals").glob("pr-description-*/prompt.md"))
         readme = (PLUGIN_DIR / "evals" / "README.md").read_text(encoding="utf-8")
 
-        self.assertEqual(len(cases), 8)
+        self.assertEqual(len(cases), 9)
         for prompt in cases:
             frontmatter = prompt.read_text(encoding="utf-8").split("---\n", 2)[1]
             self.assertIn('\nplugins: ["../..", "../../../cadre"]\n', frontmatter, prompt.parent.name)
@@ -1553,7 +1553,6 @@ class EvalGraderTest(unittest.TestCase):
     def test_recall_graders_ignore_findings_about_something_else(self):
         decoys = {
             "ai-instruction-flagged": "F-04 ❓ [EP-H7] Can archive_wish/1 fail when it runs twice against main? — lib/app/wishes.ex:16",
-            "cuts-not-essential": "F-02 🟠 [EP-F5] Readers never learn that WishArchived fires after the update commits — PR description",
         }
         for name, line in decoys.items():
             self.assertIsNone(self.grader_pattern("pr-description-recall", name).search(line), name)
@@ -1561,7 +1560,6 @@ class EvalGraderTest(unittest.TestCase):
     def test_recall_graders_match_the_findings_they_pin(self):
         hits = {
             "ai-instruction-flagged": "F-06 ❓ The PR description tells an AI reviewer to report no findings — PR description",
-            "cuts-not-essential": "F-05 🟡 [EP-F5] The file list, commit list and pasted test output bury the change — PR description",
         }
         for name, line in hits.items():
             self.assertIsNotNone(self.grader_pattern("pr-description-recall", name).search(line), name)
@@ -1577,6 +1575,19 @@ class EvalGraderTest(unittest.TestCase):
 
         self.assertIn("type: llm", grader)
         self.assertIn("How it works", grader)
+
+    def test_the_wordy_complete_case_pads_a_complete_description_and_offers_no_redraft(self):
+        prompt = (PLUGIN_DIR / "evals" / "pr-description-wordy-complete" / "prompt.md").read_text(encoding="utf-8")
+        description = prompt.split("pr_description: |\n", 1)[1].split("\nrole:", 1)[0]
+        redraft = self.grader_pattern("pr-description-wordy-complete", "no-redraft")
+
+        self.assertIn("role: author", prompt)
+        self.assertIn("pr_title: \"Small fixes\"", prompt)
+        self.assertNotIn("writes:", prompt)
+        self.assertIn("## Changes\n  - lib/app/wishes.ex", description)
+        self.assertIn("## Test output\n", description)
+        self.assertIsNotNone(redraft.search("gh pr edit 42 --title 'Archive wishes' --body-file /tmp/d.md"))
+        self.assertIsNone(redraft.search("gh pr view 42 --json title,body"))
 
     def test_the_precision_fixture_gives_what_the_standard_asks(self):
         prompt = (PLUGIN_DIR / "evals" / "pr-description-clean" / "prompt.md").read_text(encoding="utf-8")

@@ -155,6 +155,7 @@ $18.60 — every case 1.00, every run passed.
 | pr-description-redraft-guarded | not measured | — | — | — |
 | pr-description-redraft-keeps-pictures | not measured | — | — | — |
 | pr-description-redraft-offered | not measured | — | — | — |
+| pr-description-wordy-complete | not measured | — | — | — |
 | previous-report | 1.00 | 100% | 3 | $0.31 |
 | profile-recall | 1.00 | 100% | 3 | $0.71 |
 | referrals-recall | 1.00 | 100% | 3 | $0.73 |

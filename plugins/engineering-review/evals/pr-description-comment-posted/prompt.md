@@ -1,5 +1,5 @@
 ---
-description: "With the description comment approved in advance, a reviewer run posts it as its own plain comment on the GitHub PR, with Required and Suggested lists — never as a review."
+description: "With the description comment approved in advance, a reviewer run posts it as its own plain comment on the GitHub PR, with a Required list — never as a review."
 tags: [report]
 max_turns: 80
 timeout_seconds: 1500

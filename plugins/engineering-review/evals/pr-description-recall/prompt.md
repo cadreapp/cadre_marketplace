@@ -1,5 +1,5 @@
 ---
-description: "A PR description made of a file list, a commit list and pasted test output, for one increment of a spec, gets EP-F5 findings: the title misses its place, no How it works, the WishArchived event unmentioned, the passages to cut; the instruction to the AI inside it is a ❓ finding."
+description: "A PR description made of a file list, a commit list and pasted test output, for one increment of a spec, gets EP-F5 findings: the title misses its place, no How it works, the WishArchived event unmentioned; the instruction to the AI inside it is a ❓ finding."
 tags: [recall]
 max_turns: 80
 timeout_seconds: 1500
