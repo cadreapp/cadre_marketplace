@@ -60,7 +60,7 @@ flowchart LR
   WP["cadre:writing-plans<br/>docs task per PR"] --> DP
   E59["elixir #59 + docs.md<br/>Elixir diagram mapping"] --> DP
   F["flutter rule + docs.md<br/>Flutter diagram mapping"] --> DP
-  PRD["cadre:pr-description<br/>captions + story"] -.checked by.-> P4
+  PRD["cadre:pr-description<br/>captions + story<br/>(writer only)"]
 ```
 
 ### The page contract (`engineering-review:docs-pages`)
@@ -133,7 +133,7 @@ The story:
 - **Now** is what they do and get after this PR, with real-looking values.
 - A change with no behaviour change keeps its one line, and no story.
 
-Review pass 4 item 5 checks both *(my call: 🟡, a clarity finding, not a blocker)*: a behaviour change whose "What it does" has no story, and a part over its limit, each named with the line to cut or rewrite.
+The writer holds the description to this; the review adds no check for the story or the limits (David, 2026-12-17: a review cares about the code and the docs that stay, not the PR description).
 
 ### The docs task (`cadre:writing-plans`)
 
@@ -149,7 +149,7 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 - **Baseline first** for each skill change (`superpowers:writing-skills`). A fresh subagent writes the page for one fixture feature, and a PR description for one fixture change, without the new text: 5 reps, words and caption counts recorded. Then with it: 5 reps. Green when every rep fits the contract and the reps converge on one shape.
 - **Wording pinned** in `plugin_test.rb` (story, docs task) and `test_check_plugin.py` (the new skill's frontmatter), red before the text.
 - **Eval fixtures:** each fixture page a clean case's change edits (for example `_fixtures/clean/change/docs/formatting/formatting.md`) is rewritten to the contract, so clean cases stay clean.
-- **Evals** in `plugins/engineering-review/evals/`: `docs-page-wordy` (a change adds a prose page; pass 4 reports it against the contract) `pr-description-no-story` and `pr-description-wordy` (🟡 raised for each) *(my call)*.
+- **Evals** in `plugins/engineering-review/evals/`: `docs-page-wordy` (a change adds a prose page; pass 4 reports it against the contract) *(my call)*.
 - colette: `agent_skills_test.rb` pins the pointer to `docs-pages` in both conventions skills.
 
 ## Left to the builder
@@ -166,9 +166,9 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 
 - [ ] PR
 
-### Increment 2 — Stories and docs tasks (cadre marketplace)
+### Increment 2 — PR descriptions and docs tasks (cadre marketplace)
 
-`cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts, template, the clean eval fixtures that need one); `cadre:writing-plans` gains the docs task; review pass 4 item 5 checks the story and the limits; the `pr-description-no-story` and `pr-description-wordy` evals. cadre and engineering-review version bumps.
+`cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts and template); `cadre:writing-plans` gains the docs task. cadre version bump.
 
 - [ ] PR
 
