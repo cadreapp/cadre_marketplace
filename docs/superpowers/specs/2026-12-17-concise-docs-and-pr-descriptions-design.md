@@ -133,7 +133,19 @@ The story:
 - **Now** is what they do and get after this PR, with real-looking values.
 - A change with no behaviour change keeps its one line, and no story.
 
-The writer holds the description to this; the review adds no check for the story or the limits (David, 2026-12-17: a review cares about the code and the docs that stay, not the PR description).
+### The review and the description
+
+David, 2026-12-17: a review cares about the code and the docs that stay. The description must respect `cadre:pr-description`, but the review spends few tokens on it, unless it is really outdated or incomplete.
+
+Pass 4 item 5 becomes one light read, raising only:
+
+| Kind | What | Severity |
+|---|---|---|
+| Outdated | a claim or diagram that contradicts the code | as today (🟠) |
+| Incomplete | a required part missing: What it does, How it works for a behaviour change, screenshots for a visible change, Break checks, Before deploying items written elsewhere, the Cadre line, the title's place in a sequence | as today |
+
+- Gone: the "Not essential" cut-list finding, the title-wording 🟡, and any check of the story or the limits. Those stay the writer's job.
+- The author's redraft is offered only when an outdated or incomplete finding exists. With no PR yet, the draft is still offered, as today.
 
 ### The docs task (`cadre:writing-plans`)
 
@@ -168,7 +180,7 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 
 ### Increment 2 — PR descriptions and docs tasks (cadre marketplace)
 
-`cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts and template); `cadre:writing-plans` gains the docs task. cadre version bump.
+`cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts and template); `cadre:writing-plans` gains the docs task. Review pass 4 item 5 and `review-report`'s redraft offer go light, as "The review and the description" says; the PR description evals that pin a dropped finding (`pr-description-recall`, `pr-description-redraft-offered`, …) are updated. cadre and engineering-review version bumps.
 
 - [ ] PR
 
