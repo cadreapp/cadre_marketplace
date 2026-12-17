@@ -1043,6 +1043,16 @@ class SkillContentTest(unittest.TestCase):
                        "docs/README.md", "docs/superpowers/", "](example/README.md)"):
             self.assertIn(phrase, skill_md)
 
+    def test_docs_pages_is_reached_from_every_docs_rule(self):
+        principles = (PLUGIN_DIR / "skills" / "engineering-principles" / "SKILL.md").read_text(encoding="utf-8")
+        passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
+        f3 = next(line for line in principles.splitlines() if line.startswith("- **EP-F3**"))
+        item = passes.split("## 4. Documentation", 1)[1].split("**2. Existing docs are still true**", 1)[0]
+
+        self.assertIn("`engineering-review:docs-pages`", f3)
+        for phrase in ("`engineering-review:docs-pages`", "adds or edits", "\U0001F7E0"):
+            self.assertIn(phrase, item)
+
     def test_the_writer_knows_when_a_draft_is_done(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
 
