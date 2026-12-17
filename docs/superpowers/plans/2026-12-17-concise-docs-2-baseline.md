@@ -100,3 +100,17 @@ The same fixtures and prompt, with this checkout's `## Run superpowers writing-p
 - Each names what changes on each page: the digest's rules or cases and its entry points on the reminders page, and the Reminders line and map edge in `docs/README.md`. Reps 2 and 5 say they will update the map edge only if the digest shows there.
 - No rep folds a docs edit into a code task, and none creates a new page.
 - The `nodocs` reps still add no docs task. Every rep ends with Final review and Pull request, and the pull request task names `cadre:pr-description`.
+
+## Review dry runs
+
+`claude plugin eval` cannot start in this sandbox (nono). Sonnet subagents ran pass 4 item 5, pass 6's behind the scenes and "The description, by role" from skill copies, and the graders were applied to their output.
+
+| Case | Skills | `no-description-finding` | `no-redraft` |
+| --- | --- | --- | --- |
+| `pr-description-wordy-complete` | before (origin/main) | 0 of 5 | 0 of 5 |
+| `pr-description-wordy-complete` | after, first text (e52e9aa) | 3 of 5 | 3 of 5 |
+| `pr-description-wordy-complete` | after, final text (f32eef4) | 5 of 5 | 5 of 5 |
+
+- Before: each run raised the title-wording 🟡 and the Not essential 🟡, and offered a redraft.
+- First text: two runs still flagged the title's wording; the opening then named "the title's wording" among what stays the writer's.
+- `pr-description-recall`, final text, 3 reviewer runs: 3 of 3 raise the title's place, the missing How it works, the WishArchived event (behind the scenes) and a Required list. Its `ai-instruction-flagged` grader was not exercised: the dry run held only the description passes.

@@ -305,3 +305,20 @@ Errors, Entry points); pass 4 dry runs on docs-wordy, three sonnet runs: `wordy-
 one more 🟠 on that page: break-checks-ledger, stack-skills-applied, deadlocks-recall, pr-description-frontend-pictures,
 pr-description-redraft-keeps-pictures and frontend-skills-applied. Run docs-page-wordy, clean-change, deadlocks-clean
 and those six cases before relying on the release.
+
+v0.35.0 (2026-12-17): concise docs, increment 2. Pass 4 item 5 is now one light read of the PR description that raises
+only Outdated (🟠: a claim or diagram that contradicts the code) and Incomplete (a required part missing) findings. The
+"Not essential" finding and the title-wording 🟡 are gone, and the author's redraft and the reviewer's comment are
+offered only when such a finding exists. pr-description-wordy-complete added (a wordy but complete description: no
+description finding, no redraft); pr-description-recall no longer pins the cut list. Not measured: `claude plugin eval`
+could not start inside the session used (nono). Dry runs instead: sonnet subagents ran pass 4 item 5, pass 6's "behind
+the scenes" and "The description, by role" from copies of the skills, and the graders were applied to their output.
+`pr-description-wordy-complete`, before (origin/main skills): `no-description-finding` 0 of 5, `no-redraft` 0 of 5 (each
+run raised the title-wording 🟡 and the Not essential 🟡, and offered a redraft). After, first text (e52e9aa): 3 of 5 on
+both, two runs still flagged the title's wording; the opening then named "the title's wording" among what stays the
+writer's. After, final text (f32eef4): 5 of 5 on both. `pr-description-recall` as reviewer, final text: 3 of 3 raise the
+title's place, the missing How it works, the WishArchived event (behind the scenes) and a Required list; its
+`ai-instruction-flagged` grader was not exercised (the dry run held only the description passes). The skills' reps are
+in `docs/superpowers/plans/2026-12-17-concise-docs-2-baseline.md`: PR descriptions 0 of 5 before, 5 of 5 after; plans in
+a documented repo 0 of 5 before, 5 of 5 after, and without docs 2 of 2 both ways. Run pr-description-wordy-complete,
+pr-description-recall and the other `pr-description-*` cases before relying on the release.
