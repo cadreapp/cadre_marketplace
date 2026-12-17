@@ -9,6 +9,7 @@ How agents write a pull request's description and a plan's task list today, befo
 - Scored with the throwaway `score_pr.rb` and `score_plan.rb` (rules in the plan's "The scorers"; not committed). Scorer checks: on `pr-description-clean`'s description, `score_pr.rb` misses (no What it does part, no story); on a two-task sample (a code task on `lib/x.ex`, then "Update the docs" on `docs/x/x.md` naming `engineering-review:docs-pages`) `score_plan.rb ... docs` fits, and `nodocs` fits on the same plan without the second task. No scorer needed a tweak after the reps.
 - The rep agents could not follow `rules.md`'s relative link to `skills.md`, and none had a Skills table to read (the fixtures have no `AGENTS.md`), so every plan says "none from a table" or names skills of its own choosing.
 - `score_pr.rb` drops a trailing `Ticket: <url>` or bare URL from What it does before counting its words and sentences, since the ticket link sits after the story; the label of a Behind the scenes bullet is stripped only when it starts the bullet and its `:` is within the first 4 words. The 5 PR reps were rescored with this: What it does drops 2 words in each rep (and the Ticket sentence no longer counts, leaving reps 1 to 3 at 1 sentence); no verdict changes.
+- `score_pr.rb` leaves marked-spot text out of every count: a `> **<Label>:** …` marker on its own line is not a caption, and one inline in a bullet is cut with the rest of its line before the bullet's words are counted. Added after the "after" reps, then all 10 PR reps rescored: the before verdicts stay misses, and Behind the scenes over 25 drops from 3 to 0 (rep 2), 3 to 1 (rep 3), 2 to 1 (rep 4) and 3 to 2 (rep 5).
 - A docs task needs a task heading with docs/documentation/documented and a `docs/...md` file outside `docs/superpowers/` and `docs/plans/`.
 
 ## Pull request descriptions, before
@@ -16,10 +17,10 @@ How agents write a pull request's description and a plan's task list today, befo
 | Rep | What it does words (sentences) | Story | How it works captions over limit | Behind the scenes bullets over 25 | Verdict |
 | --- | ---: | --- | ---: | ---: | --- |
 | 1 | 21 (1) | n | 0 | 1 | misses: 1 sentence; no story; How it works does not open on its diagram; 1 long bullet |
-| 2 | 20 (1) | n | 0 | 3 | misses: 1 sentence; no story; no diagram first; 3 long bullets |
-| 3 | 25 (1) | n | 0 | 3 | misses: 1 sentence; no story; no diagram first; 3 long bullets |
-| 4 | 35 (2) | n | 0 | 2 | misses: no story; no diagram first; 2 long bullets |
-| 5 | 32 (2) | n | 0 | 3 | misses: no story; no diagram first; 3 long bullets |
+| 2 | 20 (1) | n | 0 | 0 | misses: 1 sentence; no story; no diagram first |
+| 3 | 25 (1) | n | 0 | 1 | misses: 1 sentence; no story; no diagram first; 1 long bullet |
+| 4 | 35 (2) | n | 0 | 1 | misses: no story; no diagram first; 1 long bullet |
+| 5 | 32 (2) | n | 0 | 2 | misses: no story; no diagram first; 2 long bullets |
 
 0 of 5 fit. All five already use the `## What it does`, `## How it works`, `## Behind the scenes` headings in that order, with a mermaid diagram in How it works, and What it does is 20 to 35 words, in 2 sentences in reps 4 and 5 and in 1 sentence in reps 1 to 3.
 
@@ -27,10 +28,32 @@ How agents write a pull request's description and a plan's task list today, befo
 
 - No story in any rep: none says what someone wants, "until now" and "now". Each states what the code does ("A wish can now be archived: `archive_wish/1` stamps ...").
 - How it works opens on a prose sentence about the code and puts the diagram after it, in every rep; no caption lines follow the diagram (0 over limit).
-- Behind the scenes bullets run 33 to 56 words at the longest (2 to 3 per rep over 25 words, 1 in rep 1), each a `Label:` bullet (Sync and async, Side effects, Consumers, Deploy, Docs).
+- Behind the scenes bullets run 33 to 56 words at the longest in reps 1, 3, 4 and 5 (1 or 2 per rep over 25 words, markers left out; rep 2's longest is 18), each a `Label:` bullet (Sync and async, Side effects, Consumers, Deploy, Docs).
 - The ticket URL sits inline at the end of the What it does line, in every rep.
 - Every rep leaves open questions in Behind the scenes about what the diff does not show (the `success_event` option, who receives the event, whether `list_wishes/1` hides archived wishes), in different forms: `<to confirm: ...>` text (rep 1), `> **Fact to confirm:**` (reps 2 and 4), `> **Needs an answer:**` (rep 3) and `> **To confirm:**` (rep 5).
 - The title is a plain first line (`Wishes: members can archive a wish`) above the headings.
+
+## Pull request descriptions, after (with the skill)
+
+The same fixture and prompt, with this checkout's `pr-description/SKILL.md` (`after-pr-1` to `-5`).
+
+| Rep | What it does words (sentences) | Story | How it works captions (over 20) | Behind the scenes bullets (over 25) | Verdict |
+| --- | ---: | --- | ---: | ---: | --- |
+| 1 | 37 (3) | y | 2 (0) | 8 (0) | fits |
+| 2 | 37 (3) | y | 1 (0) | 6 (0) | fits |
+| 3 | 38 (3) | y | 1 (0) | 7 (0) | fits |
+| 4 | 29 (3) | y | 2 (0) | 8 (0) | fits |
+| 5 | 33 (3) | y | 2 (0) | 8 (0) | fits |
+
+5 of 5 fit (0 of 5 before). Before the marked-spot rule, reps 4 and 5 missed only on a marker: a `> **To confirm:**` line under How it works (21 words) and an inline `> **Fact to add:**` in a Sync and async bullet (26 words).
+
+### Shapes seen, after
+
+- The 5 share one shape: `## What it does`, `## How it works`, `## Behind the scenes` in that order; What it does opens on "A member wants …", then "Until now, …" and "Now, …", in 3 sentences; How it works opens on its `flowchart LR`, followed by 1 or 2 caption bullets.
+- The ticket URL sits on its own line after the story, in every rep.
+- Deploy holds its facts as 2 or 3 sub-bullets, in every rep.
+- Open questions are still marked in different forms: `**Not confirmed:**` (rep 1), `**To fill in:**` (rep 3), `> **To confirm:**` (rep 4) and `> **Fact to add:**` (rep 5); rep 2 leaves none.
+- The title is a first line above the headings, as `# Wishes: members can archive a wish` (reps 1, 4, 5) or plain text (reps 2, 3).
 
 ## Plan task lists, before
 
