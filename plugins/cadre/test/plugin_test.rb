@@ -1245,16 +1245,20 @@ class SkillTest < Minitest::Test
     skill_files.each { |path| refute_match(/colette/i, File.read(path), path) }
   end
 
-  def test_skill_files_call_only_superpowers_cadre_and_a_listed_break_check
+  def test_skill_files_call_only_superpowers_cadre_and_engineering_review_on_a_condition
     # cadre:brainstorming and cadre:writing-plans are cadre's own skills, which "Create a project" and
-    # "Start a milestone" call (EP-I3). cadre never depends on engineering-review: it names
-    # engineering-review:break-check only for a repo whose Skills table lists it.
+    # "Start a milestone" call (EP-I3). cadre never depends on engineering-review unconditionally: each line
+    # naming it is a planning rule holding the condition that brings it in, a Skills table that lists
+    # engineering-review:break-check or a repo with a page under docs/.
     calls = skill_files.flat_map { |path| File.read(path).scan(/`([a-z][a-z0-9-]*:[a-z][a-z0-9-]*)`/).flatten }
-    assert_equal %w[cadre:brainstorming cadre:cadre cadre:pr-description cadre:writing-plans engineering-review:break-check superpowers:brainstorming superpowers:using-git-worktrees superpowers:writing-plans], calls.uniq.sort
-    mentions = skill_files.sum { |path| File.read(path).scan("engineering-review").size }
-    conditional = File.read(File.join(PLUGIN, "skills", "writing-plans", "SKILL.md"))
-                      .scan(/When the (?:Skills table in the repo's root `AGENTS\.md`|repo's Skills table) lists `engineering-review:break-check`/).size
-    assert_equal mentions, conditional
+    assert_equal %w[cadre:brainstorming cadre:cadre cadre:pr-description cadre:writing-plans engineering-review:break-check engineering-review:docs-pages superpowers:brainstorming superpowers:using-git-worktrees superpowers:writing-plans], calls.uniq.sort
+    writing_plans = File.join(PLUGIN, "skills", "writing-plans", "SKILL.md")
+    skill_files.each do |path|
+      File.read(path).each_line.grep(/engineering-review/).each do |line|
+        assert_equal writing_plans, path, line
+        assert(line.include?("lists `engineering-review:break-check`") || line.include?("a page under `docs/`"), line)
+      end
+    end
     skill_files.each { |path| refute_match(/\bEP-[A-Z]\d/, File.read(path), path) }
   end
 
@@ -1814,6 +1818,15 @@ class WritingPlansTest < Minitest::Test
   def test_later_review_rounds_review_only_the_new_commits
     ["Before the pull request task, the plan has a final review task.", "Its first round reviews the whole branch", "`git diff <last-reviewed-sha>..HEAD`",
      "lists every earlier ruling as a standing decision", "records, in that task, the commit it reviewed up to and its rulings", "The review ends when a round is clean;"].each { |text| assert_includes run_section, text }
+  end
+
+  def docs_task_rule = run_section[/^   - \*\*The docs task\.\*\* .*$/] || flunk("no docs task rule")
+
+  def test_the_plan_has_a_docs_task_when_the_repo_has_a_docs_page
+    ["a page under `docs/` other than `docs/superpowers/` and `docs/plans/`", "each page and map edge", "`engineering-review:docs-pages`",
+     "when that skill is among your available skills", "the page checked", "A repo with no such page has no docs task."].each { |text| assert_includes docs_task_rule, text }
+    assert_operator run_section.index("**Skills per task.**"), :<, run_section.index("**The docs task.**")
+    assert_operator run_section.index("**The docs task.**"), :<, run_section.index("**The final review.**")
   end
 
   def break_check_rule = run_section[/^   - \*\*The break check\.\*\* .*?(?=^   - \*\*The pull request task\.\*\*)/m] || flunk("no break check rule")
