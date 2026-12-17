@@ -1,0 +1,11 @@
+[
+  {
+    "name": "discount added",
+    "file": "apps/break_core/lib/break_core/price.ex",
+    "from": "def currency, do: \"EUR\"",
+    "to": "def currency, do: \"EUR\"\n\n  def discount(net), do: net",
+    "tests": [
+      "apps/break_admin/test/feature_test.exs"
+    ]
+  }
+]

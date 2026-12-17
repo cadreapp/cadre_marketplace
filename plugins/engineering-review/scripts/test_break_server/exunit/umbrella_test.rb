@@ -149,6 +149,46 @@ class UmbrellaTest < Minitest::Test
     assert_equal VERDICTS[["strict_breaks.json", "exunit_strict"]], got
   end
 
+  # break_web's checkout.ex expands Label.tagline/0, which calls Slogans,
+  # and break_admin's banner.ex expands only Label.shop_name/0: a change to
+  # Slogans puts both in mix's plan, through Label's runtime reference to
+  # it. Once the server has learned what each compile runs, it compiles
+  # checkout.ex and skips banner.ex, two apps after the change.
+  def test_a_later_apps_file_whose_compile_runs_nothing_changed_is_skipped
+    brk = fixture_break("tagline changes", file: "breaks.json")
+    worker = server(compiled_copy)
+    learned = worker.run(brk.tests, changed: [brk.file])
+    assert_equal :passed, learned.status, learned.output
+    assert_includes learned.output, "compiling BreakAdmin.Banner\n"
+
+    run = broken_run(worker, brk)
+    served = BreakCheck::Classification.call(load_profile(compiled_copy, "exunit", {}), brk, run)
+    cold = cold(brk)
+
+    assert_equal [:caught, :caught], [cold.result, served.result], run.output
+    assert_equal cold.tests_failed, served.tests_failed
+    refute_includes run.output, "compiling BreakAdmin.Banner\n"
+  end
+
+  # break_admin's feature.ex tests BreakCore.Price's exports with
+  # function_exported?/3, and its compile runs nothing of Price: the server
+  # skips every file of break_admin's plan. Price's exports change, so it
+  # compiles all of mix's plan after all.
+  def test_a_later_app_whose_files_are_all_skipped_still_meets_the_guards
+    brk = fixture_break("discount added", file: "skip_breaks.json")
+    worker = server(compiled_copy)
+    learned = worker.run(brk.tests, changed: [brk.file])
+    assert_equal :passed, learned.status, learned.output
+    assert_includes learned.output, "compiling BreakAdmin.Feature\n"
+
+    run = broken_run(worker, brk)
+    served = BreakCheck::Classification.call(load_profile(compiled_copy, "exunit", {}), brk, run)
+    cold = cold(brk)
+
+    assert_equal [:caught, :caught], [cold.result, served.result], run.output
+    assert_includes run.output, "compiling BreakAdmin.Feature\n"
+  end
+
   private
 
   # The block's result with `from` swapped for `to` in the copy's `path`,

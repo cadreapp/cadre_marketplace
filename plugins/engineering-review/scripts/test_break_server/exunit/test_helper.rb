@@ -18,6 +18,7 @@ module ExunitHelper
   FIXTURE = File.expand_path("../fixtures/exunit", __dir__)
   MIMIC_FIXTURE = File.expand_path("../fixtures/exunit_mimic", __dir__)
   UMBRELLA = File.expand_path("../fixtures/exunit_umbrella", __dir__)
+  SKIP_FIXTURE = File.expand_path("../fixtures/exunit_skip", __dir__)
   SERVER = File.expand_path("../../break_server/exunit.exs", __dir__)
 
   ELIXIR_REQUIRED = "the ExUnit server's tests need Elixir 1.20: run them under " \

@@ -1,0 +1,137 @@
+[
+  {
+    "name": "runtime word changes",
+    "file": "lib/skip_fixture/runtime/source.ex",
+    "from": "\"alpha\"",
+    "to": "\"beta\"",
+    "tests": [
+      "test/runtime_test.exs"
+    ]
+  },
+  {
+    "name": "greeting changes",
+    "file": "lib/skip_fixture/macro/source.ex",
+    "from": "\"hello\"",
+    "to": "\"bye\"",
+    "tests": [
+      "test/macro_test.exs"
+    ]
+  },
+  {
+    "name": "struct size grows",
+    "file": "lib/skip_fixture/struct/source.ex",
+    "from": "size: 1",
+    "to": "size: 2",
+    "tests": [
+      "test/struct_test.exs"
+    ]
+  },
+  {
+    "name": "limit grows",
+    "file": "lib/skip_fixture/body/source.ex",
+    "from": "do: 10",
+    "to": "do: 20",
+    "tests": [
+      "test/body_test.exs"
+    ]
+  },
+  {
+    "name": "describe renamed",
+    "file": "lib/skip_fixture/exports/plugin.ex",
+    "from": "def describe(x)",
+    "to": "def explain(x)",
+    "tests": [
+      "test/exports_test.exs"
+    ]
+  },
+  {
+    "name": "unit changes",
+    "file": "lib/skip_fixture/term/source.ex",
+    "from": "@unit \"kg\"",
+    "to": "@unit \"lb\"",
+    "tests": [
+      "test/term_test.exs"
+    ]
+  },
+  {
+    "name": "word becomes a number",
+    "file": "lib/skip_fixture/typed/source.ex",
+    "from": "do: \"w#{x}\"",
+    "to": "do: x * 2",
+    "tests": [
+      "test/typed_test.exs"
+    ]
+  },
+  {
+    "name": "size grows",
+    "file": "lib/skip_fixture/task/source.ex",
+    "from": "do: 3",
+    "to": "do: 4",
+    "tests": [
+      "test/task_test.exs"
+    ]
+  },
+  {
+    "name": "rules emptied",
+    "file": "lib/skip_fixture/verify/source.ex",
+    "from": "[:unique]",
+    "to": "[]",
+    "tests": [
+      "test/verify_test.exs"
+    ]
+  },
+  {
+    "name": "reader limit fixed",
+    "file": "lib/skip_fixture/own/reader.ex",
+    "from": "@limit SkipFixture.Own.Source.limit()",
+    "to": "@limit 10",
+    "tests": [
+      "test/own_test.exs"
+    ]
+  },
+  {
+    "name": "own limit grows",
+    "file": "lib/skip_fixture/own/source.ex",
+    "from": "do: 10",
+    "to": "do: 20",
+    "tests": [
+      "test/own_test.exs"
+    ]
+  },
+  {
+    "name": "relearn limit grows",
+    "file": "lib/skip_fixture/relearn/source.ex",
+    "from": "do: 10",
+    "to": "do: 20",
+    "tests": [
+      "test/relearn_test.exs"
+    ]
+  },
+  {
+    "name": "chain describe renamed",
+    "file": "lib/skip_fixture/chain/plugin.ex",
+    "from": "def describe(x)",
+    "to": "def explain(x)",
+    "tests": [
+      "test/chain_test.exs"
+    ]
+  },
+  {
+    "name": "deep limit grows",
+    "file": "lib/skip_fixture/deep/source.ex",
+    "from": "do: 10",
+    "to": "do: 20",
+    "tests": [
+      "test/deep_test.exs"
+    ]
+  },
+  {
+    "name": "env unit changes",
+    "file": "lib/skip_fixture/env/source.ex",
+    "from": "@unit \"kg\"",
+    "to": "@unit \"lb\"",
+    "tests": [
+      "test/env_test.exs"
+    ]
+  }
+]
