@@ -1,0 +1,21 @@
+[
+  {
+    "name": "the morning ends at nine",
+    "file": "lib/mimic_fixture/greeter.ex",
+    "from": "Clock.hour() < 12",
+    "to": "Clock.hour() < 9",
+    "tests": [
+      "test/afternoon_test.exs",
+      "test/morning_test.exs"
+    ]
+  },
+  {
+    "name": "the minute moves",
+    "file": "lib/mimic_fixture/clock.ex",
+    "from": "def minute, do: 30",
+    "to": "def minute, do: 31",
+    "tests": [
+      "test/afternoon_test.exs"
+    ]
+  }
+]

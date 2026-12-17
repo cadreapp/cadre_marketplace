@@ -43,6 +43,7 @@ defmodule BreakServer.Shadow do
     real_folder = Path.dirname(ebin)
     app_file = "#{app}.app"
     File.rm_rf!(root())
+    File.mkdir_p!(request_ebin())
     File.mkdir_p!(Path.join(folder, "ebin"))
     File.ln_s!(Path.join(ebin, app_file), Path.join([folder, "ebin", app_file]))
 
@@ -51,6 +52,23 @@ defmodule BreakServer.Shadow do
         do: File.ln_s!(Path.join(real_folder, entry), Path.join(folder, entry))
 
     Path.join(folder, "ebin")
+  end
+
+  @doc """
+  The folder that holds, while a request's tests run, the beam of each
+  module the request compiled, as a cold run's compile writes them to the
+  app's `ebin`.
+  """
+  def request_ebin, do: Path.join(root(), "request_ebin")
+
+  @doc "Writes `binary`, the beam of `module`, to the request's ebin."
+  def keep_beam(module, binary),
+    do: File.write!(Path.join(request_ebin(), "#{module}.beam"), binary)
+
+  @doc "Empties the request's ebin."
+  def drop_beams do
+    File.rm_rf!(request_ebin())
+    File.mkdir_p!(request_ebin())
   end
 
   @doc "Removes this server's shadow, if it made one."
@@ -472,10 +490,64 @@ defmodule BreakServer.Telemetry do
   end
 end
 
+defmodule BreakServer.Mimic do
+  @moduledoc false
+
+  @coordinator Mimic.Coordinator
+
+  @doc """
+  `{:ok, start}`: what `restore/1` puts back after each request, Mimic's
+  coordinator as the test helper left it, with the modules it marked to
+  copy, or nil when the app has no Mimic. `{:error, reason}` when no
+  request could get that start back: a module the helper already copied,
+  which the first request's after_suite callbacks would put back, or a
+  Mimic without the coordinator of Mimic 2.4 and later.
+  """
+  def start do
+    case Application.spec(:mimic, :vsn) do
+      nil -> {:ok, nil}
+      version -> start(coordinator_state(), version)
+    end
+  end
+
+  defp start(
+         %{__struct__: Mimic.Coordinator.State, modules_to_be_copied: marked} = state,
+         _version
+       ) do
+    case marked |> Enum.sort() |> Enum.find(&function_exported?(&1, :__mimic_info__, 0)) do
+      nil -> {:ok, state}
+      module -> {:error, "Mimic copied #{inspect(module)} at start"}
+    end
+  end
+
+  defp start(_state, version),
+    do: {:error, "Mimic #{version} has no coordinator this server can put back"}
+
+  defp coordinator_state do
+    case Process.whereis(@coordinator) do
+      nil -> nil
+      coordinator -> :sys.get_state(coordinator)
+    end
+  end
+
+  @doc """
+  Puts Mimic's coordinator back as `start` holds it: each ExUnit run's
+  after_suite callbacks unmark every module the test helper marked to
+  copy, which the next request's stubs need. Mimic clears a test's stubs
+  and allowances itself once its process exits.
+  """
+  def restore(nil), do: :ok
+
+  def restore(start) do
+    :sys.replace_state(@coordinator, fn _state -> start end)
+    :ok
+  end
+end
+
 defmodule BreakServer do
   @moduledoc false
 
-  alias BreakServer.{Manifest, Plan, Processes, Restore, Telemetry}
+  alias BreakServer.{Manifest, Mimic, Plan, Processes, Restore, Telemetry}
 
   # What `mix test` 1.20 requires test files with, under the project's own
   # `test_elixirc_options` (lib/mix/compilers/test.ex).
@@ -532,7 +604,8 @@ defmodule BreakServer do
     Code.require_file("test/test_helper.exs")
     ExUnit.configure(seed: 0)
 
-    with {:ok, md5s} <- md5s(manifest) do
+    with {:ok, md5s} <- md5s(manifest),
+         {:ok, mimic} <- Mimic.start() do
       {:ok,
        %{
          manifest: manifest,
@@ -540,7 +613,8 @@ defmodule BreakServer do
          md5s: md5s,
          replaced: replaced(md5s),
          warnings_as_errors: warnings_as_errors,
-         app_envs: loaded_app_envs()
+         app_envs: loaded_app_envs(),
+         mimic: mimic
        }}
     end
   end
@@ -590,6 +664,7 @@ defmodule BreakServer do
         %{"id" => id, "tests" => tests, "changed" => changed} = JSON.decode!(line)
         status = answer(start, tests, changed)
         restore_app_envs(start.app_envs)
+        Mimic.restore(start.mimic)
         # A test's output without a final newline would swallow the done line.
         IO.write("\n")
         IO.puts("@@break-check done #{id} #{status}")
@@ -632,7 +707,7 @@ defmodule BreakServer do
       with {:ok, warnings, compiled} <- compile(files, start, recheck),
            :ok <- print_stored_warnings(start.manifest, compiled, before.modules),
            :ok <- fail_on_warnings(warnings, start.warnings_as_errors) do
-        run_tests(tests)
+        with_request_beams(fn -> run_tests(tests) end)
       else
         :error ->
           1
@@ -644,6 +719,7 @@ defmodule BreakServer do
     after
       # A file required again finds its modules gone.
       Code.unrequire_files(Code.required_files() -- before.files)
+      BreakServer.Shadow.drop_beams()
       put_back(start, before.modules)
     end
   end
@@ -705,7 +781,10 @@ defmodule BreakServer do
 
     options = [
       return_diagnostics: true,
-      each_module: fn file, module, _binary -> each_module(cycles, manifest, file, module) end,
+      each_module: fn file, module, binary ->
+        BreakServer.Shadow.keep_beam(module, binary)
+        each_module(cycles, manifest, file, module)
+      end,
       each_cycle: fn -> each_cycle(cycles, start, recheck) end
     ]
 
@@ -946,6 +1025,22 @@ defmodule BreakServer do
     do: "its md5 differs from the start"
 
   defp helper_loss_reason(_module, _now), do: "it was compiled in memory and is gone"
+
+  # While the tests run, the request's beams come first on the code path, so
+  # what reads a module's beam rather than its loaded code finds the beam a
+  # cold run's compile wrote, as Mimic, which copies a module from
+  # `:code.get_object_code/1`. A module that a test unloads, as Mimic's
+  # after_suite reset does, loads again from there too.
+  defp with_request_beams(run) do
+    ebin = String.to_charlist(BreakServer.Shadow.request_ebin())
+    true = :code.add_patha(ebin, :nocache)
+
+    try do
+      run.()
+    after
+      :code.del_path(ebin)
+    end
+  end
 
   # 1 when `mix test` would exit non-zero: a failed or an invalid test, or a
   # test file that doesn't compile.

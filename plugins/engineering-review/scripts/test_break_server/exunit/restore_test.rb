@@ -184,6 +184,42 @@ class RestoreTest < Minitest::Test
     end
   end
 
+  # The request's beams sit first on the code path only while its tests
+  # run: the next request's compile sees the path a cold compile sees.
+  def test_the_next_compile_has_no_request_ebin_on_its_code_path
+    probe = "lib/break_fixture/path_probe.ex"
+    fresh_copy do |root|
+      compile(root) do
+        File.write(File.join(root, probe), <<~EX)
+          defmodule BreakFixture.PathProbe do
+            @paths Enum.map(:code.get_path(), &to_string/1)
+
+            def paths, do: @paths
+          end
+        EX
+        File.write(File.join(root, "test/path_probe_test.exs"), <<~EXS)
+          defmodule BreakFixture.PathProbeTest do
+            use ExUnit.Case, async: true
+
+            test "prints the code path at compile time" do
+              IO.puts("compile path: " <> JSON.encode!(BreakFixture.PathProbe.paths()))
+            end
+          end
+        EXS
+      end
+      worker = server(root)
+      verdict(worker, fixture_break("add adds one", file: "breaks.json"), "exunit")
+      brk = BreakCheck::Break.new(name: "probe again", file: probe, from: "def paths, do: @paths",
+        to: "def paths, do: @paths ++ []", tests: ["test/path_probe_test.exs"])
+
+      run = broken_run(worker, brk)
+
+      assert_equal :passed, run.status, run.output
+      paths = JSON.parse(run.output[/^compile path: (.+)$/, 1])
+      assert_empty paths.grep(/request_ebin/), paths.join("\n")
+    end
+  end
+
   def test_a_beam_built_from_other_code_is_a_death
     fresh_copy do |root|
       calc = File.join(root, "lib/break_fixture/calc.ex")
