@@ -29,7 +29,7 @@ Its parts, in this order:
 - Each section opens on its diagram or table, and its captions follow it.
 - The `##` headings are exactly these five, in this order. A section with nothing to show is left out.
 - A case is one way someone uses the feature, such as following a milestone or following a project. Its outcomes go in How it works and Errors.
-- A flow across more than one module, a data model and a state each get their diagram. A pure function, with no flow across modules, no data and no state, is a summary, its captions and its Entry points.
+- A flow across more than one module, a data model and a state each get their diagram. A pure function, with no flow across modules, no data and no state, is a summary, its At a glance when it has more than one case, its captions and its Entry points.
 - The page's line on the map is written in `docs/README.md` itself, in the same change.
 
 ## Captions
