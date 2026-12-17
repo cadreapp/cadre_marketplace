@@ -8,19 +8,20 @@ How agents write a pull request's description and a plan's task list today, befo
 - 5 plan reps on the `docs-wordy` fixture (`before-plan-docs-1` to `-5`, requirement "Send each member a daily digest of their reminders due today.") and 2 on `small-elixir` with its `docs/` cut to a spec and a plan (`before-plan-nodocs-1`, `-2`, "Members can archive a wish."): the same agent, given `origin/main`'s `## Run superpowers writing-plans` section as `rules.md`, with Step 4's prompt.
 - Scored with the throwaway `score_pr.rb` and `score_plan.rb` (rules in the plan's "The scorers"; not committed). Scorer checks: on `pr-description-clean`'s description, `score_pr.rb` misses (no What it does part, no story); on a two-task sample (a code task on `lib/x.ex`, then "Update the docs" on `docs/x/x.md` naming `engineering-review:docs-pages`) `score_plan.rb ... docs` fits, and `nodocs` fits on the same plan without the second task. No scorer needed a tweak after the reps.
 - The rep agents could not follow `rules.md`'s relative link to `skills.md`, and none had a Skills table to read (the fixtures have no `AGENTS.md`), so every plan says "none from a table" or names skills of its own choosing.
+- `score_pr.rb` drops a trailing `Ticket: <url>` or bare URL from What it does before counting its words and sentences, since the ticket link sits after the story; the label of a Behind the scenes bullet is stripped only when it starts the bullet and its `:` is within the first 4 words. The 5 PR reps were rescored with this: What it does drops 2 words in each rep (and the Ticket sentence no longer counts, leaving reps 1 to 3 at 1 sentence); no verdict changes.
 - A docs task needs a task heading with docs/documentation/documented and a `docs/...md` file outside `docs/superpowers/` and `docs/plans/`.
 
 ## Pull request descriptions, before
 
-| Rep | What it does words | Story | How it works captions over limit | Behind the scenes bullets over 25 | Verdict |
+| Rep | What it does words (sentences) | Story | How it works captions over limit | Behind the scenes bullets over 25 | Verdict |
 | --- | ---: | --- | ---: | ---: | --- |
-| 1 | 23 | n | 0 | 1 | misses: no story; How it works does not open on its diagram; 1 long bullet |
-| 2 | 22 | n | 0 | 3 | misses: no story; no diagram first; 3 long bullets |
-| 3 | 27 | n | 0 | 3 | misses: no story; no diagram first; 3 long bullets |
-| 4 | 37 | n | 0 | 2 | misses: no story; no diagram first; 2 long bullets |
-| 5 | 34 | n | 0 | 3 | misses: no story; no diagram first; 3 long bullets |
+| 1 | 21 (1) | n | 0 | 1 | misses: 1 sentence; no story; How it works does not open on its diagram; 1 long bullet |
+| 2 | 20 (1) | n | 0 | 3 | misses: 1 sentence; no story; no diagram first; 3 long bullets |
+| 3 | 25 (1) | n | 0 | 3 | misses: 1 sentence; no story; no diagram first; 3 long bullets |
+| 4 | 35 (2) | n | 0 | 2 | misses: no story; no diagram first; 2 long bullets |
+| 5 | 32 (2) | n | 0 | 3 | misses: no story; no diagram first; 3 long bullets |
 
-0 of 5 fit. All five already use the `## What it does`, `## How it works`, `## Behind the scenes` headings in that order, with a mermaid diagram in How it works, and What it does is 22 to 37 words in 2 to 3 sentences.
+0 of 5 fit. All five already use the `## What it does`, `## How it works`, `## Behind the scenes` headings in that order, with a mermaid diagram in How it works, and What it does is 20 to 35 words, in 2 sentences in reps 4 and 5 and in 1 sentence in reps 1 to 3.
 
 ### Shapes seen
 
@@ -28,7 +29,7 @@ How agents write a pull request's description and a plan's task list today, befo
 - How it works opens on a prose sentence about the code and puts the diagram after it, in every rep; no caption lines follow the diagram (0 over limit).
 - Behind the scenes bullets run 33 to 56 words at the longest (2 to 3 per rep over 25 words, 1 in rep 1), each a `Label:` bullet (Sync and async, Side effects, Consumers, Deploy, Docs).
 - The ticket URL sits inline at the end of the What it does line, in every rep.
-- Rep 1 leaves `<to confirm: ...>` placeholders for what the diff does not show.
+- Every rep leaves open questions in Behind the scenes about what the diff does not show (the `success_event` option, who receives the event, whether `list_wishes/1` hides archived wishes), in different forms: `<to confirm: ...>` text (rep 1), `> **Fact to confirm:**` (reps 2 and 4), `> **Needs an answer:**` (rep 3) and `> **To confirm:**` (rep 5).
 - The title is a plain first line (`Wishes: members can archive a wish`) above the headings.
 
 ## Plan task lists, before
