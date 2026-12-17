@@ -2,12 +2,10 @@
 
 > A member who chose Slack gets each Notify me message as a Slack direct message, and the email when Slack can't take it.
 
-| Member sends theirs by | Organization's Slack       | The message goes as                 |
-|------------------------|----------------------------|-------------------------------------|
-| Email                  | any                        | an email                            |
-| Slack                  | connected, token accepted  | a Slack direct message              |
-| Slack                  | none, or its token refused | an email, until an owner connects it |
-| Slack                  | does not know the address  | an email that says so               |
+| Member sends theirs by | The message goes as                                           |
+|------------------------|---------------------------------------------------------------|
+| Email                  | an email                                                      |
+| Slack                  | a Slack direct message, or the email when Slack can't take it |
 
 - Each member picks Email or Slack under Send mine by, in the Notify me menu.
 
