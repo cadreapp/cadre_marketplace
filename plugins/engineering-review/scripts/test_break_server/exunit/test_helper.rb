@@ -17,6 +17,7 @@ module ExunitHelper
 
   FIXTURE = File.expand_path("../fixtures/exunit", __dir__)
   MIMIC_FIXTURE = File.expand_path("../fixtures/exunit_mimic", __dir__)
+  UMBRELLA = File.expand_path("../fixtures/exunit_umbrella", __dir__)
   SERVER = File.expand_path("../../break_server/exunit.exs", __dir__)
 
   ELIXIR_REQUIRED = "the ExUnit server's tests need Elixir 1.20: run them under " \
@@ -162,15 +163,17 @@ module ExunitHelper
   # The fixture's `breaks` file, or only the breaks of it named in `only`,
   # through the runner, --cold in one copy and with the server in another,
   # both within SCRIPT_TIMEOUT. Both give `exit_code`, `summary` and the
-  # same proofs, named `ledger_names`. `helper_loads` counts the loads of
-  # the fixture's test_helper.exs, cold's then the server run's: a server
-  # that hands a break back to cold unasked, or dies, loads it more.
-  def assert_server_matches_cold(breaks, exit_code:, summary:, ledger_names:, helper_loads:, only: nil)
+  # same proofs, named `ledger_names`, under `profile` or the default one.
+  # `helper_loads` counts the loads of the fixture's test helpers, cold's then
+  # the server run's: a server that hands a break back to cold unasked, or
+  # dies, loads them more.
+  def assert_server_matches_cold(breaks, exit_code:, summary:, ledger_names:, helper_loads:, only: nil, profile: nil)
     fresh_copy do |cold_root|
       fresh_copy do |served_root|
         deadline = BreakCheck.clock + SCRIPT_TIMEOUT
-        cold, cold_status = run_breaks(cold_root, breaks, only, ["--cold"], deadline)
-        served, served_status = run_breaks(served_root, breaks, only, [], deadline)
+        flags = profile ? ["--profile", profile] : []
+        cold, cold_status = run_breaks(cold_root, breaks, only, ["--cold", *flags], deadline)
+        served, served_status = run_breaks(served_root, breaks, only, flags, deadline)
 
         assert_equal [exit_code, summary], [cold_status.exitstatus, summary_line(cold)], cold
         assert_equal [exit_code, summary], [served_status.exitstatus, summary_line(served)], served
@@ -333,8 +336,7 @@ module ExunitHelper
     script = <<~EXS
       {:__block__, _, forms} = Code.string_to_quoted!(File.read!(#{SERVER.inspect}))
       Code.eval_quoted({:__block__, [], Enum.drop(forms, -1)})
-      path = Path.join(Mix.Project.manifest_path(), "compile.elixir")
-      {:ok, %{sources: sources}} = BreakServer.Manifest.load(path)
+      {:ok, %{sources: sources}} = BreakServer.Manifest.load(BreakServer.Apps.list())
       IO.puts("value: " <> JSON.encode!(#{expression}))
     EXS
     output, status = run_capped(["mix", "run", "--no-compile", "-e", script], chdir: root, env: {"MIX_ENV" => "test"})

@@ -2171,15 +2171,18 @@ class BreakCheckTest(unittest.TestCase):
                      "a telemetry handler is detached during the compile", "detached during the compile`", "only when the app has started `:telemetry`",
                      "the shadow's path", "SIGKILL", "`terminate/2`", "ends normally during a compile counts as a death",
                      "Mimic copied <Module> at start`", "has no coordinator this server can put back`", "Mimic 2.4", "the modules the test helper marked to copy",
-                     "`:code.get_object_code/1`", "the beams the request compiled"):
+                     "`:code.get_object_code/1`", "the beams the request compiled",
+                     "From an umbrella's root", "in its own project and folder", "starts every app", "outside every app's folder", "fails that app's warnings only", "a folder only its user can open",
+                     "one compile per app", "the beams earlier apps compiled"):
             self.assertIn(text, server)
+        self.assertNotIn("fails a request on any app's warning", server)
         self.assertNotIn("Mimic's record of the modules it copied", server)
         for text in ("`scripts/break_server/exunit.exs`", "`scripts/test_break_server/exunit/`", "`scripts/test_break_server/fixtures/exunit/`", "Once the runner's tests are green", "leaves the file the size mix recorded at that compile", "a module set unlike mix's",
                      "a module that asks mix to recompile it", "a file defining no module compiled only when it changed", "a module asking mix to recompile it answered `cold`",
-                     "`scripts/test_break_server/fixtures/exunit_mimic/`"):
+                     "`scripts/test_break_server/fixtures/exunit_mimic/`", "`scripts/test_break_server/fixtures/exunit_umbrella/`", "only to a compile in a later second"):
             self.assertIn(text, contract)
         for test in ("fixture", "harness", "start", "request", "restore", "replaced", "recompile", "export_cycle", "processes", "warnings", "stored_warnings", "kit",
-                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic"):
+                     "end_to_end", "end_to_end_more", "end_to_end_more_rest", "end_to_end_cold", "mimic", "umbrella", "umbrella_end_to_end"):
             self.assertIn(f"`{test}_test.rb`", contract)
 
     def test_ep_g4_requires_a_proof_per_branch_and_points_to_break_check(self):

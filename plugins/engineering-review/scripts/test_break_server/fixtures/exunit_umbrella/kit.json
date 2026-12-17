@@ -1,0 +1,6 @@
+{
+  "breaks": "breaks.json",
+  "spoof_test": "apps/break_core/test/spoof_test.exs",
+  "slow_test": "apps/break_core/test/slow_test.exs",
+  "cold_change": "README.md"
+}

@@ -86,7 +86,6 @@ Every team repo runs its breaks as fast as its stack allows: in parallel workers
 
 ## Non-goals
 
-- kinfield's umbrella server. Its one profile runs five apps from the root, and a break in one app can be caught by another's tests: one server would need per-app manifests and cross-app cascades. kinfield gets `--jobs` (its profile already names `{partition}`); a spike can reopen its server *(my call)*.
 - Cutting cadre's own compile-time links (the Ash domains aliasing resources, `VerifyWebhook` plugged in the endpoint at compile time, `AccountCheck.platforms/0` read by `SetupLive`) and skipping `ash.setup` in break runs. Both speed up cold runs and the server's recompiles, but they are cadre changes for their own spec.
 - Changing what a break, a proof, the ledger or the table is.
 
@@ -398,6 +397,14 @@ Extensive means each of these, all in CI, one job per stack:
 - **Deployable alone:** a repo whose helper copies nothing with Mimic sees no change.
 - **Consumers:** colette-api, from its half of increment 3.
 - [x] PR cadreapp/cadre_marketplace#67
+
+### Increment 3d — The ExUnit server serves an umbrella (cadre marketplace, kinfield)
+
+- **Delivers:** from an umbrella's root, `exunit.exs` reads every app's manifest and compiles as mix compiles each app in turn: one compile per app, in its own project and folder, under its own options, from what the apps it depends on recompiled or made stale, its check reading the beams earlier apps compiled. It asks each app's modules whether to recompile from that app's folder, and runs each app's tests there, after its own test helper. A third fixture, `fixtures/exunit_umbrella/`, holds three apps; `umbrella_test.rb` and `umbrella_end_to_end_test.rb` compare its breaks with cold runs. engineering-review 0.31.0. Then kinfield's profile gains `server`.
+- **Measured:** kinfield's PR records 14 breaks across its five apps, cold and served, with identical proofs, and the 7 of them caught, cold and served.
+- **Deployable alone:** a plain project's server is unchanged; before it, an umbrella's server exited before ready, and its runs went cold.
+- **Consumers:** kinfield.
+- [ ] PR cadreapp/cadre_marketplace#68, kinfieldapp/kinfield#84
 
 ### Increment 4 — The Vitest server (cadre marketplace)
 
