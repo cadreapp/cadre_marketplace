@@ -2,10 +2,10 @@
 
 > A member follows a milestone or project and gets one message when it ships or finishes.
 
-| Follow    | From             | Message                          | Ends when            |
-|-----------|------------------|----------------------------------|----------------------|
-| Milestone | bell on its card | "Deployed: <title> (<slug>/<n>)" | it is deployed       |
-| Project   | Notify me menu   | "Finished: <name>"               | every milestone done |
+| Follow    | From             | Message                            | Ends when            |
+|-----------|------------------|------------------------------------|----------------------|
+| Milestone | bell on its card | `Deployed: <title> (<slug>/<n>)`   | it is deployed       |
+| Project   | Notify me menu   | `Finished: <name>`                 | every milestone done |
 
 - A second click on the bell, or unticking the menu item, stops following.
 
@@ -30,7 +30,7 @@ sequenceDiagram
   D->>N: DELETE the subscriptions RETURNING them
   D->>W: one job per row deleted, same transaction
   W->>W: hand over to Slack delivery, or go on
-  W->>Re: deliver_once, key notify-<subscription id>
+  W->>Re: deliver_once, keyed by the subscription id
 ```
 
 - Rows are deleted as their message is queued: one message, ever.
