@@ -1316,7 +1316,7 @@ class PrDescriptionTest < Minitest::Test
     behind = part(4)
     ["the frontends and apps that depend on the change, whether each must change to keep working, and the order they deploy in — or that none must change.", "This line is always there",
      "A contract other apps use changes by adding the new first, moving every consumer, and removing the old only once no deployed consumer uses it, installed mobile app versions included",
-     "The line also shows the change meets three conditions: it works while the previous version still runs during the rollout, with every column the previous version reads or writes still in place; what is unfinished is out of users' reach; and a rollback loses no data.",
+     "The item also shows the change meets three conditions: it works while the previous version still runs during the rollout, with every column the previous version reads or writes still in place; what is unfinished is out of users' reach; and a rollback loses no data.",
      "the reason for each check the change turns off or weakens: a disabled lint, a new ignore, skip or baseline entry, a skipped test, a loosened threshold, or a pre-commit or CI step removed or made non-blocking."].each { |text| assert_includes behind, text }
     refute_includes skill, "elixir #"
     refute_includes skill, "never loosened"
@@ -1336,15 +1336,17 @@ class PrDescriptionTest < Minitest::Test
 
   def test_what_it_does_opens_on_a_story
     what = part(1)
-    ["story", "2–3 sentences", "60 words", "Until now", "a member, an admin, the mobile app, a caller of the API", "real-looking values",
-     "A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story"].each { |text| assert_includes what, text }
-    assert_includes what, "The story reads `<who> wants <goal>. Until now, <how it was done, or that it could not be>. Now, <what they do and get>.`"
+    ["2–3 sentences", "60 words", "a member, an admin, the mobile app, a caller of the API", "real-looking values",
+     "A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works."].each { |text| assert_includes what, text }
+    assert_includes what, "The story reads `<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.`"
   end
 
   def test_each_part_is_captions_within_its_limit
     assert_includes parts, "A caption is one fact on one line"
-    ["the diagram first", "5 captions", "20 words"].each { |text| assert_includes part(3), text }
-    ["25 words", "sub-bullets"].each { |text| assert_includes part(4), text }
+    assert_includes parts, "A part holds the story, captions, a diagram or a table, and nothing longer."
+    ["the diagram first", "5 captions", "20 words", "for every change that adds or changes behaviour. When a diagram is needed, the diagram first",
+     "A change inside one function is one or two captions, with no diagram."].each { |text| assert_includes part(3), text }
+    ["One bullet for each item that applies, at most 25 words", "sub-bullets of at most 25 words each"].each { |text| assert_includes part(4), text }
     assert_includes part(5), "one caption line"
   end
 
@@ -1406,7 +1408,7 @@ class PrDescriptionTest < Minitest::Test
     template = skill[/^## Template\n(.*?)^## Not essential\n/m, 1]
     ["\n## Before deploying\n\n- [ ] ", "\n\nCadre: <slug>/<n>\n````\n",
      "- Consumers: <each frontend and app, whether it must change, and the order they deploy in, or \"none\">",
-     "<Who> wants <goal>. Until now,", "## How it works\n\n```mermaid",
+     "<Who> wants <goal>. Until now,", "with real-looking values>.\n\n<Ticket link.>\n\n## Before deploying", "## How it works\n\n```mermaid",
      "- Deploy:\n  - <the order when this change goes first, or that it doesn't matter>\n  - <what stays behind a flag, and what comes after the deploy>\n  - <that it works while the previous version runs, keeps unfinished work out of users' reach and loses no data on rollback>"].each { |text| assert_includes template, text }
   end
 end

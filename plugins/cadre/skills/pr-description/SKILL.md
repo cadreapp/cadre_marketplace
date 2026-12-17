@@ -27,15 +27,15 @@ When the spec can be read, `<i>` is the increment's number and `<n>` the number 
 
 A description holds these parts, in this order, and nothing else.
 
-A caption is one fact on one line, within its part's limit. A part holds captions, a diagram or a table, and nothing longer.
+A caption is one fact on one line, within its part's limit. A part holds the story, captions, a diagram or a table, and nothing longer.
 
-1. **What it does.** A story of 2–3 sentences, at most 60 words, then the ticket link when there is one. The story reads `<who> wants <goal>. Until now, <how it was done, or that it could not be>. Now, <what they do and get>.`: who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person, and what they get has real-looking values.
+1. **What it does.** A story of 2–3 sentences, at most 60 words, then the ticket link when there is one. The story reads `<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.`: who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person.
 
    > A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys.
 
    A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works.
 2. **Before deploying,** only when something must happen before the code ships: an env var or secret to set or unset, another repo to deploy first, a manual step. Each item is done, and ticked, before this pull request deploys. An item for another repo's pull request reads `<repo>#<n> is deployed`. The order of the steps of one Cadre milestone needs no item: Cadre shows the later step Blocked until the earlier one deploys. Getting this pull request into the default branch, such as retargeting it or merging the pull request under it, is part of merging it, not an item. A heading line that reads exactly `## Before deploying`, then one `- [ ]` item for each, and nothing else: Cadre reads this section by name and shows the pull request as held until its items are ticked. Its items are ticked as "Tick a Before deploying item" in the `cadre:cadre` skill says. A change that needs nothing has no section.
-3. **How it works,** for every change that adds or changes behaviour: the diagram first, then at most 5 captions of at most 20 words, each a fact the diagram cannot show. The diagrams are mermaid, of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
+3. **How it works,** for every change that adds or changes behaviour. When a diagram is needed, the diagram first, then at most 5 captions of at most 20 words, each a fact the diagram cannot show. The diagrams are mermaid, of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
    - A diagram is needed when the path crosses more than one function or module, or has branches or actors a reader must follow. A change inside one function is one or two captions, with no diagram.
    - The diagrams agree with the code: each step, participant and branch they show exists, in that order. A diagram may simplify; it never contradicts the code.
    - A change with no behaviour change has no How it works, as part 1 says.
@@ -44,7 +44,7 @@ A caption is one fact on one line, within its part's limit. A part holds caption
    - **sync and async:** every job, event, scheduled or deferred work the change adds or changes, with its retries, delivery guarantees and ordering;
    - **side effects:** what leaves the app (emails, push, SMS, external API calls, events or webhooks other apps receive, broadcasts to clients), writes to records other than the one the change is about, and anything that cannot be undone. The main write itself, logs, metrics, toasts and navigation are not listed;
    - **consumers:** the frontends and apps that depend on the change, whether each must change to keep working, and the order they deploy in — or that none must change. A contract other apps use changes by adding the new first, moving every consumer, and removing the old only once no deployed consumer uses it, installed mobile app versions included. This line is always there;
-   - **deploy:** the order when this change goes first, that the order doesn't matter, what stays behind a flag, and what comes after the deploy. The line also shows the change meets three conditions: it works while the previous version still runs during the rollout, with every column the previous version reads or writes still in place; what is unfinished is out of users' reach; and a rollback loses no data. What must happen before this change ships is a Before deploying item, not a line here;
+   - **deploy:** the order when this change goes first, that the order doesn't matter, what stays behind a flag, and what comes after the deploy. The item also shows the change meets three conditions: it works while the previous version still runs during the rollout, with every column the previous version reads or writes still in place; what is unfinished is out of users' reach; and a rollback loses no data. What must happen before this change ships is a Before deploying item, not a line here;
    - **docs:** the doc page checked when no docs changed, and why nothing needed to change;
    - **loosened checks:** the reason for each check the change turns off or weakens: a disabled lint, a new ignore, skip or baseline entry, a skipped test, a loosened threshold, or a pre-commit or CI step removed or made non-blocking.
 5. **Screenshots and videos,** only for frontend changes: templates, components, pages, screens, widgets, styles, client-side routes, UI copy or assets.
@@ -63,7 +63,9 @@ The check judges the content, not the heading names: the right content under oth
 ````markdown
 ## What it does
 
-<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>. <Ticket link.>
+<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.
+
+<Ticket link.>
 
 ## Before deploying
 
