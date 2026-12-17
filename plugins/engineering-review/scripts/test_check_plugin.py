@@ -929,7 +929,8 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("`<feature> (<i>/<n>): <what it delivers>`", "`<feature>: <what it delivers>`",
                      "## What it does", "## How it works", "## Behind the scenes", "## Screenshots and videos",
-                     "> **Picture to add:** <screen> — <state>, <before | after>", "> **Video to add:** <flow>"):
+                     "> **Picture to add:** <screen> — <state>, <before | after>", "> **Video to add:** <flow>",
+                     "> **Fact to add:** <what is missing>"):
             self.assertIn(text, skill)
         for section in ("## The title", "## The parts", "## Template", "## Not essential", "## Marked spots", "## A repository's own template"):
             self.assertIn(f"\n{section}\n", skill)
@@ -1012,8 +1013,8 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("One light read against `cadre:pr-description`",
                      "**Outdated**, a claim or diagram that contradicts the code: 🟠;",
-                     "**Incomplete**, a part `cadre:pr-description` requires that is missing",
-                     "The story, the limits, what to cut and the title's wording stay the writer's."):
+                     "**Incomplete**, a part `cadre:pr-description` requires that is missing, at the severity its bullet below gives.",
+                     "The story's shape, the limits, what to cut and the title's wording stay the writer's."):
             self.assertIn(text, item)
         self.assertEqual(re.findall(r"^- \*\*([^*]+)\*\*", item, re.M),
                          ["Title.", "What it does.", "How it works.", "Before deploying (EP-F5).", "Screenshots and videos,",
@@ -1077,8 +1078,8 @@ class SkillContentTest(unittest.TestCase):
     def test_the_writer_knows_when_a_draft_is_done(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
 
-        self.assertIn("A draft is done when each part is there or left out by its own \"only when\", "
-                      "every line of text is a caption within its part's limit, "
+        self.assertIn("A draft is done when each part is there in its shape or left out by its own \"only when\", "
+                      "every caption is within its part's limit, "
                       "and every fact the writer does not know is a marked spot.", skill)
 
     def test_the_agents_caller_is_told_to_start_from_the_skill(self):
@@ -1266,12 +1267,14 @@ class SkillContentTest(unittest.TestCase):
         self.assertIn("Title findings go in the lists too.", section)
         self.assertIn("an outdated or incomplete finding", section)
         self.assertIn("**Required** holds the 🔴 and 🟠 ones of those gaps", section)
+        self.assertIn("**Required**\n  - F-NN: <what to add or fix, in one line>\n\n  **Suggested**\n  - F-NN: <what to add or fix, in one line>\n", section)
 
     def test_the_agent_checks_the_description_for_what_is_outdated_or_missing(self):
         agent = (PLUGIN_DIR / "agents" / "review-companion.md").read_text(encoding="utf-8")
 
         self.assertIn("for only what is outdated or missing: its place in the title", agent)
-        self.assertIn("a short comment, when the description has an outdated or incomplete finding, of what is required", agent)
+        self.assertIn("When the description has an outdated or incomplete finding, as a reviewer you offer the author a short comment of what is required "
+                      "and what is suggested — posted only once approved; as the author, a redraft — applied only once approved", agent)
 
     def test_a_rewrite_keeps_the_repository_template(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")

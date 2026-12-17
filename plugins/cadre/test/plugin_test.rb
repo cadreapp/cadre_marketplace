@@ -1292,7 +1292,7 @@ class PrDescriptionTest < Minitest::Test
 
   def test_it_says_what_the_standard_is_for_without_naming_other_plugins
     opening = skill[/^# PR description\n\n(.*?)\n\n## /m, 1]
-    assert_includes opening, "whoever writes a PR follows it, and a reviewer checks every PR against it"
+    assert_includes opening, "whoever writes a PR follows it, and a review reads every PR against it for what is outdated or missing"
     ["engineering-principles", "review-companion"].each { |text| refute_includes opening, text }
   end
 
@@ -1342,16 +1342,20 @@ class PrDescriptionTest < Minitest::Test
     what = part(1)
     ["2–3 sentences", "60 words", "a member, an admin, the mobile app, a caller of the API", "real-looking values",
      "A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works."].each { |text| assert_includes what, text }
+    assert_includes what, "who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person."
+    assert_includes what, "> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys."
     assert_includes what, "The story reads `<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.`"
   end
 
   def test_each_part_is_captions_within_its_limit
     assert_includes parts, "A caption is one fact on one line"
     assert_includes parts, "A part holds the story, captions, a diagram or a table, and nothing longer."
-    ["the diagram first", "5 captions", "20 words", "When a diagram is needed, the diagram first", "at most 5 captions of at most 20 words",
+    ["When a diagram is needed, the diagram first", "at most 5 captions of at most 20 words, each a fact the diagram cannot show.",
      "A change inside one function is one or two captions of at most 20 words, with no diagram."].each { |text| assert_includes part(3), text }
     ["One bullet for each item that applies, at most 25 words", "sub-bullets of at most 25 words each"].each { |text| assert_includes part(4), text }
-    assert_includes part(5), "one caption line"
+    assert_includes part(5), "one caption line: which screen and state it shows, and what changed on it."
+    assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "\n- <a caption: one fact the diagram cannot show>\n"
+    assert_includes section(skill, "## Not essential"), "The writer's cuts: detail a reader does not need to understand what changed and how it works."
   end
 
   def test_before_deploying_holds_what_a_deploy_needs_first_and_how_items_are_ticked
@@ -1372,10 +1376,12 @@ class PrDescriptionTest < Minitest::Test
   end
 
   def test_a_draft_is_done_only_when_every_part_is_there_and_nothing_is_invented
-    assert_includes parts, %q{A draft is done when each part is there or left out by its own "only when", every line of text is a caption within its part's limit, and every fact the writer does not know is a marked spot.}
+    assert_includes parts, %q{A draft is done when each part is there in its shape or left out by its own "only when", every caption is within its part's limit, and every fact the writer does not know is a marked spot.}
     marked = section(skill, "## Marked spots")
-    ["It is never invented.", "`> **Picture to add:** <screen> — <state>, <before | after>`", "`> **Video to add:** <flow>`",
-     "`> **Break checks to add:** <runner> --table`"].each { |text| assert_includes marked, text }
+    ["`> **Picture to add:** <screen> — <state>, <before | after>`", "`> **Video to add:** <flow>`",
+     "`> **Break checks to add:** <runner> --table`", "a draft holds a marker on a line of its own, outside the captions, in exactly one of these forms",
+     "- `> **Fact to add:** <what is missing>`, for a fact the writer does not know.",
+     "A fact the writer does not know is asked for or left as a `Fact to add` marked spot. It is never invented."].each { |text| assert_includes marked, text }
   end
 
   def test_pictures_are_captured_hosted_embedded_and_cleaned_up
@@ -1823,7 +1829,7 @@ class WritingPlansTest < Minitest::Test
   def docs_task_rule = run_section[/^   - \*\*The docs task\.\*\* .*$/] || flunk("no docs task rule")
 
   def test_the_plan_has_a_docs_task_when_the_repo_has_a_docs_page
-    ["a page under `docs/` other than `docs/superpowers/` and `docs/plans/`", "each page and map edge", "`engineering-review:docs-pages`",
+    ["a page under `docs/` other than `docs/superpowers/` and `docs/plans/`", "each page and map edge (`docs/README.md`) the pull request adds or updates", "`engineering-review:docs-pages`",
      "when that skill is among your available skills", "the page checked", "A repo with no such page has no docs task.",
      "otherwise to the repo's own docs convention, and you tell the person the skill is missing", "listed among its skills",
      "and why, for the description's Docs line", "the plan's last task before the final review is a docs task"].each { |text| assert_includes docs_task_rule, text }
