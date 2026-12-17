@@ -81,4 +81,4 @@ A page is done when:
 
 ## Example
 
-A worked map and a feature split in two: [example](example/README.md).
+A map excerpt and a feature split in two: [example](example/README.md).
