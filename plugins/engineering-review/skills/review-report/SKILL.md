@@ -100,14 +100,13 @@ Every SQL block in the report starts with a line that says what it is: `-- engin
 | Part | Status | Findings |
 |---|---|---|
 | Title | <present · missing · wrong place> | <F-NN, … or "none"> |
-| What it does | <present · missing> | <…> |
+| What it does | <present · missing · outdated> | <…> |
 | Before deploying | <present · missing items · not needed> | <…> |
-| How it works | <present · missing · not needed> | <…> |
-| Behind the scenes | <present · missing items> | <…> |
+| How it works | <present · missing · outdated · not needed> | <…> |
+| Behind the scenes | <present · missing items · outdated> | <…> |
 | Screenshots and videos | <present · missing · not needed> | <…> |
 | Break checks | <present · missing · not needed> | <…> |
 | Cadre line | <present · missing · not needed> | <…> |
-| Not essential | <none · n to cut> | <…> |
 
 ## 7. Data access & performance
 
@@ -229,7 +228,7 @@ When the change has a pull request on GitHub, the report belongs on that PR as a
 
 The description's EP-F5 findings are acted on by role. What would be posted or applied always appears in the report's section 6, and is posted or applied only when approved in advance.
 
-- **When.** Only when the title and description were read or pasted and the passes found a gap in them: an EP-F5 finding, or a description that leaves out the consumers line (EP-E5), the deploy order (EP-I5), the doc page checked (elixir #59) or a loosened check's reason (EP-I3) — except for the author with no PR yet, who always gets a draft. When the description has no such gap, nothing is offered: say so in one line.
+- **When.** Only when the title and description were read or pasted and the passes found an outdated or incomplete finding in them: an EP-F5 finding, or a description that leaves out the consumers line (EP-E5), the deploy order (EP-I5), the doc page checked (elixir #59) or a loosened check's reason (EP-I3) — except for the author with no PR yet, who always gets a draft. When the description has no such gap, nothing is offered: say so in one line.
 - **Reviewer: a comment for the author.** Section 6 holds the comment in full, and `writes.description_comment: approve` posts it as its own comment, separately from the report comment, with `gh pr comment <n> --body-file <file outside the repository>`. Its form:
 
   ```markdown
@@ -239,10 +238,10 @@ The description's EP-F5 findings are acted on by role. What would be posted or a
   - F-NN: <what to add or fix, in one line>
 
   **Suggested**
-  - F-NN: <what to cut or clarify, in one line>
+  - F-NN: <what to add or fix, in one line>
   ```
 
-  **Required** holds the 🟠 ones of those gaps, **Suggested** the 🟡 ones; an empty list is left out. Title findings go in the lists too. It is a comment, never a review. With a pasted description and no PR, there is nothing to post to: the findings stay in the report.
+  **Required** holds the 🔴 and 🟠 ones of those gaps, **Suggested** the 🟡 ones; an empty list is left out. Title findings go in the lists too. It is a comment, never a review. With a pasted description and no PR, there is nothing to post to: the findings stay in the report.
 - **Author: a redraft.** Section 6 holds the new title and description in full, written as "Rewriting a description" in `cadre:pr-description` says, and `writes.pr_update: approve` applies them.
   - Applying reads the PR again first. When its title or body differs from what was read or pasted, or the read fails, edit nothing and say why in the chat summary. Line endings and trailing whitespace are not differences.
   - Applying runs `gh pr view <n> --json title,body`, then `gh pr edit <n> --title '<title>' --body-file <file outside the repository>`. The title goes in single quotes, each `'` in it written as `'\''`, so the shell never reads it: a title can hold backticks and `$`, and it comes from the PR's own text.

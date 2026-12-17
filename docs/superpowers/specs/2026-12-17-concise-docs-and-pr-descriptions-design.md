@@ -122,11 +122,11 @@ The same leading word, **caption**, and the same kind of recipe as a page. David
 
 A limit counts per caption, one fact each, not per item *(my call)*: an item that must hold several facts (Deploy, Consumers) holds them as sub-bullets, so required content is never cut to fit.
 
-**Done** when each part has its shape and every line of text is a caption within its limit. The "Not essential" cut list stays, after the recipe, as the reviewer's list of what to cut.
+A draft is done when each part is there in its shape or left out by its own "only when", every caption is within its part's limit, and every fact the writer does not know is a marked spot. The "Not essential" cut list stays, after the recipe, as the writer's list of what to cut.
 
 The story:
 
-> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys.
+> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now, they ring the milestone's bell and get an email when it deploys.
 
 - **Who** is a real role of the product (a member, an admin, the mobile app, a caller of the API) or a named person.
 - **Before** is how it was done until now; for a new capability, that it could not be done.
@@ -182,7 +182,7 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 
 `cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts and template); `cadre:writing-plans` gains the docs task. Review pass 4 item 5 and `review-report`'s redraft offer go light, as "The review and the description" says; the PR description evals that pin a dropped finding (`pr-description-recall`, `pr-description-redraft-offered`, …) are updated. cadre and engineering-review version bumps.
 
-- [ ] PR
+- [x] PR cadreapp/cadre_marketplace#73
 
 ### Increment 3 — Colette points to the contract (colette marketplace)
 

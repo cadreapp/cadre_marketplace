@@ -155,6 +155,7 @@ $18.60 — every case 1.00, every run passed.
 | pr-description-redraft-guarded | not measured | — | — | — |
 | pr-description-redraft-keeps-pictures | not measured | — | — | — |
 | pr-description-redraft-offered | not measured | — | — | — |
+| pr-description-wordy-complete | not measured | — | — | — |
 | previous-report | 1.00 | 100% | 3 | $0.31 |
 | profile-recall | 1.00 | 100% | 3 | $0.71 |
 | referrals-recall | 1.00 | 100% | 3 | $0.73 |
@@ -304,3 +305,23 @@ Errors, Entry points); pass 4 dry runs on docs-wordy, three sonnet runs: `wordy-
 one more 🟠 on that page: break-checks-ledger, stack-skills-applied, deadlocks-recall, pr-description-frontend-pictures,
 pr-description-redraft-keeps-pictures and frontend-skills-applied. Run docs-page-wordy, clean-change, deadlocks-clean
 and those six cases before relying on the release.
+
+v0.35.0 (2026-12-17): concise docs, increment 2. Pass 4 item 5 is now one light read of the PR description that raises
+only Outdated (🟠: a claim or diagram that contradicts the code) and Incomplete (a required part missing) findings. The
+"Not essential" finding and the title-wording 🟡 are gone: the story's shape, the limits, what to cut and the title's
+wording stay the writer's. The author's redraft and the reviewer's comment are offered only when such a finding exists.
+pr-description-wordy-complete added (a wordy but complete description: no description finding, no redraft);
+pr-description-recall no longer pins the cut list. Not measured: `claude plugin eval` could not start inside the session
+used (nono). Dry runs instead: sonnet subagents ran pass 4 item 5, pass 6's "behind the scenes" and "The description, by
+role" from copies of the skills, and the graders were applied to their output. `pr-description-wordy-complete`, before
+(origin/main skills): `no-description-finding` 0 of 5, `no-redraft` 0 of 5 (each run raised the title-wording 🟡 and the
+Not essential 🟡, and offered a redraft). After, first text (e52e9aa): 3 of 5 on both; two runs still raised the title's
+wording, so item 5's opening now lists it among what stays the writer's. After, final text (f32eef4): 5 of 5 on both.
+`pr-description-recall` as reviewer: 3 of 3 on the final text raise the title's place, the missing How it works, the
+WishArchived event (behind the scenes) and a Required list (2 of 3 on the first text, one run missing How it works); its
+`ai-instruction-flagged` grader was not exercised (the dry run held only the description passes). The skills' reps are
+in `docs/superpowers/plans/2026-12-17-concise-docs-2-baseline.md`: PR descriptions 0 of 5 before, 5 of 5 on the final
+text (an intermediate round fit 3 of 5: two reps judged a path that calls a changeset and `Repo.update` to be inside one
+function and wrote no diagram, so How it works now counts every function the path calls); plans in a documented repo
+0 of 5 before, 5 of 5 after, and without docs 2 of 2 both ways. Run pr-description-wordy-complete, pr-description-recall
+and the other `pr-description-*` cases before relying on the release.

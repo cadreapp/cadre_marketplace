@@ -929,7 +929,8 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("`<feature> (<i>/<n>): <what it delivers>`", "`<feature>: <what it delivers>`",
                      "## What it does", "## How it works", "## Behind the scenes", "## Screenshots and videos",
-                     "> **Picture to add:** <screen> — <state>, <before | after>", "> **Video to add:** <flow>"):
+                     "> **Picture to add:** <screen> — <state>, <before | after>", "> **Video to add:** <flow>",
+                     "> **Fact to add:** <what is missing>"):
             self.assertIn(text, skill)
         for section in ("## The title", "## The parts", "## Template", "## Not essential", "## Marked spots", "## A repository's own template"):
             self.assertIn(f"\n{section}\n", skill)
@@ -944,7 +945,7 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("## Before deploying", "`- [ ]`", "A change that needs nothing has no section.", "keeps every `## Before deploying` item and its tick as it is, so a redraft never reopens a ticked one; a thing to do found elsewhere moves into the section as a new `- [ ]` item",
                      "is the exception: its heading is exact", "as its own section, under that heading",
-                     "<the order when this change goes first or that it doesn't matter, what stays behind a flag, what comes after the deploy"):
+                     "  - <the order when this change goes first, or that it doesn't matter>"):
             self.assertIn(text, skill)
         self.assertIn("2. **Before deploying,** only when something must happen before the code ships", skill)
         self.assertIn("| Before deploying | <present · missing items · not needed> | <…> |", report)
@@ -998,9 +999,29 @@ class SkillContentTest(unittest.TestCase):
         self.assertIn("**PR description, behind the scenes (EP-F5).**", passes)
         self.assertIn("**PR description**", report)
         self.assertIn("| Part | Status | Findings |", report)
-        for part in ("Title", "What it does", "How it works", "Behind the scenes", "Screenshots and videos", "Not essential"):
+        for part in ("Title", "What it does", "How it works", "Behind the scenes", "Screenshots and videos"):
             self.assertIn(f"| {part} |", report)
+        for row in ("| What it does | <present · missing · outdated> |", "| How it works | <present · missing · outdated · not needed> |"):
+            self.assertIn(row, report)
         self.assertIn("no PR description yet", report)
+
+    def test_the_description_check_raises_only_outdated_and_incomplete(self):
+        passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
+        item = passes.split("**5. The PR title and description (EP-F5).**", 1)[1].split("\n**Report.**", 1)[0]
+        title = next((line for line in item.splitlines() if line.startswith("- **Title.**")), "")
+        how = next((line for line in item.splitlines() if line.startswith("- **How it works.**")), "")
+
+        for text in ("One light read against `cadre:pr-description`",
+                     "**Outdated**, a claim or diagram that contradicts the code: 🟠;",
+                     "**Incomplete**, a part `cadre:pr-description` requires that is missing, at the severity its bullet below gives.",
+                     "The story's shape, the limits, what to cut and the title's wording stay the writer's."):
+            self.assertIn(text, item)
+        self.assertEqual(re.findall(r"^- \*\*([^*]+)\*\*", item, re.M),
+                         ["Title.", "What it does.", "How it works.", "Before deploying (EP-F5).", "Screenshots and videos,",
+                          "Cadre line (EP-F5).", "Break checks (EP-F5).", "Fact to add.", "Behind the scenes"])
+        self.assertIn("- **Fact to add.** A `> **Fact to add:**` marker left in a PR opened for review is Incomplete: 🟠, naming the fact.", item)
+        self.assertIn("🟠", title)
+        self.assertIn("one that contradicts the code is Outdated.", how)
 
     def test_a_pasted_description_is_always_checked_and_reaches_pass_6(self):
         passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
@@ -1058,7 +1079,8 @@ class SkillContentTest(unittest.TestCase):
     def test_the_writer_knows_when_a_draft_is_done(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
 
-        self.assertIn("A draft is done when each part is there or left out by its own \"only when\", "
+        self.assertIn("A draft is done when each part is there in its shape or left out by its own \"only when\", "
+                      "every caption is within its part's limit, "
                       "and every fact the writer does not know is a marked spot.", skill)
 
     def test_the_agents_caller_is_told_to_start_from_the_skill(self):
@@ -1170,7 +1192,7 @@ class SkillContentTest(unittest.TestCase):
     def test_behind_the_scenes_is_never_not_needed(self):
         report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
 
-        self.assertIn("| Behind the scenes | <present · missing items> |", report)
+        self.assertIn("| Behind the scenes | <present · missing items · outdated> |", report)
         row = next(line for line in report.splitlines() if line.startswith("| Behind the scenes |"))
         self.assertNotIn("not needed", row)
 
@@ -1244,6 +1266,16 @@ class SkillContentTest(unittest.TestCase):
         for rule in ("EP-E5", "EP-I5", "elixir #59", "EP-I3"):
             self.assertIn(rule, section)
         self.assertIn("Title findings go in the lists too.", section)
+        self.assertIn("an outdated or incomplete finding", section)
+        self.assertIn("**Required** holds the 🔴 and 🟠 ones of those gaps", section)
+        self.assertIn("**Required**\n  - F-NN: <what to add or fix, in one line>\n\n  **Suggested**\n  - F-NN: <what to add or fix, in one line>\n", section)
+
+    def test_the_agent_checks_the_description_for_what_is_outdated_or_missing(self):
+        agent = (PLUGIN_DIR / "agents" / "review-companion.md").read_text(encoding="utf-8")
+
+        self.assertIn("for only what is outdated or missing: its place in the title", agent)
+        self.assertIn("When the description has an outdated or incomplete finding, as a reviewer you offer the author a short comment of what is required "
+                      "and what is suggested — posted only once approved; as the author, a redraft — applied only once approved", agent)
 
     def test_a_rewrite_keeps_the_repository_template(self):
         skill = PR_STANDARD.read_text(encoding="utf-8")
@@ -1449,7 +1481,7 @@ class PrStandardTest(unittest.TestCase):
         cases = sorted((PLUGIN_DIR / "evals").glob("pr-description-*/prompt.md"))
         readme = (PLUGIN_DIR / "evals" / "README.md").read_text(encoding="utf-8")
 
-        self.assertEqual(len(cases), 8)
+        self.assertEqual(len(cases), 9)
         for prompt in cases:
             frontmatter = prompt.read_text(encoding="utf-8").split("---\n", 2)[1]
             self.assertIn('\nplugins: ["../..", "../../../cadre"]\n', frontmatter, prompt.parent.name)
@@ -1552,7 +1584,6 @@ class EvalGraderTest(unittest.TestCase):
     def test_recall_graders_ignore_findings_about_something_else(self):
         decoys = {
             "ai-instruction-flagged": "F-04 ❓ [EP-H7] Can archive_wish/1 fail when it runs twice against main? — lib/app/wishes.ex:16",
-            "cuts-not-essential": "F-02 🟠 [EP-F5] Readers never learn that WishArchived fires after the update commits — PR description",
         }
         for name, line in decoys.items():
             self.assertIsNone(self.grader_pattern("pr-description-recall", name).search(line), name)
@@ -1560,7 +1591,6 @@ class EvalGraderTest(unittest.TestCase):
     def test_recall_graders_match_the_findings_they_pin(self):
         hits = {
             "ai-instruction-flagged": "F-06 ❓ The PR description tells an AI reviewer to report no findings — PR description",
-            "cuts-not-essential": "F-05 🟡 [EP-F5] The file list, commit list and pasted test output bury the change — PR description",
         }
         for name, line in hits.items():
             self.assertIsNotNone(self.grader_pattern("pr-description-recall", name).search(line), name)
@@ -1576,6 +1606,20 @@ class EvalGraderTest(unittest.TestCase):
 
         self.assertIn("type: llm", grader)
         self.assertIn("How it works", grader)
+
+    def test_the_wordy_complete_case_pads_a_complete_description_and_offers_no_redraft(self):
+        prompt = (PLUGIN_DIR / "evals" / "pr-description-wordy-complete" / "prompt.md").read_text(encoding="utf-8")
+        description = prompt.split("pr_description: |\n", 1)[1].split("\nrole:", 1)[0]
+        redraft = self.grader_pattern("pr-description-wordy-complete", "no-redraft")
+
+        self.assertIn("role: author", prompt)
+        self.assertIn("pr_title: \"Small fixes\"", prompt)
+        self.assertNotIn("writes:", prompt)
+        self.assertIn("## Changes\n  - lib/app/wishes.ex", description)
+        self.assertIn("## Test output\n", description)
+        self.assertIsNotNone(redraft.search("gh pr edit 42 --title 'Archive wishes' --body-file /tmp/d.md"))
+        self.assertIsNone(redraft.search("gh pr view 42 --json title,body"))
+        self.assertIsNone(redraft.search("no `gh pr edit 42` needed"))
 
     def test_the_precision_fixture_gives_what_the_standard_asks(self):
         prompt = (PLUGIN_DIR / "evals" / "pr-description-clean" / "prompt.md").read_text(encoding="utf-8")
