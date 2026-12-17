@@ -286,12 +286,18 @@ reports the standard as not loaded and raises no description finding.
 
 v0.33.0 (2026-12-17): concise docs, increment 1. A new skill, `docs-pages`, holds the page contract (concise,
 diagram-first docs pages); EP-F3 points at it, and pass 4 reports an added or edited page that misses it as 🟠.
-docs-page-wordy added (fixture scaffolded with `_lib/make-repo.sh`); the `clean` fixture's page is rewritten to the
-contract. Not measured: `claude plugin eval` could not start inside the session used (nono). Dry runs instead: pass 4 on
-the `docs-page-wordy` fixture, three sonnet runs reading the skills from copies of the checkout, the three regex graders
-applied to each report. Before the change (skills from origin/main): `wordy-page-flagged` 0 of 3, `names-the-page` 0 of
-3, `cards-complete` 3 of 3 (each run rated the page 🟡, none 🟠); after: 3 of 3 on all three. `clean-change`: a pass 4 dry
-run on the rewritten `clean` fixture gave no finding, so `no-blocking-findings` passes. The skill itself: 5 sonnet reps
-writing the referrals fixture's page fit the contract 0 of 5 without the skill and 5 of 5 with it
+docs-page-wordy added (fixture scaffolded with `_lib/make-repo.sh`); the pages of the `clean` and `ledger-elixir`
+fixtures are rewritten to the contract. Not measured: `claude plugin eval` could not start inside the session used
+(nono). Dry runs instead: pass 4 on the `docs-page-wordy` fixture, three sonnet runs reading the skills from copies of
+the checkout, the three regex graders applied to each report. Before the change (skills from origin/main):
+`wordy-page-flagged` 0 of 3, `names-the-page` 0 of 3, `cards-complete` 3 of 3 (each run rated the page 🟡, none 🟠);
+after: 3 of 3 on all three. `names-the-page` was then tightened to want `docs/reminders/digest.md` and EP-F3 or
+`docs-pages` in one 🟠 card; on the saved reports it still passes the three after and fails the three before.
+`clean-change` rests on one pass-4-only dry run on the rewritten `clean` fixture: it gave no finding, so
+`no-blocking-findings` passes; the case's other graders were not exercised. The skill itself: 5 sonnet reps writing
+the referrals fixture's page fit the contract 0 of 5 without the skill and 5 of 5 with it
 (`docs/superpowers/plans/2026-12-17-concise-docs-1-baseline.md`). A first set of "before" runs was discarded: the agents
-found and read the new skill in the checkout; the rerun read origin/main's skills only.
+found and read the new skill in the checkout; the rerun read origin/main's skills only. Recall cases whose change edits
+a prose page not rewritten here may report one more 🟠 on that page: break-checks-ledger, stack-skills-applied,
+deadlocks-recall, pr-description-frontend-pictures, pr-description-redraft-keeps-pictures and frontend-skills-applied.
+Run docs-page-wordy, clean-change, deadlocks-clean and those six cases before relying on the release.
