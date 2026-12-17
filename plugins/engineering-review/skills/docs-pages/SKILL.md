@@ -9,7 +9,7 @@ A docs page is diagrams and tables, each followed by its **captions**. A **capti
 
 ## Which pages
 
-Every page under `docs/` is held to this contract, except the specs and plans in `docs/superpowers/`. A feature page, `docs/<context>/<feature>.md`, is built from the parts below. The map, `docs/README.md`, has its own shape (The map).
+Every page under `docs/` is held to this contract, except the specs and plans in `docs/superpowers/` and `docs/plans/`. A feature page, `docs/<context>/<feature>.md`, is built from the parts below. The map, `docs/README.md`, has its own shape (The map).
 
 ## The feature page
 

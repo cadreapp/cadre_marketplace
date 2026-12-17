@@ -1040,7 +1040,7 @@ class SkillContentTest(unittest.TestCase):
 
         self.assertTrue(description.startswith("Docs page"), description)
         for phrase in ("caption", "25 words", "20 words", "150 lines", "docs/<context>/<feature>.md",
-                       "docs/README.md", "docs/superpowers/", "](example/README.md)"):
+                       "docs/README.md", "docs/superpowers/", "docs/plans/", "](example/README.md)"):
             self.assertIn(phrase, skill_md)
 
     def test_docs_pages_is_reached_from_every_docs_rule(self):
@@ -1050,7 +1050,7 @@ class SkillContentTest(unittest.TestCase):
         item = passes.split("## 4. Documentation", 1)[1].split("**2. Existing docs are still true**", 1)[0]
 
         self.assertIn("`engineering-review:docs-pages`", f3)
-        for phrase in ("`engineering-review:docs-pages`", "adds or edits", "\U0001F7E0"):
+        for phrase in ("`engineering-review:docs-pages`", "adds or edits", "docs/superpowers/", "docs/plans/", "\U0001F7E0"):
             self.assertIn(phrase, item)
 
     def test_the_writer_knows_when_a_draft_is_done(self):
