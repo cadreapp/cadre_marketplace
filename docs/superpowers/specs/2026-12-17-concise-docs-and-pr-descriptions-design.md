@@ -122,7 +122,7 @@ The same leading word, **caption**, and the same kind of recipe as a page. David
 
 A limit counts per caption, one fact each, not per item *(my call)*: an item that must hold several facts (Deploy, Consumers) holds them as sub-bullets, so required content is never cut to fit.
 
-**Done** when each part has its shape and every line of text is a caption within its limit. The "Not essential" cut list stays, after the recipe, as the writer's list of what to cut.
+A draft is done when each part is there in its shape or left out by its own "only when", every caption is within its part's limit, and every fact the writer does not know is a marked spot. The "Not essential" cut list stays, after the recipe, as the writer's list of what to cut.
 
 The story:
 

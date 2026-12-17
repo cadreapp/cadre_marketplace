@@ -31,12 +31,12 @@ A caption is one fact on one line, within its part's limit. A part holds the sto
 
 1. **What it does.** A story of 2–3 sentences, at most 60 words, then the ticket link when there is one. The story reads `<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.`: who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person.
 
-   > A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys.
+   > A member wants to know when a milestone ships. Until now, they refreshed the project page. Now, they ring the milestone's bell and get an email when it deploys.
 
    A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works.
 2. **Before deploying,** only when something must happen before the code ships: an env var or secret to set or unset, another repo to deploy first, a manual step. Each item is done, and ticked, before this pull request deploys. An item for another repo's pull request reads `<repo>#<n> is deployed`. The order of the steps of one Cadre milestone needs no item: Cadre shows the later step Blocked until the earlier one deploys. Getting this pull request into the default branch, such as retargeting it or merging the pull request under it, is part of merging it, not an item. A heading line that reads exactly `## Before deploying`, then one `- [ ]` item for each, and nothing else: Cadre reads this section by name and shows the pull request as held until its items are ticked. Its items are ticked as "Tick a Before deploying item" in the `cadre:cadre` skill says. A change that needs nothing has no section.
-3. **How it works,** for every change that adds or changes behaviour. When a diagram is needed, the diagram first, then at most 5 captions of at most 20 words, each a fact the diagram cannot show. The diagrams are mermaid, of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
-   - A diagram is needed when the path crosses more than one function or module, or has branches or actors a reader must follow. A change inside one function is one or two captions of at most 20 words, with no diagram.
+3. **How it works,** for every change that adds or changes behaviour. When the path crosses more than one function or module, or has branches or actors a reader must follow, the diagram first, then at most 5 captions of at most 20 words, each a fact the diagram cannot show. The diagrams are mermaid, of the path through the code: a `flowchart` for a path with branches, a `sequenceDiagram` when several actors, processes or apps take part.
+   - The path counts every function it calls, the change's own and the ones it reuses: a changeset, `Repo.update`, an event. A path that stays inside one function is one or two captions of at most 20 words, with no diagram.
    - The diagrams agree with the code: each step, participant and branch they show exists, in that order. A diagram may simplify; it never contradicts the code.
    - A change with no behaviour change has no How it works, as part 1 says.
 4. **Behind the scenes.** One bullet for each item that applies, at most 25 words; an item with several facts (Deploy, Consumers) holds them as sub-bullets of at most 25 words each. The items:
@@ -130,7 +130,7 @@ Where a picture, a video, the Break checks table or a fact is still missing, a d
 - `> **Break checks to add:** <runner> --table`, where the writer cannot run the runner, or its table has no row of this change yet: whoever can replaces it with the command's output once it has.
 - `> **Fact to add:** <what is missing>`, for a fact the writer does not know.
 
-A marker is a step while the pictures or the table are being made, not a finished description: it is replaced by what it names before the PR is opened for review. One stays only for a picture that cannot be made at all, with the reason on the marker's line and the question put to the person.
+A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review. One stays only for a picture that cannot be made at all, with the reason on the marker's line and the question put to the person.
 
 A fact the writer does not know is asked for or left as a `Fact to add` marked spot. It is never invented.
 

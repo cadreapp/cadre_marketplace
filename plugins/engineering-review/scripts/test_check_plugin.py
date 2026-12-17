@@ -1018,7 +1018,8 @@ class SkillContentTest(unittest.TestCase):
             self.assertIn(text, item)
         self.assertEqual(re.findall(r"^- \*\*([^*]+)\*\*", item, re.M),
                          ["Title.", "What it does.", "How it works.", "Before deploying (EP-F5).", "Screenshots and videos,",
-                          "Cadre line (EP-F5).", "Break checks (EP-F5).", "Behind the scenes"])
+                          "Cadre line (EP-F5).", "Break checks (EP-F5).", "Fact to add.", "Behind the scenes"])
+        self.assertIn("- **Fact to add.** A `> **Fact to add:**` marker left in a PR opened for review is Incomplete: 🟠, naming the fact.", item)
         self.assertIn("🟠", title)
         self.assertIn("one that contradicts the code is Outdated.", how)
 

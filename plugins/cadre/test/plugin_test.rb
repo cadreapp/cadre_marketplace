@@ -1343,15 +1343,17 @@ class PrDescriptionTest < Minitest::Test
     ["2–3 sentences", "60 words", "a member, an admin, the mobile app, a caller of the API", "real-looking values",
      "A change with no behaviour change (a rename, formatting, a dependency bump, docs only) is one line, with no story and no How it works."].each { |text| assert_includes what, text }
     assert_includes what, "who is a real role (a member, an admin, the mobile app, a caller of the API) or a named person."
-    assert_includes what, "> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now they ring the milestone's bell and get an email when it deploys."
+    assert_includes what, "> A member wants to know when a milestone ships. Until now, they refreshed the project page. Now, they ring the milestone's bell and get an email when it deploys."
     assert_includes what, "The story reads `<Who> wants <goal>. Until now, <how they did it, or that they could not>. Now, <what they do and get, with real-looking values>.`"
   end
 
   def test_each_part_is_captions_within_its_limit
     assert_includes parts, "A caption is one fact on one line"
     assert_includes parts, "A part holds the story, captions, a diagram or a table, and nothing longer."
-    ["When a diagram is needed, the diagram first", "at most 5 captions of at most 20 words, each a fact the diagram cannot show.",
-     "A change inside one function is one or two captions of at most 20 words, with no diagram."].each { |text| assert_includes part(3), text }
+    ["3. **How it works,** for every change that adds or changes behaviour. When the path crosses more than one function or module, or has branches or actors a reader must follow, the diagram first,",
+     "at most 5 captions of at most 20 words, each a fact the diagram cannot show.",
+     "   - The path counts every function it calls, the change's own and the ones it reuses: a changeset, `Repo.update`, an event.",
+     "A path that stays inside one function is one or two captions of at most 20 words, with no diagram."].each { |text| assert_includes "3. #{part(3)}", text }
     ["One bullet for each item that applies, at most 25 words", "sub-bullets of at most 25 words each"].each { |text| assert_includes part(4), text }
     assert_includes part(5), "one caption line: which screen and state it shows, and what changed on it."
     assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "\n- <a caption: one fact the diagram cannot show>\n"
@@ -1381,7 +1383,8 @@ class PrDescriptionTest < Minitest::Test
     ["`> **Picture to add:** <screen> — <state>, <before | after>`", "`> **Video to add:** <flow>`",
      "`> **Break checks to add:** <runner> --table`", "a draft holds a marker on a line of its own, outside the captions, in exactly one of these forms",
      "- `> **Fact to add:** <what is missing>`, for a fact the writer does not know.",
-     "A fact the writer does not know is asked for or left as a `Fact to add` marked spot. It is never invented."].each { |text| assert_includes marked, text }
+     "A fact the writer does not know is asked for or left as a `Fact to add` marked spot. It is never invented.",
+     "A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review."].each { |text| assert_includes marked, text }
   end
 
   def test_pictures_are_captured_hosted_embedded_and_cleaned_up
