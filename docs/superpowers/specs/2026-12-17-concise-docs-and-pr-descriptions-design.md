@@ -182,7 +182,7 @@ Every PR in a plan that changes behaviour or wiring ends with a task naming each
 
 `cadre:pr-description` gets the caption recipe and limits per part, and "What it does" opens on a story (parts and template); `cadre:writing-plans` gains the docs task. Review pass 4 item 5 and `review-report`'s redraft offer go light, as "The review and the description" says; the PR description evals that pin a dropped finding (`pr-description-recall`, `pr-description-redraft-offered`, …) are updated. cadre and engineering-review version bumps.
 
-- [ ] PR
+- [x] PR cadreapp/cadre_marketplace#73
 
 ### Increment 3 — Colette points to the contract (colette marketplace)
 
