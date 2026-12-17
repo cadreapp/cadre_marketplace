@@ -44,3 +44,19 @@ How agents write `docs/accounts/referrals.md` today, before the `docs-pages` ski
 | 5 | 66 | 11 | 0 | 21 | 2 | fits |
 
 5 of 5 fit, and they share one shape: all have `## How it works`, `## Data`, `## Interactions`, `## Errors` and `## Entry points`, in that order, with a `sequenceDiagram` and an `erDiagram` and no state diagram, since the feature has no lifecycle field. Rep 2 alone adds an At a glance table, reading success and the changeset error as two cases. No rep writes the `docs/README.md` entry inside the page.
+
+These 5 reps ran on the skill at e2c762a (1f4d061 once rebased), before the review fixes.
+
+## With the skill, final text
+
+5 fresh reps (`final-skill-1.md` to `final-skill-5.md`), each a `sonnet` `general-purpose` subagent that read the skill from a copy of the skills at e36050d, after the review fixes, then got the same prompt. Scored with the fixed scorer.
+
+| Rep | Lines | Text lines | Captions over 20 words | Summary words | Diagrams | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 68 | 11 | 0 | 16 | 2 | fits |
+| 2 | 79 | 15 | 0 | 17 | 2 | fits |
+| 3 | 69 | 11 | 0 | 17 | 2 | fits |
+| 4 | 71 | 12 | 0 | 21 | 2 | fits |
+| 5 | 72 | 12 | 0 | 21 | 2 | fits |
+
+5 of 5 fit, all with `## How it works`, `## Data`, `## Interactions`, `## Errors` and `## Entry points`, in that order. Pass 4 on the `docs-wordy` fixture with the same skills, 3 `sonnet` runs (`final-green-1.md` to `final-green-3.md`): `wordy-page-flagged` 3 of 3, `names-the-page` (tightened) 3 of 3, `cards-complete` 3 of 3.

@@ -294,10 +294,13 @@ the checkout, the three regex graders applied to each report. Before the change 
 after: 3 of 3 on all three. `names-the-page` was then tightened to want `docs/reminders/digest.md` and EP-F3 or
 `docs-pages` in one 🟠 card; on the saved reports it still passes the three after and fails the three before.
 `clean-change` rests on one pass-4-only dry run on the rewritten `clean` fixture: it gave no finding, so
-`no-blocking-findings` passes; the case's other graders were not exercised. The skill itself: 5 sonnet reps writing
-the referrals fixture's page fit the contract 0 of 5 without the skill and 5 of 5 with it
-(`docs/superpowers/plans/2026-12-17-concise-docs-1-baseline.md`). A first set of "before" runs was discarded: the agents
-found and read the new skill in the checkout; the rerun read origin/main's skills only. Recall cases whose change edits
-a prose page not rewritten here may report one more 🟠 on that page: break-checks-ledger, stack-skills-applied,
-deadlocks-recall, pr-description-frontend-pictures, pr-description-redraft-keeps-pictures and frontend-skills-applied.
-Run docs-page-wordy, clean-change, deadlocks-clean and those six cases before relying on the release.
+`no-blocking-findings` passes; the case's other graders were not exercised. The skill itself: 5 sonnet reps writing the
+referrals fixture's page fit the contract 0 of 5 without the skill and 5 of 5 with it, on e2c762a, before the review
+fixes (`docs/superpowers/plans/2026-12-17-concise-docs-1-baseline.md`). A first set of "before" runs was discarded: the
+agents found and read the new skill in the checkout; the rerun read origin/main's skills only. On the final text
+(e36050d): 5 fresh sonnet reps with the skill all fit, all with the same sections (How it works, Data, Interactions,
+Errors, Entry points); pass 4 dry runs on docs-wordy, three sonnet runs: `wordy-page-flagged`, the tightened
+`names-the-page` and `cards-complete` 3 of 3. Recall cases whose change edits a prose page not rewritten here may report
+one more 🟠 on that page: break-checks-ledger, stack-skills-applied, deadlocks-recall, pr-description-frontend-pictures,
+pr-description-redraft-keeps-pictures and frontend-skills-applied. Run docs-page-wordy, clean-change, deadlocks-clean
+and those six cases before relying on the release.
