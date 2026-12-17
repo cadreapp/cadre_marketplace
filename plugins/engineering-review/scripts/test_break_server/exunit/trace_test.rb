@@ -8,6 +8,22 @@ class TraceTest < Minitest::Test
 
   def fixture = SKIP_FIXTURE
 
+  # A compile sends the trace receiver every event of its processes, their
+  # exits and links among them; the receiver keeps calls, writes and
+  # spawns, and its mailbox keeps none of the others, which would pile up
+  # with every request.
+  def test_the_trace_receiver_keeps_no_message_it_does_not_use
+    worker = server(compiled_copy)
+    compiled = worker.run(["test/body_test.exs"], changed: ["lib/skip_fixture/body/source.ex"])
+    assert_equal :passed, compiled.status, compiled.output
+    assert_includes compiled.output, "compiling SkipFixture.Body.Reader\n"
+
+    run = worker.run(["test/receiver_test.exs"], changed: [])
+
+    assert_equal :passed, run.status, run.output
+    assert_includes run.output, "receiver mailboxes: [message_queue_len: 0]\n"
+  end
+
   # The break puts Source back from its beam, and Reader's compile, which
   # ran the broken Source, teaches nothing. A request on Other then
   # compiles Reader, which calls the Source put back: what it learns names
