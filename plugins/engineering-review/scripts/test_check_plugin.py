@@ -2102,9 +2102,11 @@ class BreakCheckTest(unittest.TestCase):
                      "refused while a fresh proof of another swap in that file holds it: a proof that is not fresh frees its name",
                      "on a replay the proof stays stale until it is proven again, and the new break may take its name",
                      "Wait on the run itself", "its timeout at the tool's maximum", "the notice that it exited", "`pgrep -f break_check`",
-                     "unchanged or have only gained lines", "`.breaks/snapshots/`", "then run step 1 once more"):
+                     "unchanged or have only gained lines", "`.breaks/snapshots/`", "then run step 1 once more",
+                     "is named in the Caught by of a fresh proof", "`<runner> --recheck <that file>`", "A test that no break catches proves nothing"):
             self.assertIn(text, skill)
         self.assertNotIn("rerun step 1 until", skill)
+        self.assertIn("`--recheck` breaks each branch even when a fresh proof of its swap exists", contract)
         for result in ("`caught  <name>  ← <tests>`", "`proven  <name>  (fresh in the ledger)`", "`NOT CAUGHT  <name>`",
                        "`doesn't compile  <name>`", "`inconclusive  <name>  (<reason>)`", "`0 stale`", "`.breaks/`"):
             self.assertIn(result, skill)

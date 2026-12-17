@@ -534,6 +534,34 @@ class CliTest < Minitest::Test
     end
   end
 
+  # A test added after its branch was proven is shown to catch something
+  # only by breaking that branch again.
+  def test_recheck_breaks_a_proven_branch_again
+    with_repo(FILES) do
+      breaks = write_breaks([mode_break("fail")])
+      cli([breaks])
+      File.write(".cold_log", "")
+
+      code, out = cli([breaks, "--recheck"])
+
+      assert_equal 0, code
+      assert_includes out, "caught  mode fail"
+      refute_includes out, "proven"
+      assert_equal ["pass", "fail"], File.readlines(".cold_log").map { _1.split.first }
+    end
+  end
+
+  def test_recheck_refuses_with_table_uncovered_or_stale
+    with_repo(FILES) do
+      [["--table"], ["--uncovered", "HEAD"], ["--stale"], ["--stale", "--replay"]].each do |argv|
+        code, out = run_cli(argv + ["--recheck"])
+
+        assert_equal 2, code, argv.inspect
+        assert_includes out, "--recheck goes with a breaks file", argv.inspect
+      end
+    end
+  end
+
   def test_table_and_stale_refuse_without_settings
     with_repo(FILES.except(".break-check.json")) do
       [["--table"], ["--stale"]].each do |argv|
