@@ -911,15 +911,15 @@ class SkillTest < Minitest::Test
      "Remove the release worktree before any start again from step 1, and before you stop.",
      "`git fetch origin`", "`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`", "`git show origin/<default>:pubspec.yaml`",
      "`git ls-remote --tags --refs origin 'prod-v*' 'stg-v*'`", "its last `-<build>`", "`cadre repo show <repo> --json`",
-     "one above the highest", "above every store's public version (a store whose `version` is `null` has none)",
+     "one above the highest", "above every store's public version (a store whose `public_build` or `public_build.version` is `null` has none)",
      "the highest public version with its patch plus one", "a store takes no new build of a version it has released",
      "Ask the person to confirm", "it may start CI there", "Push nothing before they say yes", "When they decline, stop.",
-     "take theirs once it passes step 3's rule; when it doesn't, tell them before going on",
-     %q{`git worktree add --detach "$(mktemp -d)/release" origin/<default>`}, "the person's branch and uncommitted work stay as they are",
+     "take theirs when it is `<digits>.<digits>.<digits>+<digits>`, its build is above the highest in step 2, and its version is above every store's public version; otherwise say which it fails and ask again",
+     "Run `mktemp -d`, then `git worktree add --detach <tmp>/release origin/<default>`", "run every later git command with `git -C <tmp>/release`", "the person's branch and uncommitted work stay as they are",
      "commit only that file", "`chore: bump version to <version>+<build>`", "`git push origin HEAD:<default>`", "never with `--force`",
      "not a fast-forward", "branch protection", "tell the person, and on their yes run `git push origin HEAD:refs/heads/release-<version>-<build>`",
      "open a pull request into `<default>`", "Ask the person to say when it is merged",
-     %q{`git log origin/<default> -1 --format=%H -G'^version: <version>\+<build>$' -- pubspec.yaml`}, "a squash merge changes its SHA",
+     %q{`git log origin/<default> --format=%H -G'^version: <version>\+<build>$' -- pubspec.yaml | tail -n 1`}, "When it prints nothing, tell the person and stop.", "a squash merge changes its SHA",
      "Any other refusal: tell the person what it printed, and stop.",
      "by its full SHA", "`git tag <tag> <commit> && git push origin <tag>`", "Never move or delete a tag.",
      "the repo's root `AGENTS.md`", "leave the build to the person", "Remove the worktree.", "within 15 minutes", "Staging",
@@ -1302,11 +1302,14 @@ class SkillTest < Minitest::Test
     end
   end
 
-  def test_release_md_pushes_the_tag_only_in_its_two_sections
-    ["`git tag <tag> <commit> && git push origin <tag>`"].each do |push|
-      assert_equal 1, release_build.scan(push).size
-      assert_equal 1, untagged.scan(push).size
-      assert_equal 2, release.scan(push).size
+  def test_release_md_names_each_push_in_its_own_section_once
+    tag_push = "`git tag <tag> <commit> && git push origin <tag>`"
+    assert_equal 1, release_build.scan(tag_push).size
+    assert_equal 1, untagged.scan(tag_push).size
+    assert_equal 2, release.scan(tag_push).size
+    ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`"].each do |push|
+      assert_equal 1, release.scan(push).size, push
+      assert_equal 1, release_build.scan(push).size, push
     end
   end
 end
