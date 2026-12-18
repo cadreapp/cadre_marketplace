@@ -908,7 +908,7 @@ class SkillTest < Minitest::Test
     ["Cadre's Release menu starts here", "\"a production build\" or \"a staging build\"", "ask the person which",
      %q{Its `Cadre organization: <slug>.` line sets the session's organization, as "Before you start" in [SKILL.md](SKILL.md) says.},
      "`gh repo view --json name -q .name` prints another, ask the person where that repo's checkout is, and work there",
-     "Remove the release worktree before any start again from step 1, and before you stop.",
+     "Remove the release worktree when the release starts again from step 1 or stops.", "A question to the person pauses the release, and the release worktree stays for their answer.",
      "`git fetch origin`", "`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`", "`git show origin/<default>:pubspec.yaml`",
      "`git ls-remote --tags --refs origin 'prod-v*' 'stg-v*'`", "its last `-<build>`", "`cadre repo show <repo> --json`",
      "one above the highest", "above every store's public version (a store whose `public_build` or `public_build.version` is `null` has none)",
@@ -927,7 +927,8 @@ class SkillTest < Minitest::Test
      "A build CI makes starts from the tag alone.", "leave the build to the person, naming the tag",
      "Once a build this machine makes has finished, or CI's has started, remove the release worktree.", "within 15 minutes", "Staging",
      "When a store refuses the build, for its number or its version, the tag stays and its number is spent: tell the person what the store said"].each { |text| assert_includes release_build, text }
-    assert_equal 3, release_build.scan("start again from step 1").size
+    assert_equal 2, release_build.scan("start again from step 1").size
+    assert_equal 2, release_build.scan("starts again from step 1").size
     assert_equal 2, release_build.scan("Any other refusal: tell the person what it printed, and stop.").size
     assert_operator release_build.index("Ask the person to confirm"), :<, release_build.index("`git worktree add")
     assert_operator release_build.index("`git tag <tag>"), :<, release_build.index("Start the build from the tag")

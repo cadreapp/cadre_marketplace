@@ -12,7 +12,7 @@ Cadre releases nothing: a build reaches the stores through the repo's own pipeli
 
 Cadre's Release menu starts here, its first line naming "a production build" or "a staging build". Its `Cadre organization: <slug>.` line sets the session's organization, as "Before you start" in [SKILL.md](SKILL.md) says. When the person asks in their own words and names neither, ask the person which.
 
-The prompt names the repo, as `<app> of <repo>` or `<repo>`: when `gh repo view --json name -q .name` prints another, ask the person where that repo's checkout is, and work there. Remove the release worktree before any start again from step 1, and before you stop.
+The prompt names the repo, as `<app> of <repo>` or `<repo>`: when `gh repo view --json name -q .name` prints another, ask the person where that repo's checkout is, and work there. Remove the release worktree when the release starts again from step 1 or stops. A question to the person pauses the release, and the release worktree stays for their answer.
 
 1. Run `git fetch origin`. The build is made from the tip of the default branch, `<default>`: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`.
 2. Read the `version:` line of `git show origin/<default>:pubspec.yaml`, the build tags with `git ls-remote --tags --refs origin 'prod-v*' 'stg-v*'`, each tag's build number its last `-<build>`, and each store's `public_build` in `cadre repo show <repo> --json`.
