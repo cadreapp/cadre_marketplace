@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.45.0", manifest["version"]
+    assert_equal "0.46.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -898,21 +898,24 @@ class SkillTest < Minitest::Test
     ["Cadre releases nothing", "the repo's own pipeline", "only the tag tells cadre"].each { |text| assert_includes release[/\A.*?(?=^## )/m], text }
   end
 
-  def test_a_build_s_tag_is_named_once_and_pushed_by_the_person
+  def test_a_build_s_tag_is_named_once
     ["`prod-v<version>-<build>`", "`stg-v<version>-<build>`", "`prod-v1.8.15-6188`", "`version: <version>+<build>`", "`pubspec.yaml`",
-     "the commit the build is made from",
-     "for them to run in a checkout of that repo: `git tag <tag> <commit> && git push origin <tag>`", "The person runs it, never you."].each { |text| assert_includes build_tag, text }
+     "the commit the build is made from"].each { |text| assert_includes build_tag, text }
     assert_equal 1, skill_files.sum { |path| File.read(path).scan("prod-v<version>-<build>").size }
   end
 
-  def test_it_releases_a_build_tagged_before_it_is_built
-    ["Ask the person whether the build is staging or production, and which commit it is made from",
-     "`git fetch origin`", "its full SHA", "When it isn't the version the person named, tell them before going on.",
-     "`git show <commit>:pubspec.yaml`", "`git ls-remote --tags origin '*-<build>'`", "that build number is taken",
-     %q{as "A build's tag" says}, "before the build starts", "the repo's root `AGENTS.md`", "leave the build to them",
-     "within 15 minutes", "Staging"].each { |text| assert_includes release_build, text }
-    assert_operator release_build.index("git ls-remote"), :<, release_build.index(%q{as "A build's tag" says})
-    assert_operator release_build.index(%q{as "A build's tag" says}), :<, release_build.index("`AGENTS.md`")
+  def test_it_releases_a_build_it_bumps_and_tags_once_the_person_confirms
+    ["Cadre's Release menu starts here", "\"a production build\" or \"a staging build\"", "ask the person which",
+     "`git fetch origin`", "`git show origin/<default>:pubspec.yaml`", "`git ls-remote --tags origin`", "`cadre repo show <repo> --json`",
+     "one above the highest", "above every store's public version", "bump its patch", "a store takes no new build of a version it has released",
+     "Ask the person to confirm", "it may start CI there", "Push nothing before they say yes",
+     "`git worktree add --detach <path> origin/<default>`", "the person's branch and uncommitted work stay as they are",
+     "commit only that file", "`chore: bump version to <version>+<build>`", "`git push origin HEAD:<default>`", "never with `--force`",
+     "not a fast-forward", "start again from step 1", "branch protection", "open a pull request into `<default>`", "a squash merge changes its SHA",
+     "`git tag <tag> <commit> && git push origin <tag>`", "Never move or delete a tag.",
+     "the repo's root `AGENTS.md`", "leave the build to the person", "within 15 minutes", "Staging", "its number is spent"].each { |text| assert_includes release_build, text }
+    assert_operator release_build.index("Ask the person to confirm"), :<, release_build.index("`git worktree add")
+    assert_operator release_build.index("`git tag <tag>"), :<, release_build.index("`AGENTS.md`")
     refute_includes release, "cadre deploy"
   end
 
@@ -923,7 +926,8 @@ class SkillTest < Minitest::Test
      "out for tests, in review, or approved and not released", "lists only public builds", "Ask the person whether it is staging or production",
      "`git log --all -G'^version: .*\\+<build>$' --format='%h %s' -- pubspec.yaml`", "the commit that bumped past that build",
      "Ask the person to confirm the commit, since cadre has no commit for an untagged build.",
-     %q{as "A build's tag" says}].each { |text| assert_includes untagged, text }
+     %q{as "A build's tag" says}, "for them to run in a checkout of that repo: `git tag <tag> <commit> && git push origin <tag>`",
+     "The person runs it, never you."].each { |text| assert_includes untagged, text }
     assert_operator untagged.index("Ask the person to confirm the commit"), :<, untagged.index(%q{as "A build's tag" says})
   end
 
@@ -1271,12 +1275,15 @@ class SkillTest < Minitest::Test
   end
 
   def test_no_skill_file_pushes_or_commits_everything
-    # the person runs the tag push, never the agent (EP-I3). The one push an agent makes is a PR's pictures, to an
-    # assets branch of their own, never to the PR's branch: GitHub has no API that attaches an image to a description.
+    # An agent pushes only what the person confirmed (EP-I3): a release's version bump and its tag, once the person
+    # says yes to both in "Release a build", and a PR's pictures, to an assets branch of their own, never to the PR's
+    # branch: GitHub has no API that attaches an image to a description.
     assets_push = 'git push origin "${sha}:refs/heads/assets/pr-<n>"'
+    bump_push = "`git push origin HEAD:<default>`"
     skill_files.each do |path|
       text = File.read(path)
       text = text.sub(assets_push, "") if path.end_with?("pr-description/SKILL.md")
+      text = text.sub(bump_push, "") if path.end_with?("cadre/release.md")
       refute_match(/git (push(?! origin <tag>`)|commit -a|add (\.|-A))/, text, path)
     end
   end
