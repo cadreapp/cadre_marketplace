@@ -925,7 +925,7 @@ class SkillTest < Minitest::Test
      "Start the build from the tag, as the repo's root `AGENTS.md` says.",
      "A build this machine makes runs in the release worktree, checked out at the tag first: `git -C <tmp>/release checkout --detach <tag>`.",
      "A build CI makes starts from the tag alone.", "leave the build to the person, naming the tag",
-     "Once a build this machine makes has finished, or CI's has started, remove the release worktree.", "within 15 minutes", "Staging",
+     "Once a build this machine makes has finished, CI's has started, or the build is left to the person, remove the release worktree.", "within 15 minutes", "Staging",
      "When a store refuses the build, for its number or its version, the tag stays and its number is spent: tell the person what the store said"].each { |text| assert_includes release_build, text }
     assert_equal 2, release_build.scan("start again from step 1").size
     assert_equal 2, release_build.scan("starts again from step 1").size

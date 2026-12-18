@@ -24,7 +24,7 @@ The prompt names the repo, as `<app> of <repo>` or `<repo>`: when `gh repo view 
    - Any other refusal: tell the person what it printed, and stop.
 6. Tag that commit by its full SHA and push the tag: `git tag <tag> <commit> && git push origin <tag>`. When the tag exists on the remote, that build number is taken: start again from step 1. Any other refusal: tell the person what it printed, and stop. Never move or delete a tag.
 7. Start the build from the tag, as the repo's root `AGENTS.md` says. A build this machine makes runs in the release worktree, checked out at the tag first: `git -C <tmp>/release checkout --detach <tag>`. A build CI makes starts from the tag alone. When `AGENTS.md` says nothing about releases, leave the build to the person, naming the tag.
-8. Once a build this machine makes has finished, or CI's has started, remove the release worktree. Report the tag, and that cadre shows the build on the app's card within 15 minutes of a store listing it: a production build by store, a staging build marked Staging, for tests only. When a store refuses the build, for its number or its version, the tag stays and its number is spent: tell the person what the store said; a new release starts again from step 1.
+8. Once a build this machine makes has finished, CI's has started, or the build is left to the person, remove the release worktree. Report the tag, and that cadre shows the build on the app's card within 15 minutes of a store listing it: a production build by store, a staging build marked Staging, for tests only. When a store refuses the build, for its number or its version, the tag stays and its number is spent: tell the person what the store said; a new release starts again from step 1.
 
 ## Tag a build cadre shows untagged
 
