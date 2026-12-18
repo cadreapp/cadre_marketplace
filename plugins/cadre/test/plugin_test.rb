@@ -906,14 +906,26 @@ class SkillTest < Minitest::Test
 
   def test_it_releases_a_build_it_bumps_and_tags_once_the_person_confirms
     ["Cadre's Release menu starts here", "\"a production build\" or \"a staging build\"", "ask the person which",
-     "`git fetch origin`", "`git show origin/<default>:pubspec.yaml`", "`git ls-remote --tags origin`", "`cadre repo show <repo> --json`",
-     "one above the highest", "above every store's public version", "bump its patch", "a store takes no new build of a version it has released",
-     "Ask the person to confirm", "it may start CI there", "Push nothing before they say yes",
-     "`git worktree add --detach <path> origin/<default>`", "the person's branch and uncommitted work stay as they are",
+     %q{Its `Cadre organization: <slug>.` line sets the session's organization, as "Before you start" in [SKILL.md](SKILL.md) says.},
+     "`gh repo view --json name -q .name` prints another, ask the person where that repo's checkout is, and work there",
+     "Remove the release worktree before any start again from step 1, and before you stop.",
+     "`git fetch origin`", "`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`", "`git show origin/<default>:pubspec.yaml`",
+     "`git ls-remote --tags --refs origin 'prod-v*' 'stg-v*'`", "its last `-<build>`", "`cadre repo show <repo> --json`",
+     "one above the highest", "above every store's public version (a store whose `version` is `null` has none)",
+     "the highest public version with its patch plus one", "a store takes no new build of a version it has released",
+     "Ask the person to confirm", "it may start CI there", "Push nothing before they say yes", "When they decline, stop.",
+     "take theirs once it passes step 3's rule; when it doesn't, tell them before going on",
+     %q{`git worktree add --detach "$(mktemp -d)/release" origin/<default>`}, "the person's branch and uncommitted work stay as they are",
      "commit only that file", "`chore: bump version to <version>+<build>`", "`git push origin HEAD:<default>`", "never with `--force`",
-     "not a fast-forward", "start again from step 1", "branch protection", "open a pull request into `<default>`", "a squash merge changes its SHA",
-     "`git tag <tag> <commit> && git push origin <tag>`", "Never move or delete a tag.",
-     "the repo's root `AGENTS.md`", "leave the build to the person", "within 15 minutes", "Staging", "its number is spent"].each { |text| assert_includes release_build, text }
+     "not a fast-forward", "branch protection", "tell the person, and on their yes run `git push origin HEAD:refs/heads/release-<version>-<build>`",
+     "open a pull request into `<default>`", "Ask the person to say when it is merged",
+     %q{`git log origin/<default> -1 --format=%H -G'^version: <version>\+<build>$' -- pubspec.yaml`}, "a squash merge changes its SHA",
+     "Any other refusal: tell the person what it printed, and stop.",
+     "by its full SHA", "`git tag <tag> <commit> && git push origin <tag>`", "Never move or delete a tag.",
+     "the repo's root `AGENTS.md`", "leave the build to the person", "Remove the worktree.", "within 15 minutes", "Staging",
+     "When a store refuses the build, for its number or its version, the tag stays and its number is spent: tell the person what the store said"].each { |text| assert_includes release_build, text }
+    assert_equal 3, release_build.scan("start again from step 1").size
+    assert_equal 2, release_build.scan("Any other refusal: tell the person what it printed, and stop.").size
     assert_operator release_build.index("Ask the person to confirm"), :<, release_build.index("`git worktree add")
     assert_operator release_build.index("`git tag <tag>"), :<, release_build.index("`AGENTS.md`")
     refute_includes release, "cadre deploy"
@@ -1275,16 +1287,26 @@ class SkillTest < Minitest::Test
   end
 
   def test_no_skill_file_pushes_or_commits_everything
-    # An agent pushes only what the person confirmed (EP-I3): a release's version bump and its tag, once the person
-    # says yes to both in "Release a build", and a PR's pictures, to an assets branch of their own, never to the PR's
-    # branch: GitHub has no API that attaches an image to a description.
-    assets_push = 'git push origin "${sha}:refs/heads/assets/pr-<n>"'
-    bump_push = "`git push origin HEAD:<default>`"
+    # An agent pushes only what the person confirmed (EP-I3): in "Release a build", the version bump, its branch when the
+    # default branch is protected, and the tag; the tag push of an untagged build is the person's own; and a PR's pictures,
+    # to an assets branch of their own, never to the PR's branch: GitHub has no API that attaches an image to a description.
+    allowed = {
+      "pr-description/SKILL.md" => ['git push origin "${sha}:refs/heads/assets/pr-<n>"'],
+      "cadre/release.md" => ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`",
+                             "`git tag <tag> <commit> && git push origin <tag>`"]
+    }
     skill_files.each do |path|
       text = File.read(path)
-      text = text.sub(assets_push, "") if path.end_with?("pr-description/SKILL.md")
-      text = text.sub(bump_push, "") if path.end_with?("cadre/release.md")
-      refute_match(/git (push(?! origin <tag>`)|commit -a|add (\.|-A))/, text, path)
+      allowed.each { |suffix, pushes| pushes.each { |push| text = text.gsub(push, "") } if path.end_with?(suffix) }
+      refute_match(/git (push|commit -a|add (\.|-A))/, text, path)
+    end
+  end
+
+  def test_release_md_pushes_the_tag_only_in_its_two_sections
+    ["`git tag <tag> <commit> && git push origin <tag>`"].each do |push|
+      assert_equal 1, release_build.scan(push).size
+      assert_equal 1, untagged.scan(push).size
+      assert_equal 2, release.scan(push).size
     end
   end
 end
