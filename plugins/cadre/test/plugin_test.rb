@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.46.0", manifest["version"]
+    assert_equal "0.47.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -849,9 +849,9 @@ class SkillTest < Minitest::Test
      "Report the target the JSON body holds", "the newest published release that isn't a pre-release",
      "reads Deployed once a release holds it", "the later steps of its milestone wait for that release",
      "a PR already merged but in no release makes those later steps read Blocked until the next release",
-     "such as a CLI whose CI publishes a binary for each tag", "only on GitHub"].each { |text| assert_includes releases, text }
+     "such as a CLI whose CI publishes a binary for each tag", "cadre reads releases on GitHub, GitLab and Forgejo.",
+     "On GitLab, which has no pre-release flag, the tag decides", "`v1.2.0-rc.1`", "`v1.2.3-hotfix`"].each { |text| assert_includes releases, text }
     ["--status-url", "--name", "cadre deploy"].each { |text| refute_includes releases, text }
-    assert_equal 1, connect.scan("only on GitHub").size
   end
 
   def test_it_names_the_releases_refusal

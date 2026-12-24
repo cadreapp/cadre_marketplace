@@ -75,10 +75,10 @@ A mobile app is connected to one store or both.
 
 ## Releases on the code host
 
-A repo that ships as releases on its code host, such as a CLI whose CI publishes a binary for each tag, has no server and no account to connect. cadre reads releases only on GitHub for now.
+A repo that ships as releases on its code host, such as a CLI whose CI publishes a binary for each tag, has no server and no account to connect. cadre reads releases on GitHub, GitLab and Forgejo.
 
 1. Run `cadre repo set <repo> --platform releases --json`. The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.
-2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release: each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release: a PR already merged but in no release makes those later steps read Blocked until the next release.
+2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release. On GitLab, which has no pre-release flag, the tag decides: a semver suffix makes it one, `v1.2.3-hotfix` as much as `v1.2.0-rc.1`. Each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release: a PR already merged but in no release makes those later steps read Blocked until the next release.
 
 ## Any other host
 
