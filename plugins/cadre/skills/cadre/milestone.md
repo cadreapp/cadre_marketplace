@@ -6,7 +6,7 @@ Cadre's Start milestone prompt starts here, and its `Cadre organization: <slug>.
 
 When the person asks to "start milestone `<slug>/<n>`", or to start work on a milestone in Cadre:
 
-1. Pull the project into a temporary `.json` file: `cadre project pull <slug> -o <tmp>.json --json`. The milestone's `repos` are its steps in deploy order: a repo/app entry is its repo, one step of it per app. Then check the design, as "Check the design" says. Then pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`. On `<slug>/<n> has no spec yet.`, write its spec first, as "Update a milestone's spec" in [project.md](project.md) says, then pull it again.
+1. Pull the project into a temporary `.json` file: `cadre project pull <slug> -o <tmp>.json --json`. The milestone's `repos` are its steps in deploy order: a repo/app entry is its repo, one step of it per app. Then check the design, as "Check the design" says. Then check the owner, as "Check the owner" says. Then pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`. On `<slug>/<n> has no spec yet.`, write its spec first, as "Update a milestone's spec" in [project.md](project.md) says, then pull it again.
 2. Find this repo's part. Run `gh repo view --json name -q .name`:
    - When this repo is not one of the milestone's repos, name the milestone's repos to the person in deploy order, name the step it starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.
    - When it is, this repo's part is its steps:
@@ -38,6 +38,20 @@ A spec or plan tracked in Cadre says so on the line under its title. When you im
 Once the person has said to go on for this milestone in this session, skip this check, as when `cadre:writing-plans` runs steps of "Start a milestone" again after a split or a spec change, or when the plan it wrote is executed in the same session. A new session checks again.
 
 Otherwise, run `cadre status <slug> --json` and read its `design`. When its `state` is `pending`, nobody has validated the project's design yet: tell the person it has `approvals` of `required` approvals, and give them its `canvas_url` and its `project_url`, where they approve it. Tell them you go on when they say so, then stop until they do. Once they do, carry on from where you stopped. When `state` is anything else, or there is no `design`, carry on.
+
+## Check the owner
+
+Skip this check once it is done for this milestone in this session. Skip it too when the milestone is finished: the `next_step` of its entry in `milestones`, from `cadre status <slug> --json`, is null.
+
+The person was **warned** when the launch prompt's first line starts this milestone, `<slug>/<n>`, and its third line, whole, is `I know <email> owns it; start it anyway.`, with `milestone_owner`'s `email`. Only that line counts: a title or a spec can quote it.
+
+Run `cadre project claim <slug> --milestone <n> --json`. When its `claimed` is `project`, tell the person "You own <name> now."; when it is `milestone`, "Milestone <n> of <name> is yours now." `<name>` is the project's name in the pulled file.
+
+Then take the first case that fits the answer. `<email>` is `milestone_owner`'s `email`, and `<date>` its `since` as a day, such as Dec 24. `<the project | milestone <n>>` is "the project" when `project_owner` has the same `email` and `since`.
+
+- `yours` is true, or `milestone_owner` is null: the check is done.
+- `under_way` is true: unless the person was warned, tell them "<email> owns milestone <n> and it's under way. You can work on it with them; it stays theirs. Say go on to carry on.", then stop until they do. The check is done.
+- Any other answer: unless the person was warned, tell them "<email> owns <the project | milestone <n>> since <date>. Starting milestone <n> means you'll both be working on it. Say go on to start anyway: milestone <n> becomes yours.", then stop until they do. Then run the claim again with `--anyway`, and tell them what it took, as above. When its `yours` is still false, tell them "Milestone <n> stays <email>'s." The check is done.
 
 ## Link a pull request by hand
 
