@@ -24,7 +24,7 @@ Run `cadre version`.
   gh release download -R cadreapp/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre
   ```
 
-- When it reports a version below `0.31.0`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`
+- When it reports a version below `0.33.0`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`
 
 When either fails, run this download instead:
 

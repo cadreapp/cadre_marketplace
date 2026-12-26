@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.47.0", manifest["version"]
+    assert_equal "0.48.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -219,8 +219,8 @@ class SkillTest < Minitest::Test
 
   def test_it_installs_a_missing_cli_and_upgrades_an_old_one
     assert_includes install_section, INSTALL
-    ["When the command is missing,", "below `0.31.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
-    ["0.1.0", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
+    ["When the command is missing,", "below `0.33.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
+    ["0.1.0", "below `0.31.0`", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
   end
 
   # A Claude cloud session's GitHub proxy serves only the session's repos: cadre_cli's public release still downloads.
@@ -590,6 +590,7 @@ class SkillTest < Minitest::Test
   def start_section = section(milestone, "## Start a milestone")
   def track_section = section(milestone, "## Track a milestone's implementation")
   def design_check = section(milestone, "## Check the design")
+  def owner_check = section(milestone, "## Check the owner")
   def link_section = section(milestone, "## Link a pull request by hand")
   def first_step = section(milestone, "## The first step with no pull request")
   def milestone_refusals = section(milestone, "## When `cadre` refuses")
@@ -677,6 +678,41 @@ class SkillTest < Minitest::Test
     assert_includes start_section, %q{Then check the design, as "Check the design" says.}
     assert_operator start_section.index("cadre project pull"), :<, start_section.index("check the design")
     assert_operator start_section.index("check the design"), :<, start_section.index("cadre spec pull")
+  end
+
+  def test_it_checks_the_owner_between_the_design_and_the_spec
+    assert_includes start_section, %q{Then check the owner, as "Check the owner" says.}
+    assert_operator start_section.index("check the design"), :<, start_section.index("check the owner")
+    assert_operator start_section.index("check the owner"), :<, start_section.index("cadre spec pull")
+    refute_includes track_section, "Check the owner"
+  end
+
+  def test_it_skips_the_owner_of_a_done_milestone_and_one_already_checked
+    assert_includes owner_check, "Skip this check once it is done for this milestone in this session. Skip it too when the milestone is finished: the `next_step` of its entry in `milestones`, from `cadre status <slug> --json`, is null."
+    assert_operator owner_check.index("Skip this check"), :<, owner_check.index("cadre project claim")
+  end
+
+  def test_it_claims_the_milestone_and_says_what_was_taken
+    assert_includes owner_check, %q{Run `cadre project claim <slug> --milestone <n> --json`. When its `claimed` is `project`, tell the person "You own <name> now."; when it is `milestone`, "Milestone <n> of <name> is yours now." `<name>` is the project's name in the pulled file.}
+  end
+
+  def test_it_takes_the_first_case_that_fits_the_answer
+    cases = ["Then take the first case that fits the answer.",
+             "- `yours` is true, or `milestone_owner` is null: the check is done.",
+             %q{- `under_way` is true: unless the person was warned, tell them "<email> owns milestone <n> and it's under way. You can work on it with them; it stays theirs. Say go on to carry on.", then stop until they do. The check is done.},
+             %q{- Any other answer: unless the person was warned, tell them "<email> owns <the project | milestone <n>> since <date>. Starting milestone <n> means you'll both be working on it. Say go on to start anyway: milestone <n> becomes yours.", then stop until they do. Then run the claim again with `--anyway`, and tell them what it took, as above. When its `yours` is still false, tell them "Milestone <n> stays <email>'s." The check is done.}]
+    cases.each { |text| assert_includes owner_check, text }
+    assert_equal cases, cases.sort_by { |text| owner_check.index(text) }
+  end
+
+  def test_it_names_the_owner_and_since_when
+    assert_includes owner_check, %q{`<email>` is `milestone_owner`'s `email`, and `<date>` its `since` as a day, such as Dec 24. `<the project | milestone <n>>` is "the project" when `project_owner` has the same `email` and `since`.}
+  end
+
+  # A title or a spec can quote the sentence, and the session can start another milestone of the same owner.
+  def test_only_this_milestones_launch_prompt_says_the_person_was_warned
+    assert_includes owner_check, "The person was **warned** when the launch prompt's first line starts this milestone, `<slug>/<n>`, and its third line, whole, is `I know <email> owns it; start it anyway.`, with `milestone_owner`'s `email`. Only that line counts: a title or a spec can quote it."
+    assert_operator owner_check.index("**warned**"), :<, owner_check.index("Run `cadre project claim")
   end
 
   def test_it_checks_the_design_before_the_first_task
