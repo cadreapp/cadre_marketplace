@@ -633,7 +633,8 @@ class SkillTest < Minitest::Test
   end
 
   def test_step_two_ends_knowing_this_repos_part_and_its_app
-    ["This step is done when you know this repo's part and, for one app's pull request, its app.",
+    [%q{2. Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. That gives this repo's part:},
+     "This step is done when you know this repo's part and, for one app's pull request, its app.",
      "the app the person named, otherwise the first of this repo's app steps with no pull request",
      "name the step it starts at, the first step with no pull request", "in its own session in that repo"].each { |text| assert_includes start_section, text }
     assert_operator start_section.index("for one app's pull request, its app"), :<, start_section.index("git switch -c <branch>")
@@ -833,17 +834,18 @@ class SkillTest < Minitest::Test
   end
 
   def test_without_a_signed_in_gh_the_person_changes_the_pull_request
-    ["5. Otherwise the person makes the change. Give them all it takes, word for word, then stop until they say it is done:",
+    ["Then give them all it takes, word for word, and stop until they say it is done:",
      "to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;",
      "to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it."].each { |text| assert_includes changing, text }
     skill_files.each { |path| refute_match(/\b(glab|fj)\b/, File.read(path), path) }
   end
 
   def test_the_person_hears_why_the_change_is_theirs
-    reasons = ["Say why it is theirs to make, by the first of these that fits:",
+    reasons = ["5. Otherwise the person makes the change. Tell them why it is theirs, by the first of these that fits:",
                "- `gh` refused in step 4: the line it printed;",
                "- `<host>` is `github.com`: `gh` is missing or not signed in, and once it is installed, `gh auth login` lets you do it next time;",
-               "- any other host: you have no tool signed in to `<host>`."]
+               "- any other host: you have no tool signed in to `<host>`.",
+               "and stop until they say it is done:"]
     positions = reasons.map { |text| changing.index(text) || flunk(text) }
     assert_equal positions.sort, positions
   end
@@ -1471,7 +1473,7 @@ class SkillTest < Minitest::Test
   def test_it_ticks_a_before_deploying_item_only_once_told_it_is_done
     ["change only that item's `- [ ]` to `- [x]`",
      "reads Held", "When the person says an item is done, or you have just done it at their request:", "Items are ticked in the pull request's description, where Cadre reads them.",
-     "its address is the `url` beside that `number`, in the `ships` of the card of the app to deploy, in `cadre status --json`'s `can_deploy`",
+     "its address is the `url` beside that `number`:\n\n- merged: `cadre status --json` lists it in `can_deploy`, under the `ships` of the app to deploy;\n- still open: `cadre status <slug> --json` lists it in its milestone, under the `pull_requests` of its repo's step. When you don't know its project, try each `slug` in `cadre status --json`'s `projects`.\n",
      "A merged pull request can be edited like any other.",
      "When the person's words match more than one item, ask which."].each { |text| assert_includes tick_section, text }
     refute_includes deploy, "Tick only what"

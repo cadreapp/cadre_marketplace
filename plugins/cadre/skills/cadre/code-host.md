@@ -33,11 +33,11 @@ With no repo to compare with, as when a project's `repos` are written, the name 
    - to edit: write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`.
 
    When `gh` refuses, go on to step 5.
-5. Otherwise the person makes the change. Give them all it takes, word for word, then stop until they say it is done:
-   - to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;
-   - to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it.
-
-   Say why it is theirs to make, by the first of these that fits:
+5. Otherwise the person makes the change. Tell them why it is theirs, by the first of these that fits:
    - `gh` refused in step 4: the line it printed;
    - `<host>` is `github.com`: `gh` is missing or not signed in, and once it is installed, `gh auth login` lets you do it next time;
    - any other host: you have no tool signed in to `<host>`.
+
+   Then give them all it takes, word for word, and stop until they say it is done:
+   - to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;
+   - to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it.

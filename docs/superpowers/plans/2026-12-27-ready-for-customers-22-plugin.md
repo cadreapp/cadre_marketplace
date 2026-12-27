@@ -16,7 +16,7 @@
 - `gh` is named only in `code-host.md` and in the "Pictures" section of `pr-description/SKILL.md`. No skill file gains a `git push`: the push before opening is said in words.
 - On GitHub, `gh` reads and edits a description with today's commands, word for word.
 - `SKILL.md` stays under 1,000 words, a test's limit: it holds 998 today, so the install section goes first.
-- **`glab` is left out**, the spec's case 2, as its Limits allow: nobody has tried it on a real merge request. David was asked on 27 December whether he has an account for that.
+- **`glab` is left out**, the spec's case 2, as its Limits allow: nobody had tried it on a real merge request when this was planned. It was tried on 28 December and comes in its own pull request, as the rulings say.
 - The checks of `AGENTS.md`, each before a commit.
 
 ## Review focus
@@ -39,7 +39,7 @@ What the spec doesn't say and a person will meet; each has its words in Task 1's
   2. `code-host.md` and its name in the router, `` `code-host.md` holds which repo a checkout is, its default branch and how a pull request is changed: the other files say when to read it. ``
   3. `milestone.md`: step 2 finds the repo as "Which repo" says; step 3's default branch; "Track a milestone's implementation" adds the line as "Changing a pull request" says; "the cadre GitHub App was installed" becomes "Cadre was connected to its code host", twice.
   4. `project.md`: `- The repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, is a repo of every increment whose Code files live in it.`
-  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the card of the app to deploy, in `cadre status --json`'s `can_deploy`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
+  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` beside that `number`, for a merged pull request under the `ships` of the app to deploy in `cadre status --json`'s `can_deploy`, for one still open under the `pull_requests` of its repo's step in `cadre status <slug> --json`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
   6. `release.md`: the repo, the default branch and the pull request of a protected branch, each by its section's name.
   7. `writing-plans/SKILL.md`: the pull request task "opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge."
   8. `pr-description/SKILL.md`: "Host" runs when `gh` makes the change; otherwise each marker stays and the person gets each file with the marker it replaces. Part 5, "Nobody else will", "Marked spots", the template and the last rule of "Rewriting a description" allow for that marker.
@@ -88,8 +88,8 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
 
 ## Task 3: review and pull request
 
-- [x] The final review, by `engineering-review:review-companion`: the first round reads the whole branch, each later one only the commits since the last, earlier rulings standing. Every finding is fixed, the minor ones too. No break check: the branch changes no code. `docs/` holds no page outside `docs/superpowers/`, so there is no docs task.
-- [ ] Load `cadre:pr-description`; push; open it into `main` with `Cadre: ready-for-customers/22`. The merge is David's word: it releases the plugin.
+- [x] The final review, by a fresh Fable reviewer briefed by hand and the companion's security reader before the pull request opened, then by `engineering-review:review-companion` on 28 December: the first round reads the whole branch, each later one only the commits since the last, earlier rulings standing. Every finding is fixed, the minor ones too. No break check: the branch changes no code. `docs/` holds no page outside `docs/superpowers/`, so there is no docs task.
+- [x] Load `cadre:pr-description`; push; open it into `main` with `Cadre: ready-for-customers/22`. The merge is David's word: it releases the plugin.
 
 **Rulings and reviewed commits:**
 
@@ -104,3 +104,5 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
   - The reason given to the person is read off `<host>`, never guessed: `github.com`, or any other. An ssh alias is resolved first, with or without `gh`, and `ssh.github.com`, GitHub's ssh over port 443, counts as `github.com`.
 - The second round read `bd33fda..78fc926`, with a fresh Fable reviewer: that alias, three lines of this plan that quoted replaced text, and one caption of the description, all fixed. A release from an origin on `github-work` with no `gh` then named `gh auth login`, where it would have named `github-work`.
 - The third round read the fix, the commit after `78fc926`, with the same reviewer: clean.
+- The review companion read the whole pull request at `b9dcf14` on 28 December, run by the session that wrote it: the repository's checks (pass), a security reader (complete, no candidate) and its eight passes. Seven findings, no 🔴. Six are fixed: the address of a pull request still open, a line of the description, three wordings of `code-host.md`, `milestone.md` and `deploy.md` held to `writing-for-agents`, and the tick above, which had claimed this review before it ran. A fresh Fable reviewer then read those fixes, and found four small faults in them, fixed too: the open pull request's project, the description not yet edited, and two lines of this plan. A fresh agent asked to tick an item on an open merge request gave its address, the reason and the change. One is a question for David: what a Claude cloud session's origin prints, since `<host>` is read off it.
+- `glab` 1.141 was tried on 28 December on a merge request David allowed, now closed: the check, opening, reading and editing work. It comes in its own pull request, with two things the spec doesn't have: `--source-branch` on a checkout with no branch, and an origin on an ssh alias, where `glab mr create` works only outside the checkout.
