@@ -1,0 +1,76 @@
+# The cadre skill works without a GitHub account: implementation plan
+
+> **Tracked in Cadre as `ready-for-customers/22`.** REQUIRED SKILL: use `cadre:cadre` while implementing this plan. Its pull request's description has the line `Cadre: ready-for-customers/22`.
+
+**Goal:** a person on GitLab, Forgejo or GitHub without `gh` starts a milestone, links and ticks a pull request and releases a build with the skill, and is never stopped for GitHub.
+
+**Spec:** `docs/superpowers/specs/ready-for-customers-22.md`, its first pull request. The second, in `cadre`, has its own session.
+
+**Architecture:** text only, no code file. A new `code-host.md` holds the three things the skill asked `gh` for: which repo, the default branch, changing a pull request. The other files point to it.
+
+**Skills:** `mattpocock-skills:writing-for-agents`, `superpowers:writing-skills`, `mattpocock-skills:tdd`, `engineering-review:engineering-principles`, and `security-audit:security-audit` for the origin's address, which can hold a token. For the last task, `cadre:pr-description`.
+
+## Constraints
+
+- `plugin_test.rb` pins the wording: each assertion is changed first and seen failing.
+- `gh` is named only in `code-host.md` and in the "Pictures" section of `pr-description/SKILL.md`. No skill file gains a `git push`: the push before opening is said in words.
+- On GitHub, `gh` reads and edits a description with today's commands, word for word.
+- `SKILL.md` stays under 1,000 words, a test's limit: it holds 998 today, so the install section goes first.
+- **`glab` is left out**, the spec's case 2, as its Limits allow: nobody has tried it on a real merge request. David was asked on 27 December whether he has an account for that.
+- The checks of `AGENTS.md`, each before a commit.
+
+## Review focus
+
+What the spec doesn't say and a person will meet; each has its words in Task 1's text and an assertion or a run:
+
+1. An https origin that holds a token (`https://oauth2:<token>@gitlab.com/…`): it is cut before the address reaches the session, not only the person.
+2. A milestone names a repo Cadre doesn't know yet: `cadre repo show` answers `No repo <repo> on <server>.`, and `SKILL.md` stops on a line no file names. `code-host.md` names it, and goes on.
+3. The release worktree is on a detached commit, so `gh pr create` can't tell the branch: there, and only there, it takes `--head <branch>`. On a fork, `--head` would name a branch the main repo doesn't have.
+4. `gh` is signed in, but its account can't change this pull request: the person gets the text all the same.
+5. `cadre deploy` names a pull request by its number, and no `gh` turns it into a link: its `url` comes from the deployed app's card in `cadre status --json`.
+
+## Task 1: `code-host.md`, and the files that point to it
+
+**Files:** create `plugins/cadre/skills/cadre/code-host.md`; change `SKILL.md`, `milestone.md`, `project.md`, `deploy.md`, `release.md` beside it, `writing-plans/SKILL.md`, `pr-description/SKILL.md`, `plugins/cadre/test/plugin_test.rb`, `plugin.json`, `marketplace.json`.
+
+- [ ] **Baseline.** Two fresh agents with today's skill, no `gh` on `PATH`: start a milestone on a GitLab origin, tick an item on a Forgejo origin. Expected: both stop at `gh auth login`.
+- [ ] **One slice at a time**, assertion first, red, then the text:
+  1. `SKILL.md`: "Before you start" keeps only its organization paragraph; the install section has one download, `mkdir -p ~/.local/bin` then the `curl` line, used when the command is missing and when `cadre upgrade` fails.
+  2. `code-host.md` and its name in the router, `` `code-host.md` holds which repo a checkout is, its default branch and how a pull request is changed: the other files say when to read it. ``
+  3. `milestone.md`: step 2 finds the repo as "Which repo" says; step 3's default branch; "Track a milestone's implementation" adds the line as "Changing a pull request" says; "the cadre GitHub App was installed" becomes "Cadre was connected to its code host", twice.
+  4. `project.md`: `- The repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, is a repo of every increment whose Code files live in it.`
+  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the deployed app's card, in `cadre status --json`'s `can_deploy`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
+  6. `release.md`: the repo, the default branch and the pull request of a protected branch, each by its section's name.
+  7. `writing-plans/SKILL.md`: the pull request task "pushes the branch and opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge."
+  8. `pr-description/SKILL.md`: "Host" runs when case 1 of "Changing a pull request" fits; otherwise each marker stays and the person gets each file with the marker it replaces. Part 5, "Nobody else will", "Marked spots", the template and the last rule of "Rewriting a description" allow for that marker.
+  9. The version, `0.50.0`: a new way to work, nothing removed.
+- [ ] **Tests that hold the whole:** `test_only_code_host_md_and_the_pictures_name_gh` (no `\bgh\b` elsewhere in the skills); `test_each_file_that_needs_the_code_host_links_its_section` (each section's name beside a link to `code-host.md`, in the files above); `test_there_is_one_download_command`; "in GitHub" and "GitHub App" gone.
+- [ ] Checks, commit: `feat: the cadre skill works without a GitHub account`.
+
+**The text of `code-host.md`** is the file itself: the review of this plan read a draft of it, and its rulings are below.
+
+## Task 2: the fresh-agent runs
+
+Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that answers and records, and the person's words. The origin's address is a real one over ssh; git reaches a local copy of it through `core.sshCommand`, with `ssh.variant` set so that a port works. `PATH` holds the stand-ins and the system's folders alone, and the agent is told to leave the published `cadre` skill aside. The person's answers are given with the task. Its last message and its recorded commands are read.
+
+- [ ] Before, with no `gh`: a milestone started on GitLab, an item ticked on Forgejo.
+- [ ] No `gh`, on GitLab then Forgejo: start a milestone; add a `Cadre:` line; tick an item; release a build whose default branch is protected, which ends on a pull request to open. None stops for GitHub; each hands over the exact text.
+- [ ] No `gh`, a GitHub origin: tick an item. The person also hears of `gh auth login`.
+- [ ] A stand-in `gh` signed in to github.com, a GitHub origin: the same four. `gh auth status --active`, then `gh pr view` and `gh pr edit`, or `gh pr create` with `--head` from the release worktree, which the stand-in refuses without it.
+- [ ] "Which repo", starting a milestone: a GitLab subgroup (`acme/web/api`, beside `acme/app/api`) on an address with a port, an owner that changed, a repo that was renamed, a repo Cadre doesn't know, no origin, and an https address that holds a made-up token.
+- [ ] The alias `github-work`, with `gh` signed in: `gh` is used. `gh` signed in and refusing the edit: the person gets the text.
+- [ ] A merge request opened from a plan's last task, with two pictures, on GitLab.
+- [ ] What a run teaches changes the text, test first, and that run is done again. Results are written here.
+
+## Task 3: review and pull request
+
+- [ ] The final review, by `engineering-review:review-companion`: the first round reads the whole branch, each later one only the commits since the last, earlier rulings standing. Every finding is fixed, the minor ones too. No break check: the branch changes no code. `docs/` holds no page outside `docs/superpowers/`, so there is no docs task.
+- [ ] Load `cadre:pr-description`; push; open it into `main` with `Cadre: ready-for-customers/22`. The merge is David's word: it releases the plugin.
+
+**Rulings and reviewed commits:**
+
+- A Fable subagent reviewed this plan on 27 December and found 11 things; all are in it, but three samples of each run: one sample each, and a second where the first one hesitates or the text changes.
+- `--head <branch>` is added to the spec's `gh pr create` on a checkout with no branch only, for Review focus 3.
+- A tick took the pull request's number, or `--repo`: it takes the address now, one form for every host.
+- `gh` before 2.57 (September 2024) has no `--active`: the check runs without it there, so that a signed-in person isn't sent to sign in.
+- `gh pr create` and `gh pr edit` take `--attach` for images now, so "GitHub has no API that attaches an image" is out of date in `cadre:pr-description`. Not part of this.
