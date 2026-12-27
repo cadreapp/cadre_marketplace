@@ -105,7 +105,7 @@ An app on the team's own hardware, or on a host cadre can't read, tells cadre wh
 
 When the call fails, the pipeline's step goes red with cadre's answer; the app is deployed all the same, and running the failed job again repairs it. By answer:
 
-- `401`: the token is missing, was replaced, or whoever made it left the organization. The person makes a new one with `cadre repo token`.
+- `401`: the token is missing, was replaced, or whoever made it left the organization: the person makes a new one with `cadre repo token`; or the app was removed: take the call out.
 - `403` `wrong_app`: the token isn't for the app the address names: check `<repo>` and `<app>` against `cadre repo show`, then that the secret holds this app's token.
 - `422` at `commit`: the commit isn't a full SHA, or the code host doesn't know it: push the commit first.
 - `429` or `503`: wait, as long as `retry-after` says when the answer has one, then run the job again.
@@ -116,7 +116,7 @@ When the app's deploy can't make that call, `cadre repo set <repo> --platform <n
 
 ## Remove an app
 
-`cadre repo unset <repo> --name <app> --json` removes any app, whatever its platform, once the person confirms. The app's recorded deploys go with it.
+`cadre repo unset <repo> --name <app> --json` removes any app, whatever its platform, once the person confirms. The app's recorded deploys go with it. So does a reporting app's token: take its call out of its deploy too, or every deploy from then on ends in a `401`.
 
 ## Rename an app
 
