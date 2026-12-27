@@ -6,7 +6,7 @@ When the person asks to connect a repo to where it deploys ("connect `<repo>` to
 
 Then, by what was asked:
 
-- To connect an app, follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host" or "Any other host". When the repo already has that app, "Set an app again" applies too.
+- To connect an app, follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host", "An app that reports its own deploys" or "Any other host". When the repo already has that app, "Set an app again" applies too.
 - To take an app off, whatever its platform, follow "Remove an app".
 - To rename an app, follow "Rename an app".
 - To connect or disconnect a Fly org, a Vercel team or a store's key, follow the section of that name under its platform.
@@ -80,13 +80,43 @@ A repo that ships as releases on its code host, such as a CLI whose CI publishes
 1. Run `cadre repo set <repo> --platform releases --json`. The app takes the repo's name; when a milestone step names it otherwise, rename it as "Rename an app" says.
 2. Report the target the JSON body holds, and that cadre tracks the newest published release that isn't a pre-release. On GitLab, which has no pre-release flag, the tag decides: a semver suffix makes it one, `v1.2.3-hotfix` as much as `v1.2.0-rc.1`. Each merged PR reads Deployed once a release holds it, and the later steps of its milestone wait for that release: a PR already merged but in no release makes those later steps read Blocked until the next release.
 
+## An app that reports its own deploys
+
+An app on the team's own hardware, or on a host cadre can't read, tells cadre which commit it runs: its deploy makes one call, with a token of its own.
+
+1. Ask the person for the app's name, its status URL as "Status URLs" says, and how it deploys to production, a pipeline or a script someone runs.
+2. Run `cadre repo set <repo> --platform webhook --name <app> --json`, with `--status-url <url>` when it has one. When the repo has a target named after that host, such as `render`, remove it with `cadre repo unset <repo> --platform render --json`, once the person confirms: left there, the repo has two apps.
+3. Add the call to the pipeline, as the last step of the production deploy, after any check that the app runs. `<url>` is the one `cadre whoami --json` prints:
+
+   ```bash
+   curl --fail-with-body --retry 3 --max-time 30 \
+     '<url>/api/repositories/<repo>/apps/<app>/deploys' \
+     -H "Authorization: Bearer $CADRE_DEPLOY_TOKEN" \
+     -d commit="$(git rev-parse HEAD)"
+   ```
+
+   - `CADRE_DEPLOY_TOKEN` comes from the pipeline's secrets. In a script someone runs, the call comes last, and the token from that machine's environment or a git-ignored file, never a tracked one.
+   - When the repo has another app that reports its own deploys, name this app's secret apart, such as `CADRE_DEPLOY_TOKEN_WEB`, and tell the person that name: `cadre repo token` prints `CADRE_DEPLOY_TOKEN`.
+   - `--fail-with-body` needs curl 7.76 or later: check a self-hosted runner's.
+   - It sends the commit deployed, in full: name that commit in place of `HEAD` when the checkout is on another.
+   - Set the pipeline so that one deploy of the repo runs at a time (`concurrency` in GitHub Actions): the last report wins, so two that overlap can read as a rollback.
+4. Ask the person to run `cadre repo token <repo> --name <app>` in a terminal outside this session, where it prints the token once, and to save it as the secret the call reads, before the call merges, as "Tokens and keys" says. The call it prints is already in place: only the token is theirs to add.
+5. Tell the person that the app reads as not tracked, and blocks nothing, until its first report. From then on a merged PR reads Deployed once a report holds it, and later steps of a milestone wait for it.
+
+When the call fails, the pipeline's step goes red with cadre's answer; the app is deployed all the same, and running the failed job again repairs it. By answer:
+
+- `401`: look for the app in `cadre repo show <repo> --json`. When it is gone, take the call out. Otherwise the token is missing, was replaced, or whoever made it left the organization: the person makes a new one with `cadre repo token`.
+- `403` `wrong_app`: the token isn't for the app the address names: check `<repo>` and `<app>` against `cadre repo show`, then that the secret holds this app's token.
+- `422` at `commit`: the commit isn't a full SHA, or the code host doesn't know it: push the commit first.
+- `429` or `503`: wait, as long as `retry-after` says when the answer has one, then run the job again.
+
 ## Any other host
 
-For a host cadre can't read, `cadre repo set <repo> --platform <name> --json` records it, and it shows as not tracked. `cadre repo unset <repo> --platform <name> --json` removes it.
+When the app's deploy can't make that call, `cadre repo set <repo> --platform <name> --json` records its host, and it shows as not tracked. `cadre repo unset <repo> --platform <name> --json` removes it.
 
 ## Remove an app
 
-`cadre repo unset <repo> --name <app> --json` removes any app, whatever its platform, once the person confirms. The app's recorded deploys go with it.
+`cadre repo unset <repo> --name <app> --json` removes any app, whatever its platform, once the person confirms. The app's recorded deploys go with it. So does a reporting app's token: take its call out of its deploy too, or every deploy from then on ends in a `401`.
 
 ## Rename an app
 
@@ -100,14 +130,16 @@ Setting an app again (the same name) replaces its settings, so every one of them
 2. Carry them over, passing each again with what changes:
    - **Fly:** every flag `cadre help repo set` says a set replaces.
    - **Vercel:** `--vercel-dir` and `--status-url` again. A status URL left out is replaced by the production domain when it answers, and removed otherwise. A Vercel target whose `status_url` is `null` keeps none only with `--no-status-url`, so ask the person whether it should stay unmonitored or take the default.
+   - **An app that reports its own deploys:** `--name`, and `--status-url` when it has one. Its token stays as it is.
    - **Mobile:** setting the app again replaces its stores. Pass both each time for an app on both stores, and the one it has for an app on one. A store left out is taken off.
 
 ## Status URLs
 
-Every app with a server takes a status URL, on Fly and on Vercel. Ask the person for it: a full `https` address that answers 2xx when the app really runs, such as `https://api.example.com/status`. Cadre checks it every 2 minutes, and a PR goes Live once it answers.
+Every app with a server takes a status URL: on Fly, on Vercel, and one that reports its own deploys. Ask the person for it: a full `https` address that answers 2xx when the app really runs, such as `https://api.example.com/status`. Cadre checks it every 2 minutes, and a PR goes Live once it answers.
 
 - **Fly.** A Fly app with health checks in its `fly.toml` goes Live without one, but a status URL can check what matters, such as the database. With neither, the app isn't monitored and its PRs stop at Deployed. An app that stops when idle should leave it out.
 - **Vercel.** The address answers 2xx without redirecting, with a health path when the app has one. When the person has none, leave both status flags out: cadre takes the project's production domain when `https://<domain>/` answers. The answer's `status_url` says which URL it kept (or `null`), and when it kept none `status_url_note` says why, such as `app.example.com answers 302, so pass --status-url`. Give the person the note and ask for a URL that answers, such as the login page a home page redirects to. Pass `--no-status-url` only when the person wants the app not monitored.
+- **An app that reports its own deploys.** It has no default: without a status URL it isn't monitored, and its PRs stop at Deployed.
 - **Mobile and releases.** A mobile app and a repo's releases have no server and take no status URL: cadre refuses `--status-url` for them.
 
 ## Tokens and keys
@@ -116,6 +148,8 @@ A token or key reaches cadre without passing through Claude Code, in one of two 
 
 - the person gives it to cadre in their own terminal, where `cadre fly org add`, `cadre vercel team add`, `cadre app-store key add` and `cadre google-play account add` ask for it without showing it;
 - for a Fly org only, the pipe in "Connect a Fly org" carries the token from `fly` to `cadre`.
+
+A deploy token goes the other way: `cadre repo token` prints it, so the person runs it in a terminal outside this session, not with `!` or in the app's Terminal panel, and saves it where the call reads it. One seen in chat has leaked: they run `cadre repo token` again to replace it, and save the new one.
 
 Ask the person only for names and IDs. You never see or carry a token, a key or a key file: when the person offers one in chat, leave it unused and send them to its command above, in their own terminal.
 
@@ -131,6 +165,8 @@ In `cadre repo show <repo> --json`, each of the `targets` reads as its field nam
 A mobile app's own `account` is `null` and its `tracked` is `false` until a build public on every store has its tag. That is expected: cadre reads the build's tag, so it knows the build's commit once the tag is pushed. From then on the app is tracked and its card lists the PRs each build holds; until then its merged PRs stay Merged.
 
 A releases app's own `account` is `null` too: cadre reads its releases through the organization's code host connection.
+
+A webhook app's own `account` is `null` too, and its `tracked` is `false` until its first report.
 
 ## When `cadre` refuses
 
@@ -156,6 +192,7 @@ An app's name:
 - `name: <name> is already an app of <repo>: pick another name.`, `name: <name> was <other>'s name: pick another name.` and `name: <name> is the <Platform> app of <other>: pick another name.`: a set with `--name`, or a rename, to a name another app of the repo already answers to. Pick another name with the person.
 - `name: <slug>/<n> would name <name> twice: drop one of its steps first.`: that milestone has a step for each of the two names. Drop one, as "Change a project" in [project.md](project.md) does, once the person agrees, then rename.
 - `name: <app> is named after its platform and can't be renamed.`: an app on a host cadre can't read keeps its platform's name.
+- `app: <app> is on <host>, which takes no token: set it with --platform webhook`, which the person's `cadre repo token` prints: connect it as "An app that reports its own deploys" says.
 - `<repo> has no app <app>. Run cadre repo show <repo>.`: read the repo's apps and check the name with the person.
 
 Removing:
