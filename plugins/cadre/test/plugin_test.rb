@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.49.0", manifest["version"]
+    assert_equal "0.49.1", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -219,7 +219,7 @@ class SkillTest < Minitest::Test
 
   def test_it_installs_a_missing_cli_and_upgrades_an_old_one
     assert_includes install_section, INSTALL
-    ["When the command is missing,", "below `0.34.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
+    ["When the command is missing,", "below `0.34.1`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
     ["0.1.0", "below `0.31.0`", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
   end
 
@@ -740,8 +740,8 @@ class SkillTest < Minitest::Test
     ["`cadre pr link <pr-url> <slug>/<n> --json`", "`--none` in place of `<slug>/<n>` to unlink it", "`project_url`",
      "A `Cadre:` line in the description overrides this link, so edit that line."].each { |text| assert_includes link_section, text }
     refute_includes link_section, "wins at its next sync"
-    ["No milestone <slug>/<n> on <server>.", "GitHub has no pull request at <url>.", "GitHub isn't connected on <server> yet.",
-     "tell the person, and stop", %q{as "Change a project" in [project.md](project.md) adds it},
+    ["No milestone <slug>/<n> on <server>.", "`Cadre found no pull request at <url>.`: check the URL with the person.",
+     %q{as "Change a project" in [project.md](project.md) adds it},
      "url: is in a repo no project names"].each { |text| assert_includes milestone_refusals, text }
   end
 

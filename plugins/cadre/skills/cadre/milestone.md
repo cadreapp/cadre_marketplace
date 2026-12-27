@@ -64,8 +64,7 @@ Run `cadre status <slug> --json`. Its `milestones` entry whose `number` is `<n>`
 ## When `cadre` refuses
 
 - `No project <slug> on <server>.` or `No milestone <slug>/<n> on <server>.`: check the slug and number with the person.
-- `GitHub has no pull request at <url>.`: check the URL with the person.
-- `GitHub isn't connected on <server> yet. …`: tell the person, and stop.
+- `Cadre found no pull request at <url>.`: check the URL with the person.
 - `app: must be lowercase letters, digits, - or _`: check the app's name with the person.
 - `app: <repo> has no app <app>. Its apps: …`: check with the person which of the apps it lists the pull request is for, or connect the app first, as [connect.md](connect.md) says.
 - `app: <repo> has no app connected yet: …`: connect it first, as [connect.md](connect.md) says.
