@@ -24,7 +24,7 @@
   - Before, two agents (GitLab, Forgejo) found no line for either: both repeated the line and stopped, and neither asked about the address on the 404.
   - After, with both lines, two agents asked about the address on the 404, and on the 503 told the person and stopped, as the two before had.
   - After, with the 503's line gone, two more did the same. They also told the person the 502 and the 429, which no line names, and stopped.
-- [ ] Checks, commit: `fix: the cadre skill quotes pr link's refusals as the command words them`.
+- [ ] Checks, commit: `fix: the cadre skill quotes pr link's refusal as the command words it`.
 
 ## Task 2: review and pull request
 
@@ -35,3 +35,4 @@
 
 - The review plan of 25 December kept the old texts too, "on an older CLI". The skill upgrades the CLI at the start of every session, as it did for the last two changes, so the minimum goes to 0.34.1 and one text stays.
 - The 503's line goes, where the spec has it follow: "tell the person, and stop" is `SKILL.md`'s rule for any line no file names, and agents did it without the line. The 502's and the 429's texts stay out for the same reason.
+- The review companion read `9cf23a5..1904720`: a security reader (complete, no finding), the repository's checks (pass) and a fresh Fable reviewer. It found nothing in the skill, one commit message misquoted here and four wordings in the pull request's draft, all fixed.
