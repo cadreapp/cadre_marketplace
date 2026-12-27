@@ -822,9 +822,9 @@ class SkillTest < Minitest::Test
 
   def test_gh_changes_a_pull_request_where_it_is_signed_in
     ["2. Take `<host>`, the host name without user or port, from the pull request's address, or from the origin's before there is one.",
-     "3. Run the check: `gh auth status --active --hostname <host>`.", "When `gh` is missing, go on to step 5.",
+     "3. Run the check, which a missing `gh` fails too: `gh auth status --active --hostname <host>`.",
      "On `unknown flag: --active`, run it without `--active`.",
-     "When it fails on the host of an ssh origin, which can be an alias such as `github-work`, and `ssh -G <host>` prints another `hostname`, `<host>` becomes that one: run the check once more.",
+     "When it fails on the host of an ssh origin, which can be an alias such as `github-work`, `<host>` becomes the `hostname` that `ssh -G <host>` prints, or `github.com` when that is `ssh.github.com`. When this changes `<host>`, run the check once more.",
      "4. When the check succeeds, use `gh`:",
      "to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`",
      "in a checkout on no branch, as a release's worktree, add `--head <branch>`", "on a fork, add `--repo <full_name>`",

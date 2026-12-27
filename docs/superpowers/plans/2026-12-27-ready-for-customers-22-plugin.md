@@ -27,7 +27,7 @@ What the spec doesn't say and a person will meet; each has its words in Task 1's
 2. A milestone names a repo Cadre doesn't know yet: `cadre repo show` answers `No repo <repo> on <server>.`, and `SKILL.md` stops on a line no file names. `code-host.md` names it, and goes on.
 3. The release worktree is on a detached commit, so `gh pr create` can't tell the branch: there, and only there, it takes `--head <branch>`. On a fork, `--head` would name a branch the main repo doesn't have.
 4. `gh` is signed in, but its account can't change this pull request: the person gets the text all the same.
-5. `cadre deploy` names a pull request by its number, and no `gh` turns it into a link: its `url` comes from the deployed app's card in `cadre status --json`.
+5. `cadre deploy` names a pull request by its number, and no `gh` turns it into a link: its `url` comes from the card of the app to deploy, in `cadre status --json`.
 
 ## Task 1: `code-host.md`, and the files that point to it
 
@@ -39,9 +39,9 @@ What the spec doesn't say and a person will meet; each has its words in Task 1's
   2. `code-host.md` and its name in the router, `` `code-host.md` holds which repo a checkout is, its default branch and how a pull request is changed: the other files say when to read it. ``
   3. `milestone.md`: step 2 finds the repo as "Which repo" says; step 3's default branch; "Track a milestone's implementation" adds the line as "Changing a pull request" says; "the cadre GitHub App was installed" becomes "Cadre was connected to its code host", twice.
   4. `project.md`: `- The repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, is a repo of every increment whose Code files live in it.`
-  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the deployed app's card, in `cadre status --json`'s `can_deploy`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
+  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the card of the app to deploy, in `cadre status --json`'s `can_deploy`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
   6. `release.md`: the repo, the default branch and the pull request of a protected branch, each by its section's name.
-  7. `writing-plans/SKILL.md`: the pull request task "pushes the branch and opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge."
+  7. `writing-plans/SKILL.md`: the pull request task "opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge."
   8. `pr-description/SKILL.md`: "Host" runs when `gh` makes the change; otherwise each marker stays and the person gets each file with the marker it replaces. Part 5, "Nobody else will", "Marked spots", the template and the last rule of "Rewriting a description" allow for that marker.
   9. The version, `0.50.0`: a new way to work, nothing removed.
 - [x] **Tests that hold the whole:** `test_only_code_host_md_and_the_pictures_name_gh` (no `\bgh\b` elsewhere in the skills); `test_each_file_that_needs_the_code_host_links_its_section` (each section's name beside a link to `code-host.md`, in the files above); `test_there_is_one_download_command`; "in GitHub" and "GitHub App" gone.
@@ -88,7 +88,7 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
 
 ## Task 3: review and pull request
 
-- [ ] The final review, by `engineering-review:review-companion`: the first round reads the whole branch, each later one only the commits since the last, earlier rulings standing. Every finding is fixed, the minor ones too. No break check: the branch changes no code. `docs/` holds no page outside `docs/superpowers/`, so there is no docs task.
+- [x] The final review, by `engineering-review:review-companion`: the first round reads the whole branch, each later one only the commits since the last, earlier rulings standing. Every finding is fixed, the minor ones too. No break check: the branch changes no code. `docs/` holds no page outside `docs/superpowers/`, so there is no docs task.
 - [ ] Load `cadre:pr-description`; push; open it into `main` with `Cadre: ready-for-customers/22`. The merge is David's word: it releases the plugin.
 
 **Rulings and reviewed commits:**
@@ -101,4 +101,6 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
 - The final review's first round read `b6cba4f..bd33fda` on 27 December: a security reader (complete, no candidate) and a fresh Fable reviewer, with 24 findings. 23 are fixed, each pinned by a test where it is the skill's text. Its rulings:
   - A fork takes `--repo <full_name>`: a dry run of the real `gh` 2.107 from a fork opened the pull request inside the fork without it, and in the main repo, from the fork's branch, with it.
   - Left as it is: `cadre:pr-description` writes `https://github.com/` in its picture links, so GitHub Enterprise's pictures need another address. It was so before, and Cadre reads GitHub, GitLab and Forgejo.
-  - The reason given to the person is read off `<host>`, never guessed: `github.com`, or any other.
+  - The reason given to the person is read off `<host>`, never guessed: `github.com`, or any other. An ssh alias is resolved first, with or without `gh`, and `ssh.github.com`, GitHub's ssh over port 443, counts as `github.com`.
+- The second round read `bd33fda..78fc926`, with a fresh Fable reviewer: that alias, three lines of this plan that quoted replaced text, and one caption of the description, all fixed. A release from an origin on `github-work` with no `gh` then named `gh auth login`, where it would have named `github-work`.
+- The third round read the fix, the commit after `78fc926`, with the same reviewer: clean.

@@ -25,10 +25,9 @@ With no repo to compare with, as when a project's `repos` are written, the name 
 
 1. To open one, push its branch to the origin when the origin lacks its last commit. When the origin refuses, tell the person what it printed, and stop.
 2. Take `<host>`, the host name without user or port, from the pull request's address, or from the origin's before there is one.
-3. Run the check: `gh auth status --active --hostname <host>`.
-   - When `gh` is missing, go on to step 5.
+3. Run the check, which a missing `gh` fails too: `gh auth status --active --hostname <host>`.
    - On `unknown flag: --active`, run it without `--active`.
-   - When it fails on the host of an ssh origin, which can be an alias such as `github-work`, and `ssh -G <host>` prints another `hostname`, `<host>` becomes that one: run the check once more.
+   - When it fails on the host of an ssh origin, which can be an alias such as `github-work`, `<host>` becomes the `hostname` that `ssh -G <host>` prints, or `github.com` when that is `ssh.github.com`. When this changes `<host>`, run the check once more.
 4. When the check succeeds, use `gh`:
    - to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`; in a checkout on no branch, as a release's worktree, add `--head <branch>`; on a fork, add `--repo <full_name>`;
    - to edit: write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`.
