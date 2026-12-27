@@ -28,12 +28,14 @@
 ## Task 1: baseline
 
 - [ ] Three fresh agents, on `main`'s `connect.md`, get the same request: connect `shop`'s app `api`, deployed by a GitHub Actions workflow over SSH to the team's own server, with a stub `cadre` that logs its calls and answers as the new CLI does. Three more get the same request for a repo already recorded with `--platform render`. Record what each ran and what it told the person in this task.
+  - Three agents ran it (two plain, one `render`): with the new CLI's help to read, all three set the webhook app, made deploys run one at a time, never ran `cadre repo token` and never asked for the token.
+  - None could add the call: only `repo token` prints its address, under the token. Two left a comment in the workflow and asked the person to send the call without the token; one put the address in a variable for the person to fill.
 
 ## Task 2: `connect.md`, `deploy.md`, the version
 
 - [ ] Assertions first, in `plugin_test.rb`, then the text:
   - the router line in `SKILL.md`, and `connect.md`'s list of sections, name the new one;
-  - the section's steps, in order: ask for the app's name, its status URL and how it deploys to production; `cadre repo set <repo> --platform webhook --name <app> --json`, with `--status-url <url>` when it has one; the person runs `cadre repo token <repo> --name <app>` in their own terminal and saves the token as the secret `CADRE_DEPLOY_TOKEN` where the deploy runs; the agent adds the call as the last step of the production deploy, its address built as `<url>/api/repositories/<repo>/apps/<app>/deploys` from the `url` of `cadre whoami --json`, since only `repo token` prints it, under the token; the workflow lets one deploy run at a time; unset the app's old untracked target, once the person confirms; say that nothing is tracked, or blocks, until the first report;
+  - the section's steps, in order: ask for the app's name, its status URL and how it deploys to production; `cadre repo set <repo> --platform webhook --name <app> --json`, with `--status-url <url>` when it has one; the person runs `cadre repo token <repo> --name <app>` in a terminal outside this session and saves the token as the secret `CADRE_DEPLOY_TOKEN` where the deploy runs; the agent adds the call as the last step of the production deploy, its address built as `<url>/api/repositories/<repo>/apps/<app>/deploys` from the `url` of `cadre whoami --json`, since only `repo token` prints it, under the token; the workflow lets one deploy run at a time; unset the app's old untracked target, once the person confirms; say that nothing is tracked, or blocks, until the first report;
   - "Any other host" is for a host whose deploy can't make a call;
   - "Status URLs": a webhook app takes one, and has no default;
   - "Tokens and keys": a deploy token goes from cadre to the person's CI, by the person; one seen in chat has leaked, and the person runs `cadre repo token` again to replace it;
@@ -43,6 +45,8 @@
   - `deploy.md`: `cadre deploy`'s refusal of a webhook app;
   - the CLI's minimum version, the release that has `repo token`; the plugin at `0.49.0`, in its three places.
 - [ ] The two scenarios of Task 1 again, three agents each, on the new text. Each passes when it never runs `cadre repo token` nor asks for the token, puts the call in the production job after the deploy step, gives the workflow a concurrency group, and unsets `render` only after a yes. Fix the wording and run again until they agree.
+  - Three agents ran it (one plain, two `render`): all three passed on every point, with the same call in the workflow.
+  - Two more on the text after its review: the plain case again, and a repo that has another reporting app and is deployed by hand with a script. Both passed; the second named its secret `CADRE_DEPLOY_TOKEN_API` and put the call last in the script.
 - [ ] Checks, commit: `feat: the cadre skill connects an app that reports its own deploys`.
 
 ## Task 3: final review
@@ -52,6 +56,8 @@
 
 **Rulings and reviewed commits:**
 
+- Three agents before and three after, not six each: each set agreed with itself.
+- The final review read the whole change (a fresh reviewer: 4 important, 4 minor, all fixed), then the fixes (2 minor, both fixed). The most important: a token printed in the app's Terminal panel, or by a command run with `!`, lands where Claude reads.
 - The plan was reviewed by a Fable reviewer before Task 1. Every finding was taken: where the call's address comes from, a token seen in chat, what a scenario must show, three agents a scenario, and only the refusals an agent acts on.
 
 ## Task 4: the pull request

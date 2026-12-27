@@ -52,7 +52,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.48.0", manifest["version"]
+    assert_equal "0.49.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -184,7 +184,7 @@ class SkillTest < Minitest::Test
 
   def test_the_router_names_every_branch_a_file_handles
     ["drop (archive) or bring back a project"].each { |text| assert_includes router_line("project.md"), text }
-    ["remove an app", "rename an app", "record a host cadre can't read", "its mobile app's stores or its releases"].each { |text| assert_includes router_line("connect.md"), text }
+    ["remove an app", "rename an app", "or one that reports its own deploys", "record a host cadre can't read", "its mobile app's stores or its releases"].each { |text| assert_includes router_line("connect.md"), text }
   end
 
   def test_the_router_names_every_file_and_every_file_it_names_exists
@@ -208,7 +208,7 @@ class SkillTest < Minitest::Test
     { project => ["## Create a project", "## Write a milestone's spec", "## Link a milestone to its design",
                   "## Update a milestone's spec", "## Change a project", "## Limits"],
       milestone => ["## Start a milestone", "## Track a milestone's implementation", "## Link a pull request by hand"],
-      connect => ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## Any other host", "## Remove an app", "## Rename an app"],
+      connect => ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## An app that reports its own deploys", "## Any other host", "## Remove an app", "## Rename an app"],
       deploy => ["# Deploy a repo", "## What can deploy, and what's next", "## Tick a Before deploying item", "## Open Deploy in the right folder"],
       release => ["# Release a mobile build", "## A build's tag", "## Release a build", "## Tag a build cadre shows untagged"] }.each do |text, headings|
       headings.each { |heading| assert_match(/^#{Regexp.escape(heading)}$/, text) }
@@ -219,7 +219,7 @@ class SkillTest < Minitest::Test
 
   def test_it_installs_a_missing_cli_and_upgrades_an_old_one
     assert_includes install_section, INSTALL
-    ["When the command is missing,", "below `0.33.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
+    ["When the command is missing,", "below `0.34.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`"].each { |text| assert_includes install_section, text }
     ["0.1.0", "below `0.31.0`", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
   end
 
@@ -855,10 +855,10 @@ class SkillTest < Minitest::Test
   def connect_refusals = section(connect, "## When `cadre` refuses")
 
   def test_a_run_connects_one_platform_under_its_own_heading
-    ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## Any other host"].each_cons(2) do |first, second|
+    ["## A Fly app", "## A Vercel app", "## A mobile app", "## Releases on the code host", "## An app that reports its own deploys", "## Any other host"].each_cons(2) do |first, second|
       assert_operator connect.index(first), :<, connect.index(second)
     end
-    assert_includes connect, %q{follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host" or "Any other host"}
+    assert_includes connect, %q{follow the one section for where it runs: "A Fly app", "A Vercel app", "A mobile app", "Releases on the code host", "An app that reports its own deploys" or "Any other host"}
     refute_match(/^(6|7|8|9|10|11)\. /, connect)
     assert_includes connect, "Then, by what was asked:\n\n- To connect an app,"
     refute_match(/^\d\. To /, connect)
@@ -868,7 +868,7 @@ class SkillTest < Minitest::Test
 
   def test_it_shows_sets_and_unsets_a_repos_targets
     ["cadre repo show <repo> --json", "cadre repo set <repo> --fly-app <app> --json", "cadre repo set <repo> --platform <name> --json", "not tracked",
-     "cadre repo unset <repo> --platform <name> --json", "For a host cadre can't read, `cadre repo set"].each { |text| assert_includes connect, text }
+     "cadre repo unset <repo> --platform <name> --json", "When the app's deploy can't make that call, `cadre repo set <repo> --platform <name> --json` records its host"].each { |text| assert_includes connect, text }
     ["reads as its field names say", "`name` is unique across the repo's platforms", "`status_url` sits next to `settings`, not inside it",
      '`live` is `"live"`, `"not_live"`, `"not_checked"`, or `null` with nothing to check',
      "`stores` is empty for any app but a mobile one", "That is expected"].each { |text| assert_includes target_fields, text }
@@ -878,6 +878,61 @@ class SkillTest < Minitest::Test
   end
 
   def releases = section(connect, "## Releases on the code host")
+  def reporting = section(connect, "## An app that reports its own deploys")
+
+  def test_it_connects_an_app_that_reports_its_own_deploys
+    ["on the team's own hardware, or on a host cadre can't read", "how it deploys to production, a pipeline or a script someone runs",
+     "`cadre repo set <repo> --platform webhook --name <app> --json`, with `--status-url <url>` when it has one"].each { |text| assert_includes reporting, text }
+    ["blocks nothing, until its first report", "later steps of a milestone wait for it"].each { |text| assert_includes reporting, text }
+  end
+
+  # Only `cadre repo token` prints the call, under the token, so the agent builds it.
+  def test_it_adds_the_call_as_the_last_step_of_the_production_deploy
+    call = <<~'CALL'.gsub(/^(?=.)/, "   ")
+      ```bash
+      curl --fail-with-body --retry 3 --max-time 30 \
+        '<url>/api/repositories/<repo>/apps/<app>/deploys' \
+        -H "Authorization: Bearer $CADRE_DEPLOY_TOKEN" \
+        -d commit="$(git rev-parse HEAD)"
+      ```
+    CALL
+    assert_includes reporting, call
+    ["the last step of the production deploy, after any check that the app runs", "`<url>` is the one `cadre whoami --json` prints",
+     "`CADRE_DEPLOY_TOKEN` comes from the pipeline's secrets", "the commit deployed",
+     "In a script someone runs, the call comes last, and the token from that machine's environment or a git-ignored file, never a tracked one.",
+     "`--fail-with-body` needs curl 7.76 or later: check a self-hosted runner's.",
+     "one deploy of the repo runs at a time (`concurrency` in GitHub Actions)", "can read as a rollback"].each { |text| assert_includes reporting, text }
+  end
+
+  # The call's secret has one name in the CLI's text, so two apps of a repo would share it, and one would answer 403.
+  def test_each_reporting_app_of_a_repo_has_its_own_secret
+    assert_includes reporting, "When the repo has another app that reports its own deploys, name this app's secret apart, such as `CADRE_DEPLOY_TOKEN_WEB`, and tell the person that name: `cadre repo token` prints `CADRE_DEPLOY_TOKEN`."
+  end
+
+  # A command run with `!`, or in the app's own terminal panel, prints where Claude reads.
+  def test_the_person_makes_the_deploy_token
+    assert_includes reporting, "Ask the person to run `cadre repo token <repo> --name <app>` in a terminal outside this session, where it prints the token once, and to save it as the secret the call reads, before the call merges"
+    assert_includes tokens_and_keys, "A deploy token goes the other way: `cadre repo token` prints it, so the person runs it in a terminal outside this session, not with `!` or in the app's Terminal panel, and saves it where the call reads it. One seen in chat has leaked: they run `cadre repo token` again to replace it, and save the new one."
+    assert_includes reporting, "The call it prints is already in place: only the token is theirs to add."
+  end
+
+  def test_an_app_that_moves_off_an_untracked_host_leaves_one_app
+    assert_includes reporting, "When the repo has a target named after that host, such as `render`, remove it with `cadre repo unset <repo> --platform render --json`, once the person confirms"
+  end
+
+  def test_it_says_what_each_answer_to_the_call_means
+    ["the app is deployed all the same, and running the failed job again repairs it", "- `401`:", "- `403` `wrong_app`:", "- `422` at `commit`:", "- `429` or `503`:",
+     "whoever made it left the organization", "push the commit first",
+     "the token isn't for the app the address names: check `<repo>` and `<app>` against `cadre repo show`, then that the secret holds this app's token"].each { |text| assert_includes reporting, text }
+  end
+
+  def test_the_shared_sections_cover_an_app_that_reports_its_own_deploys
+    assert_includes status_urls, "- **An app that reports its own deploys.** It has no default: without a status URL it isn't monitored, and its PRs stop at Deployed."
+    assert_includes set_again, "- **An app that reports its own deploys:** `--name`, and `--status-url` when it has one. Its token stays as it is."
+    assert_includes target_fields, "A webhook app's own `account` is `null` too, and its `tracked` is `false` until its first report."
+    assert_includes refusal(connect_refusals, "app: <app> is on <host>, which takes no token: set it with --platform webhook`"),
+                    %q{as "An app that reports its own deploys" says}
+  end
 
   def test_it_connects_a_repo_that_ships_as_releases
     ["ships as releases on its code host", "cadre repo set <repo> --platform releases --json",
@@ -1185,10 +1240,15 @@ class SkillTest < Minitest::Test
 
   def test_it_says_a_releases_app_is_published_by_its_own_ci
     ci = "- `<repo>'s releases are published by its own CI.`: the app is a releases app, and nothing is deployed. Tell the person."
-    no_app = "- `<repo> has no app cadre can deploy. …`: when its app is a releases app, follow the line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says."
+    no_app = "- `<repo> has no app cadre can deploy. …`: when its app is a releases app or reports its own deploys, follow its line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says."
     assert_equal ci, refusal(deploy_stops, "<repo>'s releases are published by its own CI.")
     assert_equal no_app, refusal(deploy_stops, "<repo> has no app cadre can deploy.")
     assert_operator deploy_stops.index(ci), :<, deploy_stops.index(no_app)
+  end
+
+  def test_it_says_a_webhook_app_deploys_itself
+    assert_equal "- `<repo>'s own deploy releases it, then tells Cadre.`: the app reports its own deploys, and nothing is deployed. Tell the person to run its pipeline.",
+                 refusal(deploy_stops, "<repo>'s own deploy releases it, then tells Cadre.")
   end
 
   def test_it_says_a_mobile_app_releases_through_the_stores

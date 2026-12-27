@@ -75,7 +75,8 @@ Nothing to deploy:
 
 - `<repo>'s releases go through the stores.`: the app is a mobile app, and nothing is deployed. Tell the person, and point them to cadre's Apps page for each store's public build. To release a build, follow [release.md](release.md).
 - `<repo>'s releases are published by its own CI.`: the app is a releases app, and nothing is deployed. Tell the person.
-- `<repo> has no app cadre can deploy. …`: when its app is a releases app, follow the line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says.
+- `<repo>'s own deploy releases it, then tells Cadre.`: the app reports its own deploys, and nothing is deployed. Tell the person to run its pipeline.
+- `<repo> has no app cadre can deploy. …`: when its app is a releases app or reports its own deploys, follow its line above. Otherwise the repo has no app on Fly or Vercel that cadre tracks: connect one as [connect.md](connect.md) says.
 
 On Fly:
 
