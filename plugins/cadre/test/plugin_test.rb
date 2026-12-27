@@ -926,10 +926,10 @@ class SkillTest < Minitest::Test
      "the token isn't for the app the address names: check `<repo>` and `<app>` against `cadre repo show`, then that the secret holds this app's token"].each { |text| assert_includes reporting, text }
   end
 
-  # Its token goes with the app, so a call left behind fails every deploy from then on.
+  # Any token it had goes with the app, so a call left behind fails from then on. A `401` names no reason.
   def test_a_reporting_app_removed_takes_its_call_with_it
     assert_includes section(connect, "## Remove an app"), "So does a reporting app's token: take its call out of its deploy too, or every deploy from then on ends in a `401`."
-    assert_includes reporting, "or the app was removed: take the call out."
+    assert_includes reporting, "- `401`: look for the app in `cadre repo show <repo> --json`. When it is gone, take the call out."
   end
 
   def test_the_shared_sections_cover_an_app_that_reports_its_own_deploys
