@@ -130,7 +130,7 @@ A milestone's `repos` are the repositories its increment changes, in deploy orde
 
 - Repo names are bare, `shop-api` and not `acme/shop-api`, and match the limits below.
 - Take a repo name only from the spec or from the person, and ask when unsure. A file path is not a repo name.
-- The current repository (`gh repo view --json name -q .name`) is a repo of every increment whose Code files live in it.
+- The repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, is a repo of every increment whose Code files live in it.
 
 A step can name an app, as `repo/app`. Read `cadre repo show <repo> --json` for each repo: its `targets` are the repo's apps, each with a `name`.
 

@@ -9,30 +9,23 @@ To write a repo's Skills table, go straight to [skills.md](skills.md): it runs n
 
 ## Before you start
 
-Run `gh auth status`. When it fails, tell the person to run `gh auth login`, and stop.
-
 The session's organization is the one a launch prompt's `Cadre organization: <slug>.` line names, or the one the person names. Pass `--org <slug>` to every `cadre` command for the rest of the session.
 
 ## Install or update the CLI
 
 Run `cadre version`.
 
-- When the command is missing, run:
+- When the command is missing, download it.
+- When it reports a version below `0.34.1`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, download it.
 
-  ```bash
-  mkdir -p ~/.local/bin
-  gh release download -R cadreapp/cadre_cli --pattern "cadre_$(uname -s)_$(uname -m).tar.gz" -O - | tar -xz -C ~/.local/bin cadre
-  ```
-
-- When it reports a version below `0.34.1`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.`
-
-When either fails, run this download instead:
+The download:
 
 ```bash
+mkdir -p ~/.local/bin
 curl -fsSL https://github.com/cadreapp/cadre_cli/releases/latest/download/cadre_$(uname -s)_$(uname -m).tar.gz | tar -xz -C ~/.local/bin cadre
 ```
 
-When that fails too, tell the person what it printed, and stop.
+When the download fails, tell the person what it printed, and stop.
 
 After a download or an upgrade, run `cadre version` again. When the command is missing, `~/.local/bin` is not on the person's `PATH`: tell them to add it, and stop.
 
@@ -65,7 +58,7 @@ Read the file that holds what the person asked for, and follow it:
 
 Before writing, checking or editing a pull request's title or description, load `cadre:pr-description`: it holds the `Cadre:` line and `## Before deploying` rules.
 
-`canvas.md` and `design_link.rb` belong to project.md, which says when it needs each; `skills_table.rb` belongs to skills.md.
+`code-host.md` holds which repo a checkout is, its default branch and how a pull request is changed: the other files say when to read it. `canvas.md` and `design_link.rb` belong to project.md, which says when it needs each; `skills_table.rb` belongs to skills.md.
 
 For a command's flags, run `cadre help <command>`: these files only say when to pass one.
 

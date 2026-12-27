@@ -7,7 +7,7 @@ Cadre's Start milestone prompt starts here, and its `Cadre organization: <slug>.
 When the person asks to "start milestone `<slug>/<n>`", or to start work on a milestone in Cadre:
 
 1. Pull the project into a temporary `.json` file: `cadre project pull <slug> -o <tmp>.json --json`. The milestone's `repos` are its steps in deploy order: a repo/app entry is its repo, one step of it per app. Then check the design, as "Check the design" says. Then check the owner, as "Check the owner" says. Then pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`. On `<slug>/<n> has no spec yet.`, write its spec first, as "Update a milestone's spec" in [project.md](project.md) says, then pull it again.
-2. Find this repo's part. Run `gh repo view --json name -q .name`:
+2. Find this repo's part, from which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says:
    - When this repo is not one of the milestone's repos, name the milestone's repos to the person in deploy order, name the step it starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.
    - When it is, this repo's part is its steps:
      - When those steps name this repo's apps and the work splits by app, the pull request is for one app: the app the person named, otherwise the first of this repo's app steps with no pull request, found as "The first step with no pull request" says. Its app is one of the repo's connected apps, its `name` from `cadre repo show <repo> --json`'s `targets`. A step naming an app not connected yet gets it connected under the step's name before the PR names it: pass `--name <app>` with the step's app, as "Connect a repo to where it deploys" in [connect.md](connect.md) says, unless its Fly app has that name already, or it is a releases app, which takes the repo's name. When the app is already connected under another name, rename it to the step's name, as "Rename an app" says, once the person confirms. When it can't be connected yet, tell the person and ask whether to wait, or to open the pull request with a `Cadre:` line that names no app.
@@ -17,7 +17,7 @@ When the person asks to "start milestone `<slug>/<n>`", or to start work on a mi
 3. Work on the milestone's branch, `<branch>`: `<slug>-<n>`, or `<slug>-<n>-<app>` for one app's pull request, in a worktree. Take the first case that fits:
    - When `git worktree list` shows a worktree on `<branch>`, as when a milestone is started again, move into it.
    - When `<branch>` exists with no worktree, add one for it, since a native tool makes only new branches: `git worktree add .worktrees/<branch> <branch>`, with `.worktrees/` git-ignored as `superpowers:using-git-worktrees` says. Then move into it.
-   - Otherwise set one up with `superpowers:using-git-worktrees`, with these rules on top. The person has agreed to a worktree: make one without asking. A new worktree is named `<branch>`, starts from the default branch (`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`) and sits in a hidden folder of the main checkout: the native tool's own, such as `.claude/worktrees/<branch>`, otherwise `.worktrees/<branch>`.
+   - Otherwise set one up with `superpowers:using-git-worktrees`, with these rules on top. The person has agreed to a worktree: make one without asking. A new worktree is named `<branch>`, starts from the default branch, found as "The default branch" in [code-host.md](code-host.md) says, and sits in a hidden folder of the main checkout: the native tool's own, such as `.claude/worktrees/<branch>`, otherwise `.worktrees/<branch>`.
 
    In the worktree, when `git branch --show-current` prints another branch, as in a worktree the native tool or the session made, run `git switch -c <branch>`, or `git switch <branch>` when it already exists.
 
@@ -30,7 +30,7 @@ When the person asks to "start milestone `<slug>/<n>`", or to start work on a mi
 A spec or plan tracked in Cadre says so on the line under its title. When you implement one, for example while executing such a plan:
 
 - Before building the first task you build in this session, check the design of `<slug>`, the project the line under its title names, as "Check the design" says. The session running the plan checks, not a subagent handed one task.
-- When its pull request is already open without its `Cadre:` line, add it: write `gh pr view <pr-url> --json body -q .body` to a temporary file, add the line, then run `gh pr edit <pr-url> --body-file <file>`.
+- When its pull request is already open without its `Cadre:` line, add that line, as "Changing a pull request" in [code-host.md](code-host.md) says.
 - A feature spec names only its project, `<slug>`: its increment `<i>` is milestone `<slug>/<i>`. Start it as "Start a milestone" says, so its plan says it is tracked too.
 
 ## Check the design
@@ -55,11 +55,11 @@ Then take the first case that fits the answer. `<email>` is `milestone_owner`'s 
 
 ## Link a pull request by hand
 
-A pull request opened without the `Cadre:` line, or before the cadre GitHub App was installed, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line.
+A pull request opened without the `Cadre:` line, or before Cadre was connected to its code host, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line.
 
 ## The first step with no pull request
 
-Run `cadre status <slug> --json`. Its `milestones` entry whose `number` is `<n>` lists its `steps` in deploy order, each with its `repo`, its `app` (null for a whole-repo step) and the open and merged `pull_requests` that count on it. The first step whose `pull_requests` is empty is the first step with no pull request. Ask the person which step is next when every step already has a pull request, or when they say one isn't linked yet: `cadre status` counts only linked pull requests, and one opened before the cadre GitHub App was installed is linked as "Link a pull request by hand" says.
+Run `cadre status <slug> --json`. Its `milestones` entry whose `number` is `<n>` lists its `steps` in deploy order, each with its `repo`, its `app` (null for a whole-repo step) and the open and merged `pull_requests` that count on it. The first step whose `pull_requests` is empty is the first step with no pull request. Ask the person which step is next when every step already has a pull request, or when they say one isn't linked yet: `cadre status` counts only linked pull requests, and one opened before Cadre was connected to its code host is linked as "Link a pull request by hand" says.
 
 ## When `cadre` refuses
 
