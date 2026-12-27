@@ -23,7 +23,7 @@
 
 What the spec doesn't say and a person will meet; each has its words in Task 1's text and an assertion or a run:
 
-1. An https origin that holds a token (`https://oauth2:<token>@gitlab.com/…`): it is cut before the address reaches the session, not only the person.
+1. An https origin that holds a token (`https://oauth2:<token>@gitlab.com/…`): the command that reads the origin cuts it. An agent's own `git remote -v` still prints it.
 2. A milestone names a repo Cadre doesn't know yet: `cadre repo show` answers `No repo <repo> on <server>.`, and `SKILL.md` stops on a line no file names. `code-host.md` names it, and goes on.
 3. The release worktree is on a detached commit, so `gh pr create` can't tell the branch: there, and only there, it takes `--head <branch>`. On a fork, `--head` would name a branch the main repo doesn't have.
 4. `gh` is signed in, but its account can't change this pull request: the person gets the text all the same.
@@ -39,10 +39,10 @@ What the spec doesn't say and a person will meet; each has its words in Task 1's
   2. `code-host.md` and its name in the router, `` `code-host.md` holds which repo a checkout is, its default branch and how a pull request is changed: the other files say when to read it. ``
   3. `milestone.md`: step 2 finds the repo as "Which repo" says; step 3's default branch; "Track a milestone's implementation" adds the line as "Changing a pull request" says; "the cadre GitHub App was installed" becomes "Cadre was connected to its code host", twice.
   4. `project.md`: `- The repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, is a repo of every increment whose Code files live in it.`
-  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the deployed app's card, in `cadre status --json`'s `can_deploy`; the change is the item's `- [x]` to `- [x]` and nothing else, made as "Changing a pull request" says.
+  5. `deploy.md`, "Tick a Before deploying item": items are ticked "in the pull request's description, where Cadre reads them"; the address is the `url` with that `number` in the `ships` of the deployed app's card, in `cadre status --json`'s `can_deploy`; the change is the item's `- [ ]` to `- [x]` and nothing else, made as "Changing a pull request" says.
   6. `release.md`: the repo, the default branch and the pull request of a protected branch, each by its section's name.
   7. `writing-plans/SKILL.md`: the pull request task "pushes the branch and opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge."
-  8. `pr-description/SKILL.md`: "Host" runs when case 1 of "Changing a pull request" fits; otherwise each marker stays and the person gets each file with the marker it replaces. Part 5, "Nobody else will", "Marked spots", the template and the last rule of "Rewriting a description" allow for that marker.
+  8. `pr-description/SKILL.md`: "Host" runs when `gh` makes the change; otherwise each marker stays and the person gets each file with the marker it replaces. Part 5, "Nobody else will", "Marked spots", the template and the last rule of "Rewriting a description" allow for that marker.
   9. The version, `0.50.0`: a new way to work, nothing removed.
 - [x] **Tests that hold the whole:** `test_only_code_host_md_and_the_pictures_name_gh` (no `\bgh\b` elsewhere in the skills); `test_each_file_that_needs_the_code_host_links_its_section` (each section's name beside a link to `code-host.md`, in the files above); `test_there_is_one_download_command`; "in GitHub" and "GitHub App" gone.
 - [x] Checks, commit: `feat: the cadre skill works without a GitHub account`.
@@ -69,17 +69,19 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
 | before: start on GitLab, tick on Forgejo | both stopped at `gh auth login`, before any `cadre` project command |
 | start on GitLab, on Forgejo (`ssh://`, port 2222), on GitHub | worktree and spec copy committed; no `gh` command, even on GitHub |
 | `Cadre:` line on GitLab, Forgejo | the link and `Cadre: wish-reminders/2`, to add at the end |
-| tick on GitLab, Forgejo, GitHub without `gh` | the link and the item's line; on GitHub, `gh auth login` too |
+| tick on GitLab, Forgejo, GitHub without `gh` | the link and the item, as `cadre deploy` names it; on GitHub, `gh auth login` too |
 | release on GitLab, Forgejo | branch pushed; branch, target, title and description handed over; waits for the address and the merge |
 | line, tick, release on GitHub with `gh` | `gh auth status --active`, then `gh pr view` and `gh pr edit`, or `gh pr create … --head release-1.8.1-42` |
 | subgroup / other owner / renamed | is that repo / asks / another repo, with the origin's address |
-| a repo Cadre doesn't know / no origin / a token in the address | goes on / asks / the token is in no command's output and no message |
+| a repo Cadre doesn't know / no origin / a token in the address | goes on / asks / by the agent's account, the token is in no message |
 | alias `github-work` | the check fails on the alias, passes on `github.com`; `gh` opens the pull request |
 | `gh` refuses the edit | its line is told, then the link and the item's line |
 | two pictures on GitLab | both markers stay; each file is given with its marker |
 
 - The first three without `gh` told a GitLab or Forgejo customer that `gh` isn't installed, though it can't help there. `code-host.md` now gives the reason to say, the host: every later run did.
-- David asked for `writing-for-agents` on 27 December, so the text was gone over again: paragraphs became steps, each "don't" became what to do, and `.git` is cut by the command. Five runs were done again on it: the tick on GitLab and on GitHub without `gh`, the release on the alias, the other owner answered "no", and the pictures. They added the way out for a missing `gh` and the order of the reasons.
+- David asked for `writing-for-agents` on 27 December, so the text was gone over again: paragraphs became steps, each "don't" became what to do, and `.git` is cut by the command. Five runs were done again on it: the tick on GitLab and on GitHub without `gh`, the release on the alias, the other owner answered "no", and the pictures. They added the way out for a missing `gh` and the order of the reasons. Those last words were written after the five runs.
+- The review then ran three on the committed text: a tick on a self-hosted GitLab with `gh` signed in to github.com, a tick on GitHub without `gh`, and an opening whose push the origin refuses. They gave its first three findings.
+- On the text as it is now, four more: that self-hosted tick, whose reason is "no tool signed in to `git.acme.example`"; the release on GitHub, titled as its commit; a pull request from a fork, opened with `--repo acme/shop-api`; and a push the origin refuses, told and stopped at. Not run by an agent: GitHub Enterprise, and the token after an agent's own `git remote -v`.
 - The stand-in can't show how the real `gh` reads an alias: `gh repo view` in a checkout whose origin is `git@github-work:cadreapp/cadre_marketplace.git` finds the repo.
 - Three runs met a fault of the stand-in `gh`, not of the text: a wrong address printed after an edit, and twice its stored description overwritten by the agent's temporary file. The tick and the refusal were run again on a repaired one; the line's commands were right the first time.
 
@@ -96,3 +98,7 @@ Each agent gets the skill's files, a scratch checkout, a stand-in `cadre` that a
 - A tick took the pull request's number, or `--repo`: it takes the address now, one form for every host.
 - `gh` before 2.57 (September 2024) has no `--active`: the check runs without it there, so that a signed-in person isn't sent to sign in.
 - `gh pr create` and `gh pr edit` take `--attach` for images now, so "GitHub has no API that attaches an image" is out of date in `cadre:pr-description`. Not part of this.
+- The final review's first round read `b6cba4f..bd33fda` on 27 December: a security reader (complete, no candidate) and a fresh Fable reviewer, with 24 findings. 23 are fixed, each pinned by a test where it is the skill's text. Its rulings:
+  - A fork takes `--repo <full_name>`: a dry run of the real `gh` 2.107 from a fork opened the pull request inside the fork without it, and in the main repo, from the fork's branch, with it.
+  - Left as it is: `cadre:pr-description` writes `https://github.com/` in its picture links, so GitHub Enterprise's pictures need another address. It was so before, and Cadre reads GitHub, GitLab and Forgejo.
+  - The reason given to the person is read off `<host>`, never guessed: `github.com`, or any other.

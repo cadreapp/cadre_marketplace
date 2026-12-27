@@ -40,7 +40,7 @@ When the person asks what they can deploy, or what's next on a project, answer f
 
 ## Tick a Before deploying item
 
-An open item keeps its pull request Held in Cadre: it reads Held until the item is ticked or a deploy ships it. Items are ticked in the pull request's description, where Cadre reads them. `cadre deploy` names each item's pull request by its number: its address is the `url` beside that `number`, in the `ships` of the deployed app's card in `cadre status --json`'s `can_deploy`.
+An open item keeps its pull request Held in Cadre: it reads Held until the item is ticked or a deploy ships it. Items are ticked in the pull request's description, where Cadre reads them. `cadre deploy` names each item's pull request by its number: its address is the `url` beside that `number`, in the `ships` of the card of the app to deploy, in `cadre status --json`'s `can_deploy`.
 
 When the person says an item is done, or you have just done it at their request: under `## Before deploying`, change only that item's `- [ ]` to `- [x]`, as "Changing a pull request" in [code-host.md](code-host.md) says. A merged pull request can be edited like any other.
 

@@ -144,7 +144,7 @@ Whoever writes the description makes the pictures, and puts them in it or hands 
    - the running app, in a simulator, an emulator or a browser;
    - otherwise a throwaway test that renders the screen with the app's theme and real fonts and writes a PNG, run once on each branch and never committed. In Flutter: load every family listed in `FontManifest.json` with `FontLoader`, wrap the `MaterialApp` (with the app's `theme` and locale) in a keyed `RepaintBoundary`, set `tester.view.physicalSize` to a phone, and write `captureImage(...)` as PNG inside `tester.runAsync`. Move the scroll position with `jumpTo`, not a drag, which can land as a tap;
    - a flow: capture its frames the same way, then `ffmpeg -framerate 0.8 -i frame-%d.png -vf "fps=10,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" flow.gif`.
-2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, they host them: keep each marker in the description, give them each file with the marker it replaces, to put in before the PR is reviewed, and end here. When `gh` makes the change, use an assets branch, pinned by a draft PR. GitHub has no API that attaches an image to a description, so the pictures need a commit of their own, built in a scratch index so the checkout is untouched:
+2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here. When `gh` makes the change, use an assets branch, pinned by a draft PR. GitHub has no API that attaches an image to a description, so the pictures need a commit of their own, built in a scratch index so the checkout is untouched:
 
    ```bash
    export GIT_INDEX_FILE=$(mktemp -u)
@@ -157,7 +157,7 @@ Whoever writes the description makes the pictures, and puts them in it or hands 
    ```
 
    The braces in `${sha}` matter: zsh reads `$sha:r` as a modifier. The draft PR is what keeps the pictures alive: GitHub keeps its `refs/pull/<m>/head` after the branch is deleted, so the commit stays reachable.
-3. **Embed** each picture by the commit's SHA, never by the branch name, so it survives the cleanup: `<img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<file>?raw=true" width="300" alt="<screen>, <state>, <before | after>">`. A changed screen is a `| Before | After |` table, as the template shows. Update the description with `gh pr edit <n> --body-file <file>`, replacing the markers and changing nothing else, then check that every linked file exists at that SHA (`gh api "repos/<owner>/<repo>/contents/<path>?ref=<sha>"`).
+3. **Embed** each picture by the commit's SHA, never by the branch name, so it survives the cleanup: `<img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<file>?raw=true" width="300" alt="<screen>, <state>, <before | after>">`. A changed screen is a `| Before | After |` table, as the template shows. Update the description as "Changing a pull request" says, replacing the markers and changing nothing else, then check that every linked file exists at that SHA (`gh api "repos/<owner>/<repo>/contents/<path>?ref=<sha>"`).
 4. **Clean up** once the PR is merged or closed: `gh pr close <m> --delete-branch` on the assets PR. The SHA links keep working.
 
 ## Rewriting a description

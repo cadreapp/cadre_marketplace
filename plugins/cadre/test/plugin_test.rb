@@ -779,23 +779,26 @@ class SkillTest < Minitest::Test
 
   def test_which_repo_takes_the_first_case_that_fits
     cases = ["- The address ends with a repo's `full_name`, right after a `/` or a `:`: the checkout is that repo.",
-             "- Only its last part is a repo's name, or the last part of its `full_name`, as after a move or on a fork: ask the person whether the checkout is that repo. On no, take the next case.",
+             "- Only the address's last part matches, a repo's name or the last part of a repo's `full_name`, as after a move or on a fork: ask the person whether the checkout is that repo. On no, take the next case.",
              "- None: the checkout is another repo. Tell the person so, with the address: a repo renamed on its code host shows there."]
     positions = cases.map { |text| which_repo.index(text) || flunk(text) }
     assert_equal positions.sort, positions
     ["3. Take the first case that fits, whatever the case of the letters:",
      "With no origin, tell the person, and ask which repo the checkout is.",
-     "the name is the last part of the address, in lowercase"].each { |text| assert_includes which_repo, text }
+     "2. Read the `full_name` of each repo in question, a milestone's repos or the one a prompt names: `cadre repo show <repo> --json`.",
+     "With no repo to compare with, as when a project's `repos` are written, the name is the last part of the address, in lowercase."].each { |text| assert_includes which_repo, text }
   end
 
   def test_a_repo_cadre_does_not_know_never_stops_which_repo
     assert_includes which_repo, "On `No repo <repo> on <server>.`, Cadre doesn't know that repo yet and it has no `full_name`: go on with the others."
   end
 
-  # What an https origin can hold never reaches the session: the command the file gives is run on each form of address.
+  # The command the file gives prints no user name or token: it is run on each form of address.
   def test_reading_the_origin_cuts_the_user_name_the_token_and_git
     command = which_repo[/```bash\n(.*?)\n *```/m, 1]
     { "https://oauth2:made-up@gitlab.com/acme/web/api.git" => "https://gitlab.com/acme/web/api",
+      "https://ana:p@ss@gitlab.com/acme/api.git" => "https://gitlab.com/acme/api",
+      "https://github.com/acme/api/" => "https://github.com/acme/api",
       "https://made-up@github.com/acme/api" => "https://github.com/acme/api",
       "https://codeberg.org/acme/api.git" => "https://codeberg.org/acme/api",
       "ssh://git@git.acme.example:2222/acme/api.git" => "ssh://git.acme.example:2222/acme/api",
@@ -810,27 +813,39 @@ class SkillTest < Minitest::Test
   end
 
   def test_the_default_branch_comes_from_git
-    ["`git ls-remote --symref origin HEAD` prints it on its `ref:` line, after `refs/heads/`.", "With no such line, ask the person."].each { |text| assert_includes default_branch, text }
+    ["`git ls-remote --symref origin HEAD` prints it, `<default>`, on its `ref:` line, after `refs/heads/`.", "With no such line, ask the person."].each { |text| assert_includes default_branch, text }
+  end
+
+  def test_a_pull_request_is_opened_from_a_pushed_branch
+    assert_includes changing, "1. To open one, push its branch to the origin when the origin lacks its last commit. When the origin refuses, tell the person what it printed, and stop."
   end
 
   def test_gh_changes_a_pull_request_where_it_is_signed_in
-    ["1. To open one, push its branch to the origin when it isn't there.",
+    ["2. Take `<host>`, the host name without user or port, from the pull request's address, or from the origin's before there is one.",
      "3. Run the check: `gh auth status --active --hostname <host>`.", "When `gh` is missing, go on to step 5.",
      "On `unknown flag: --active`, run it without `--active`.",
-     "`<host>` becomes the `hostname` that `ssh -G <host>` prints: run the check once more.",
+     "When it fails on the host of an ssh origin, which can be an alias such as `github-work`, and `ssh -G <host>` prints another `hostname`, `<host>` becomes that one: run the check once more.",
      "4. When the check succeeds, use `gh`:",
-     "`gh pr create --base <default> --title <title> --body-file <file>`",
-     "in a checkout on no branch, as a release's worktree, add `--head <branch>`",
-     "write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`",
+     "to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`",
+     "in a checkout on no branch, as a release's worktree, add `--head <branch>`", "on a fork, add `--repo <full_name>`",
+     "to edit: write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`",
      "When `gh` refuses, go on to step 5."].each { |text| assert_includes changing, text }
   end
 
   def test_without_a_signed_in_gh_the_person_changes_the_pull_request
     ["5. Otherwise the person makes the change. Give them all it takes, word for word, then stop until they say it is done:",
-     "to open: the branch, the branch it merges into, the title and the whole description. Ask for the new pull request's address;",
-     "to edit: the pull request's address and the exact change, the line to add or the item to tick.",
-     "Say why it is theirs to make, by the first of these that fits: the line `gh` refused with; the host, when it is GitLab or Forgejo; `gh` missing or not signed in, and that `gh auth login` lets you do it next time."].each { |text| assert_includes changing, text }
-    refute_match(/glab|fj /, code_host)
+     "to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;",
+     "to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it."].each { |text| assert_includes changing, text }
+    skill_files.each { |path| refute_match(/\b(glab|fj)\b/, File.read(path), path) }
+  end
+
+  def test_the_person_hears_why_the_change_is_theirs
+    reasons = ["Say why it is theirs to make, by the first of these that fits:",
+               "- `gh` refused in step 4: the line it printed;",
+               "- `<host>` is `github.com`: `gh` is missing or not signed in, and once it is installed, `gh auth login` lets you do it next time;",
+               "- any other host: you have no tool signed in to `<host>`."]
+    positions = reasons.map { |text| changing.index(text) || flunk(text) }
+    assert_equal positions.sort, positions
   end
 
   def test_each_file_that_needs_the_code_host_links_its_section
@@ -849,8 +864,8 @@ class SkillTest < Minitest::Test
     end
   end
 
-  def test_no_file_says_a_pull_request_is_on_github
-    skill_files.each { |path| refute_match(/in GitHub,|GitHub App|defaultBranchRef|gh repo view/, File.read(path), path) }
+  def test_the_old_github_only_wordings_are_gone
+    skill_files.each { |path| refute_match(/ticked in GitHub|GitHub App|defaultBranchRef|gh repo view/, File.read(path), path) }
   end
 
   # skills.md
@@ -1106,7 +1121,7 @@ class SkillTest < Minitest::Test
      "Run `mktemp -d`, then `git worktree add --detach <tmp>/release origin/<default>`", "run the git commands of this step and step 6 with `git -C <tmp>/release`", "the person's branch and uncommitted work stay as they are",
      "commit only that file", "`chore: bump version to <version>+<build>`", "`git push origin HEAD:<default>`", "never with `--force`",
      "not a fast-forward", "branch protection", "tell the person, and on their yes run `git push origin HEAD:refs/heads/release-<version>-<build>`",
-     "open a pull request from it into `<default>`", "Then ask the person to say when it is merged",
+     "open a pull request from it into `<default>`, titled as the commit,", "Then ask the person to say when it is merged",
      %q{`git log origin/<default> --format=%H -G'^version: <version>\+<build>$' -- pubspec.yaml | tail -n 1`}, "When it prints nothing, tell the person and stop.", "a squash merge changes its SHA",
      "Any other refusal: tell the person what it printed, and stop.",
      "by its full SHA", "`git tag <tag> <commit> && git push origin <tag>`", "Never move or delete a tag.",
@@ -1456,7 +1471,7 @@ class SkillTest < Minitest::Test
   def test_it_ticks_a_before_deploying_item_only_once_told_it_is_done
     ["change only that item's `- [ ]` to `- [x]`",
      "reads Held", "When the person says an item is done, or you have just done it at their request:", "Items are ticked in the pull request's description, where Cadre reads them.",
-     "its address is the `url` beside that `number`, in the `ships` of the deployed app's card in `cadre status --json`'s `can_deploy`",
+     "its address is the `url` beside that `number`, in the `ships` of the card of the app to deploy, in `cadre status --json`'s `can_deploy`",
      "A merged pull request can be edited like any other.",
      "When the person's words match more than one item, ask which."].each { |text| assert_includes tick_section, text }
     refute_includes deploy, "Tick only what"
@@ -1487,8 +1502,9 @@ class SkillTest < Minitest::Test
 
   def test_no_skill_file_pushes_or_commits_everything
     # An agent pushes only what the person confirmed (EP-I3): in "Release a build", the version bump, its branch when the
-    # default branch is protected, and the tag; the tag push of an untagged build is the person's own; and a PR's pictures,
-    # to an assets branch of their own, never to the PR's branch: GitHub has no API that attaches an image to a description.
+    # default branch is protected, and the tag; the tag push of an untagged build is the person's own; a pull request's
+    # branch before it is opened, which code-host.md says in words; and a PR's pictures, to an assets branch of their
+    # own, never to the PR's branch: GitHub has no API that attaches an image to a description.
     allowed = {
       "pr-description/SKILL.md" => ['git push origin "${sha}:refs/heads/assets/pr-<n>"'],
       "cadre/release.md" => ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`",
@@ -1635,8 +1651,9 @@ class PrDescriptionTest < Minitest::Test
   def test_the_person_puts_the_pictures_in_where_gh_cannot
     pictures = section(skill, "## Pictures")
     ["Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.",
-     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, they host them: keep each marker in the description, give them each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
-     "When `gh` makes the change, use an assets branch, pinned by a draft PR."].each { |text| assert_includes pictures, text }
+     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
+     "When `gh` makes the change, use an assets branch, pinned by a draft PR.",
+     %q{Update the description as "Changing a pull request" says, replacing the markers and changing nothing else,}].each { |text| assert_includes pictures, text }
     assert_includes part(5), %q{They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then.}
     assert_includes section(skill, "## Marked spots"), %q{or for one the person puts in, as "Pictures" says.}
     assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "<A picture or video the person puts in: its marker, in its place.>"
@@ -2076,9 +2093,9 @@ class WritingPlansTest < Minitest::Test
      "Each task names the skills it needs (from the table when the repo has one), since a subagent executing it loads only those."].each { |text| assert_includes run_section, text }
   end
 
-  def test_the_plan_pushes_and_opens_its_pull_request
+  def test_the_plan_opens_its_pull_request
     ["The plan ends with a pull request task, which names `cadre:pr-description` among the skills it loads: it holds the rules for the title, the `Cadre:` line and the `## Before deploying` section.",
-     'It pushes the branch and opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge.'].each { |text| assert_includes run_section, text }
+     'It opens the pull request into the default branch, as "Changing a pull request" in [code-host.md](../cadre/code-host.md) says, never a local merge.'].each { |text| assert_includes run_section, text }
   end
 
   def test_later_review_rounds_review_only_the_new_commits
