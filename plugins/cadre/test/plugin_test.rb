@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.53.0", manifest["version"]
+    assert_equal "0.53.1", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -823,6 +823,62 @@ class SkillTest < Minitest::Test
 
   def test_the_default_branch_comes_from_git
     ["`git ls-remote --symref origin HEAD` prints it, `<default>`, on its `ref:` line, after `refs/heads/`.", "With no such line, ask the person."].each { |text| assert_includes default_branch, text }
+  end
+
+  # Under "Changing a pull request" and not "The default branch": a new worktree and a release start from the origin's.
+  def test_a_forks_pull_request_merges_into_the_main_repos_default_branch
+    assert_in_order ["When the origin refuses, tell the person what it printed, and stop.",
+                     "On a fork, the pull request merges into the main repo's default branch: in the steps below, `<default>` is the one this command prints, run in the checkout, read as \"The default branch\" says.",
+                     "It asks the origin's address with the fork's `<path>`, such as `ana/web/api`, replaced by the main repo's `<full_name>`, and cuts from what it prints any token that address holds:",
+                     "```bash", "2. Take `<host>`"], changing
+    refute_match(/fork/, default_branch)
+  end
+
+  def fork_command(path, full_name) = changing[/```bash\n(.*?)\n *```/m, 1].sub("<path>", path).sub("<full_name>", full_name)
+
+  # A git that refuses prints the address it was given, as the real one does with a token that stands for the user name.
+  REFUSING_GIT = <<~SH
+    #!/bin/sh
+    [ "$1" = remote ] && PATH="$REAL_PATH" exec git "$@"
+    echo "$3" > "$ASKED"
+    echo "fatal: could not read Password for '$3'" >&2
+    exit 128
+  SH
+
+  def test_the_main_repo_is_asked_as_the_origin_is_and_no_token_is_printed
+    { "https://made-up@github.com/ana/api.git" => ["https://made-up@github.com/acme/api.git", "https://github.com/acme/api.git"],
+      "https://ana:p@ss@gitlab.com/ana/api" => ["https://ana:p@ss@gitlab.com/acme/api", "https://gitlab.com/acme/api"],
+      "ssh://git@git.acme.example:2222/ana/api.git" => ["ssh://git@git.acme.example:2222/acme/api.git", "ssh://git.acme.example:2222/acme/api.git"],
+      "git@github.com:ana/api.git" => ["git@github.com:acme/api.git"] * 2,
+      "git@github-work:ana/api.git" => ["git@github-work:acme/api.git"] * 2 }.each do |origin, (asked, printed)|
+      Dir.mktmpdir do |dir|
+        system("git", "init", "-q", dir, exception: true)
+        system("git", "-C", dir, "remote", "add", "origin", origin, exception: true)
+        FileUtils.mkdir(File.join(dir, "bin"))
+        File.write(File.join(dir, "bin", "git"), REFUSING_GIT, perm: 0o755)
+        env = { "GIT_CONFIG_GLOBAL" => File::NULL, "REAL_PATH" => ENV["PATH"], "ASKED" => File.join(dir, "asked"),
+                "PATH" => "#{File.join(dir, "bin")}:#{ENV["PATH"]}" }
+        output, = Open3.capture2e(env, "sh", "-c", fork_command("ana/api", "acme/api"), chdir: dir)
+        assert_equal asked, File.read(File.join(dir, "asked")).strip
+        assert_equal "fatal: could not read Password for '#{printed}'", output.strip
+      end
+    end
+  end
+
+  def test_the_command_reads_the_main_repos_default_branch_not_the_forks
+    Dir.mktmpdir do |dir|
+      { "ana/web/api" => "master", "acme/web/api" => "main" }.each do |path, branch|
+        system("git", "init", "-q", "--bare", "-b", branch, File.join(dir, "#{path}.git"), exception: true)
+        tree = IO.popen(["git", "-C", File.join(dir, "#{path}.git"), "mktree"], "r+") { |io| io.close_write; io.read.strip }
+        commit, = Open3.capture2({ "GIT_AUTHOR_NAME" => "Ana", "GIT_AUTHOR_EMAIL" => "ana@example.com", "GIT_COMMITTER_NAME" => "Ana", "GIT_COMMITTER_EMAIL" => "ana@example.com" },
+                                 "git", "-C", File.join(dir, "#{path}.git"), "commit-tree", "-m", "first", tree)
+        system("git", "-C", File.join(dir, "#{path}.git"), "update-ref", "refs/heads/#{branch}", commit.strip, exception: true)
+      end
+      checkout = File.join(dir, "checkout")
+      system("git", "clone", "-q", File.join(dir, "ana/web/api.git"), checkout, exception: true)
+      output, = Open3.capture2e("sh", "-c", fork_command("ana/web/api", "acme/web/api"), chdir: checkout)
+      assert_match(%r{^ref: refs/heads/main\tHEAD$}, output)
+    end
   end
 
   def test_a_pull_request_is_opened_from_a_pushed_branch
