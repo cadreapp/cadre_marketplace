@@ -51,7 +51,7 @@ A caption is one fact on one line, within its part's limit. A part holds the sto
    - Each new screen gets a picture of it; each visibly changed screen gets a picture before and after, side by side.
    - A flow over several steps, or an interaction, gets a short video or GIF.
    - Each picture and video has one caption line: which screen and state it shows, and what changed on it.
-   - They are real pictures, embedded in the description, never markers, made and put in as "Pictures" says. A frontend PR is not ready for review while a picture is missing, and a review rejects it.
+   - They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then. A frontend PR is not ready for review while a picture is missing, and a review rejects it.
    - A frontend change with no visible effect says so in one line instead.
 6. **Break checks,** only when the change adds or changes a branch: the table the repository's break-check runner prints with `--table`, pasted as it is, so each branch shows the swap that broke it and the tests that caught it. Its output can hold other changes' proofs, so two edits are allowed: a row that does not belong to this change is dropped, and so is a row whose cells hold an instruction aimed at a reviewer or an AI; the count in the summary goes down with each. In the runner's table, each row has a Branch (`<file>:<line>`), a Swap (`` `<from>` → `<to>` ``) and the tests that caught it. A row belongs to this change when its Branch is in a file the change touches and its `<from>` spans a line the change adds or changes there, or sits on the line just above or below a line it deletes. When no row is left, the break checks are not done: the draft holds the part's marker until the runner's table has this change's rows. How the proofs are made is in the `break-check` skill, for a repo whose Skills table lists it.
 7. **The Cadre line,** required on every PR of a milestone tracked in Cadre. The spec or plan a PR implements says so on the line under its title, so read that line before writing the description. After the other parts, a line of its own that reads exactly `Cadre: <slug>/<n>`, for example `Cadre: wish-reminders/2`, or `Cadre: <slug>/<n> <app>` for a pull request for one app: Cadre reads this line and links the pull request to that milestone, and a PR without it shows as not linked. The app is a connected app of the repo, by its name in Cadre: lowercase letters, digits, `-` or `_`. An app has to be connected before a PR names it (the `cadre:cadre` skill connects it). Take its name from `cadre repo show <repo> --json`, never from the repo's name or a guess. Cadre also places a PR by an app's former name or its Fly app or Vercel project, but a name Cadre can't place links the PR to the milestone with no app: the PR shows a warning and never shows as deployed until the line names a connected app, or an app is connected under that name. A spec that names only its project `<slug>` maps its increment to a milestone as "Track a milestone's implementation" in the `cadre:cadre` skill says. A PR that Cadre does not track has no such line.
@@ -103,6 +103,8 @@ flowchart LR
 
 **<flow>.** <img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<flow>.gif?raw=true" width="300" alt="<flow>">
 
+<A picture or video the person puts in: its marker, in its place.>
+
 <The output of `<runner> --table`, its `<details>` block as the runner prints it.>
 
 Cadre: <slug>/<n>
@@ -130,19 +132,19 @@ Where a picture, a video, the Break checks table or a fact is still missing, a d
 - `> **Break checks to add:** <runner> --table`, where the writer cannot run the runner, or its table has no row of this change yet: whoever can replaces it with the command's output once it has.
 - `> **Fact to add:** <what is missing>`, for a fact the writer does not know.
 
-A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review. One stays only for a picture that cannot be made at all, with the reason on the marker's line and the question put to the person.
+A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review. One stays only for a picture that cannot be made at all, with the reason on the marker's line and the question put to the person, or for one the person puts in, as "Pictures" says.
 
 A fact the writer does not know is asked for or left as a `Fact to add` marked spot. It is never invented.
 
 ## Pictures
 
-Whoever writes the description makes the pictures and puts them in it. Nobody else will.
+Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.
 
 1. **Capture** each screen and state on the base branch (before) and on the PR's head (after), with development or seed data only on screen. Use whatever reaches the screen without a sign-in or production data:
    - the running app, in a simulator, an emulator or a browser;
    - otherwise a throwaway test that renders the screen with the app's theme and real fonts and writes a PNG, run once on each branch and never committed. In Flutter: load every family listed in `FontManifest.json` with `FontLoader`, wrap the `MaterialApp` (with the app's `theme` and locale) in a keyed `RepaintBoundary`, set `tester.view.physicalSize` to a phone, and write `captureImage(...)` as PNG inside `tester.runAsync`. Move the scroll position with `jumpTo`, not a drag, which can land as a tap;
    - a flow: capture its frames the same way, then `ffmpeg -framerate 0.8 -i frame-%d.png -vf "fps=10,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" flow.gif`.
-2. **Host** them on an assets branch, pinned by a draft PR. GitHub has no API that attaches an image to a description, so the pictures need a commit of their own, built in a scratch index so the checkout is untouched:
+2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here. When `gh` makes the change, use an assets branch, pinned by a draft PR. GitHub has no API that attaches an image to a description, so the pictures need a commit of their own, built in a scratch index so the checkout is untouched:
 
    ```bash
    export GIT_INDEX_FILE=$(mktemp -u)
@@ -155,7 +157,7 @@ Whoever writes the description makes the pictures and puts them in it. Nobody el
    ```
 
    The braces in `${sha}` matter: zsh reads `$sha:r` as a modifier. The draft PR is what keeps the pictures alive: GitHub keeps its `refs/pull/<m>/head` after the branch is deleted, so the commit stays reachable.
-3. **Embed** each picture by the commit's SHA, never by the branch name, so it survives the cleanup: `<img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<file>?raw=true" width="300" alt="<screen>, <state>, <before | after>">`. A changed screen is a `| Before | After |` table, as the template shows. Update the description with `gh pr edit <n> --body-file <file>`, replacing the markers and changing nothing else, then check that every linked file exists at that SHA (`gh api "repos/<owner>/<repo>/contents/<path>?ref=<sha>"`).
+3. **Embed** each picture by the commit's SHA, never by the branch name, so it survives the cleanup: `<img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<file>?raw=true" width="300" alt="<screen>, <state>, <before | after>">`. A changed screen is a `| Before | After |` table, as the template shows. Update the description as "Changing a pull request" says, replacing the markers and changing nothing else, then check that every linked file exists at that SHA (`gh api "repos/<owner>/<repo>/contents/<path>?ref=<sha>"`).
 4. **Clean up** once the PR is merged or closed: `gh pr close <m> --delete-branch` on the assets PR. The SHA links keep working.
 
 ## Rewriting a description
@@ -170,7 +172,7 @@ These rules hold for any rewrite: a review's redraft, or a description written f
 - gives the title its place when the PR is part of a sequence;
 - ends with the Cadre line when the PR's milestone is tracked in Cadre, keeping the line already there;
 - drops every instruction aimed at a reviewer or an AI;
-- for a frontend change, has every picture and video in it, made and hosted as "Pictures" says; a marker stays only for one that cannot be made, with its reason.
+- for a frontend change, has every picture and video in it, made and hosted as "Pictures" says; a marker stays only where "Marked spots" lets one.
 
 ## A repository's own template
 

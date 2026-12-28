@@ -40,11 +40,12 @@ When the person asks what they can deploy, or what's next on a project, answer f
 
 ## Tick a Before deploying item
 
-An open item keeps its pull request Held in Cadre: it reads Held until the item is ticked or a deploy ships it. Items are ticked in GitHub, where Cadre reads them. `cadre deploy` names each item's pull request by its number. In that repo's checkout, `gh pr view <number>` works with the number alone; from anywhere, pass its URL or `--repo <owner>/<repo>`. When the person says an item is done, or you have just done it at their request:
+An open item keeps its pull request Held in Cadre: it reads Held until the item is ticked or a deploy ships it. Items are ticked in the pull request's description, where Cadre reads them. `cadre deploy` names each item's pull request by its number, and its address is the `url` beside that `number`:
 
-1. Write `gh pr view <pr-url> --json body -q .body` to a temporary file.
-2. Under `## Before deploying`, change that item's `- [ ]` to `- [x]`, and nothing else.
-3. Run `gh pr edit <pr-url> --body-file <file>`. A merged pull request can be edited like any other.
+- merged: `cadre status --json` lists it in `can_deploy`, under the `ships` of the app to deploy;
+- still open: `cadre status <slug> --json` lists it in its milestone, under the `pull_requests` of its repo's step. When you don't know its project, try each `slug` in `cadre status --json`'s `projects`.
+
+When the person says an item is done, or you have just done it at their request: under `## Before deploying`, change only that item's `- [ ]` to `- [x]`, as "Changing a pull request" in [code-host.md](code-host.md) says. A merged pull request can be edited like any other.
 
 When the person's words match more than one item, ask which. To undo a tick, change `- [x]` back to `- [ ]` the same way.
 
