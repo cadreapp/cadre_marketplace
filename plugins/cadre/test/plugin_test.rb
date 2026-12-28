@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.50.0", manifest["version"]
+    assert_equal "0.52.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -821,33 +821,74 @@ class SkillTest < Minitest::Test
     assert_includes changing, "1. To open one, push its branch to the origin when the origin lacks its last commit. When the origin refuses, tell the person what it printed, and stop."
   end
 
-  def test_gh_changes_a_pull_request_where_it_is_signed_in
-    ["2. Take `<host>`, the host name without user or port, from the pull request's address, or from the origin's before there is one.",
-     "3. Run the check, which a missing `gh` fails too: `gh auth status --active --hostname <host>`.",
-     "On `unknown flag: --active`, run it without `--active`.",
-     "When it fails on the host of an ssh origin, which can be an alias such as `github-work`, `<host>` becomes the `hostname` that `ssh -G <host>` prints, or `github.com` when that is `ssh.github.com`. When this changes `<host>`, run the check once more.",
-     "4. When the check succeeds, use `gh`:",
-     "to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`",
-     "in a checkout on no branch, as a release's worktree, add `--head <branch>`", "on a fork, add `--repo <full_name>`",
-     "to edit: write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`",
-     "When `gh` refuses, go on to step 5."].each { |text| assert_includes changing, text }
+  def assert_in_order(texts, whole)
+    positions = texts.map { |text| whole.index(text) || flunk(text) }
+    assert_equal positions.sort, positions
   end
 
-  def test_without_a_signed_in_gh_the_person_changes_the_pull_request
+  def test_the_host_is_read_off_an_address_printed_without_its_token
+    assert_includes changing, %q{2. Take `<host>`, the host name without user or port, from the pull request's address or, before there is one, from the origin's, printed as step 1 of "Which repo" prints it.}
+  end
+
+  def test_gh_is_checked_first_then_glab_then_the_host_an_ssh_alias_stands_for
+    assert_in_order ["3. Run these checks in order until one succeeds; a missing tool fails its check too:",
+                     "- `gh auth status --active --hostname <host>`. On `unknown flag: --active`, run it without `--active`;",
+                     "- `glab auth status --hostname <glab-host>`, `<glab-host>` being `<host>`, or `<host>:<port>` when the address starts with `http` and holds a port.",
+                     "When both fail and `<host>` was taken from an ssh origin's address, it can be an alias such as `github-work`: `<host>` becomes the `hostname` that `ssh -G <host>` prints, or `github.com` when that is `ssh.github.com`, or `gitlab.com` when that is `altssh.gitlab.com`. When this changes `<host>`, run the checks once more.",
+                     "4. Use the tool whose check succeeds."], changing
+  end
+
+  def test_gh_changes_a_pull_request_where_it_is_signed_in
+    ["to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`",
+     "in a checkout on no branch, as a release's worktree, add `--head <branch>`", "on a fork, add `--repo <full_name>`",
+     "to edit: write `gh pr view <pr-url> --json body -q .body` to a temporary file, make only that change there, then run `gh pr edit <pr-url> --body-file <file>`"].each { |text| assert_includes changing, text }
+  end
+
+  # glab takes a repo named without its host for gitlab.com's, and refuses to open from a checkout whose origin it doesn't know.
+  def test_glab_opens_by_the_full_address_from_outside_the_checkout
+    ["With `glab`, which takes a repo named without its host for one on gitlab.com, so `--repo` always holds the full address:",
+     "to open, from a new temporary folder, since `glab` fails in a checkout whose origin's host it doesn't know: `glab mr create --yes --repo https://<glab-host>/<path> --source-branch <branch> --target-branch <default> --title <title> --description-file <file>`",
+     "`<path>` is the repo's whole path in the origin's address, such as `acme/web/api`, and `<file>` a full path",
+     "On a fork, `--repo` takes `https://<glab-host>/<full_name>`, and add `--head <path>`;"].each { |text| assert_includes changing, text }
+  end
+
+  def test_glab_edits_by_the_pull_requests_address_and_its_repos
+    assert_includes changing, "to edit: write `glab mr view <pr-url> --repo <repo-url> --output json --jq .description` to a temporary file, make only that change there, then run `glab mr update <pr-url> --repo <repo-url> --description-file <file>`. `<repo-url>` is the part of `<pr-url>` before `/-/`."
+  end
+
+  # A failed glab mr view prints its error as JSON on stdout: written back, it would replace the description.
+  def test_nothing_is_written_after_a_command_that_failed
+    assert_includes changing, "Run each of its commands on its own. When one fails, the read of an edit included, run no other and go on to step 5."
+  end
+
+  def test_each_tool_keeps_its_commands_under_step_4
+    assert_in_order ["4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, run no other and go on to step 5.",
+                     "With `gh`:", "`gh pr create --base", "`gh pr view <pr-url>",
+                     "With `glab`, which takes", "`glab mr create --yes", "`glab mr view <pr-url>",
+                     "5. Otherwise the person makes the change."], changing
+  end
+
+  def test_without_a_signed_in_tool_the_person_changes_the_pull_request
     ["Then give them all it takes, word for word, and stop until they say it is done:",
      "to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;",
      "to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it."].each { |text| assert_includes changing, text }
-    skill_files.each { |path| refute_match(/\b(glab|fj)\b/, File.read(path), path) }
   end
 
   def test_the_person_hears_why_the_change_is_theirs
-    reasons = ["5. Otherwise the person makes the change. Tell them why it is theirs, by the first of these that fits:",
-               "- `gh` refused in step 4: the line it printed;",
-               "- `<host>` is `github.com`: `gh` is missing or not signed in, and once it is installed, `gh auth login` lets you do it next time;",
-               "- any other host: you have no tool signed in to `<host>`.",
-               "and stop until they say it is done:"]
-    positions = reasons.map { |text| changing.index(text) || flunk(text) }
-    assert_equal positions.sort, positions
+    assert_in_order ["5. Otherwise the person makes the change. Tell them why it is theirs, by the first of these that fits:",
+                     "- a command failed in step 4: the error it printed;",
+                     "- `<host>` is `github.com`: `gh` is missing or not signed in, and once it is installed, `gh auth login` lets you do it next time;",
+                     "- `<host>` is `gitlab.com`, or the pull request's address holds `/-/merge_requests/`: `glab` is missing or not signed in, and once it is installed, `glab auth login --hostname <glab-host>` lets you do it next time;",
+                     "- any other host: you have no tool signed in to `<host>`.",
+                     "and stop until they say it is done:"], changing
+  end
+
+  def test_only_code_host_md_names_glab_and_no_file_names_fj
+    skill_files.each do |path|
+      text = File.read(path)
+      refute_match(/\bfj\b/, text, path)
+      refute_match(/\bglab\b/, text, path) unless path.end_with?("cadre/code-host.md")
+    end
   end
 
   def test_each_file_that_needs_the_code_host_links_its_section
@@ -1653,7 +1694,7 @@ class PrDescriptionTest < Minitest::Test
   def test_the_person_puts_the_pictures_in_where_gh_cannot
     pictures = section(skill, "## Pictures")
     ["Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.",
-     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
+     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
      "When `gh` makes the change, use an assets branch, pinned by a draft PR.",
      %q{Update the description as "Changing a pull request" says, replacing the markers and changing nothing else,}].each { |text| assert_includes pictures, text }
     assert_includes part(5), %q{They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then.}
