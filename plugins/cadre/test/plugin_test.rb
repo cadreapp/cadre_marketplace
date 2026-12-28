@@ -1663,12 +1663,12 @@ class PrDescriptionTest < Minitest::Test
   def test_a_failed_upload_is_retried_then_handed_over
     pictures = section(skill, "## Pictures")
     ["3. **Retry.** When an upload failed, do this in place of step 5 of \"Changing a pull request\": wait a minute, then Place and Attach again the files the description still lacks.",
-     "When a retry uploads none, as on GitHub Enterprise Server, hand over each missing file with the line `gh` printed, its marker back in the description, below the table when the other side went up."].each { |text| assert_includes pictures, text }
+     "When a retry uploads none, as on GitHub Enterprise Server, hand over each file still missing, tried or not, with the line `gh` printed. Its marker goes back in the description; when only one side of a table went up, the other cell stays empty and the marker goes below the table."].each { |text| assert_includes pictures, text }
   end
 
   def test_an_uploaded_picture_gets_its_width_in_an_edit_of_its_own
     pictures = section(skill, "## Pictures")
-    ["3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own: in the description as it now is,",
+    ["3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own, which can also put back the markers of the files handed over: in the description as it now is,",
      %q{turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else.},
      "An mp4, mov or webm is now a bare URL, alone in its paragraph, where it plays: leave it so.",
      "Done when the description holds one URL for each hosted file, and no file name."].each { |text| assert_includes pictures, text }
