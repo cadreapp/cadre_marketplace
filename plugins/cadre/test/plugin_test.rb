@@ -632,11 +632,22 @@ class SkillTest < Minitest::Test
     ["creating the folder", "there is nothing to commit"].each { |text| refute_includes start_section, text }
   end
 
+  # The claim takes ownership, so a session in the wrong checkout stops before it.
+  def test_a_checkout_that_is_not_one_of_the_milestones_repos_stops_before_the_claim
+    order = ["1. Pull the project into a temporary `.json` file:", "Then, in this order:",
+             %q{   - Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. When it is none of them, name the milestone's repos to the person in deploy order, name the step the milestone starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.},
+             %q{   - Check the design, as "Check the design" says.},
+             %q{   - Check the owner, as "Check the owner" says.},
+             "   - Pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`.",
+             "\n2. This repo's part is the milestone's steps that name this repo. Decide what the pull request covers:"]
+    positions = order.map { |text| start_section.index(text) || flunk(text) }
+    assert_equal positions.sort, positions
+    ["Which repo", "Check the design", "Check the owner"].each { |name| assert_equal 1, start_section.scan(%("#{name}")).size, name }
+  end
+
   def test_step_two_ends_knowing_this_repos_part_and_its_app
-    [%q{2. Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. That gives this repo's part:},
-     "This step is done when you know this repo's part and, for one app's pull request, its app.",
-     "the app the person named, otherwise the first of this repo's app steps with no pull request",
-     "name the step it starts at, the first step with no pull request", "in its own session in that repo"].each { |text| assert_includes start_section, text }
+    ["This step is done when you know this repo's part and, for one app's pull request, its app.",
+     "the app the person named, otherwise the first of this repo's app steps with no pull request"].each { |text| assert_includes start_section, text }
     assert_operator start_section.index("for one app's pull request, its app"), :<, start_section.index("git switch -c <branch>")
   end
 
@@ -680,16 +691,7 @@ class SkillTest < Minitest::Test
      "its increment `<i>` is milestone `<slug>/<i>`", "as \"Start a milestone\" says"].each { |text| assert_includes track_section, text }
   end
 
-  def test_it_checks_the_design_before_pulling_the_spec
-    assert_includes start_section, %q{Then check the design, as "Check the design" says.}
-    assert_operator start_section.index("cadre project pull"), :<, start_section.index("check the design")
-    assert_operator start_section.index("check the design"), :<, start_section.index("cadre spec pull")
-  end
-
-  def test_it_checks_the_owner_between_the_design_and_the_spec
-    assert_includes start_section, %q{Then check the owner, as "Check the owner" says.}
-    assert_operator start_section.index("check the design"), :<, start_section.index("check the owner")
-    assert_operator start_section.index("check the owner"), :<, start_section.index("cadre spec pull")
+  def test_tracking_an_implementation_leaves_the_owner_alone
     refute_includes track_section, "Check the owner"
   end
 
