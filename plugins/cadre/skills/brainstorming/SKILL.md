@@ -29,6 +29,7 @@ Invoke `superpowers:brainstorming` with the person's request, and with the spec 
 Each milestone is one increment of the feature, a *vertical slice*: the smallest step that can be deployed and used, thin and end to end. It:
 
 - ships one feature: no unrelated fix or refactor, no code the feature doesn't use yet, nothing that could ship on its own first;
+- changes about 10 code files per pull request, 15 at most: a milestone has one pull request per repo, or per app when a repo's apps ship apart, and tests, docs and generated files don't count;
 - deploys on its own: it works while the previous version still runs during the rollout, so no column the running version uses is dropped or renamed; what is unfinished stays out of users' reach; and a rollback loses no data;
 - changes a contract other apps use, such as an API field or endpoint, an error, an event or webhook payload or a shared table, by *expand–contract*: add the new, move every consumer, and remove the old only once no deployed consumer uses it, installed mobile app versions included;
 - names its consumers: every frontend and app that depends on what changes, whether each must change, and the deploy order: the step that works with either version of the others deploys first, so no step waits on a later one; when no step works with the others' previous version, the milestone doesn't deploy alone, so cut it again by expand–contract;
@@ -37,16 +38,16 @@ Each milestone is one increment of the feature, a *vertical slice*: the smallest
 
 Cut by layer (data, then the write path, then the API) only when no vertical slice fits.
 
-A request that fits in one milestone gets one milestone: never invent a split to make the work look incremental.
+A request that fits in one milestone, 15 code files per pull request at most, gets one milestone: never invent a split to make the work look incremental.
 
 ## Drafting the milestones
 
 Draft the milestones while the design takes shape:
 
-1. Read the code to estimate the code files each milestone touches. Tests and docs are not code files.
-2. Size each one: aim for 10 code files, and prefer 20 code files or fewer; for a milestone above 20, its **Code files** line says why it can't be smaller.
+1. Read the code to list the code files each milestone changes, per pull request.
+2. Size each one: aim for 10. Cut a milestone with a pull request above 15 again: into thinner vertical slices, then by expand–contract with the consumers moved in batches, then by layer. This step is done when every pull request's list holds 15 files or fewer.
 3. Challenge each milestone once, yourself: could it ship as two smaller ones that each deploy and give someone something to use? If so, split it.
-4. Play the milestones back with the rest of the design, so the person sees and corrects the path, not only the end goal.
+4. Play the milestones back with the rest of the design, each with its code-file count per pull request, so the person sees and corrects the path, not only the end goal. Size a milestone again whenever the design changes it.
 
 ## The feature spec
 
@@ -66,7 +67,7 @@ Title it `# <Feature> — design`, with the line under it that says it is tracke
 - **Delivers:** <what someone can do once it is deployed>
 - **Deployable alone:** <what stays hidden or behind a flag; how contracts other apps use stay compatible; what runs while the previous version is still deployed>
 - **Consumers:** <the frontends and apps that must change, or "none"; what deploys first, and why it works with either version of the others>
-- **Code files:** <count> — <expected paths>
+- **Code files:** <for each pull request: its repo or app, the count, 15 at most, and the path of every file counted>
 ```
 
 Increments are numbered from 1, and each one becomes a milestone in Cadre. They have no status line: Cadre shows where each one stands.

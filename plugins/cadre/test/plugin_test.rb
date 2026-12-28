@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.52.1", manifest["version"]
+    assert_equal "0.53.1", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -347,7 +347,15 @@ class SkillTest < Minitest::Test
     ["one with an `## End goal` and an `## Increments` section", "the spec the person names",
      "a likely one in `docs/superpowers/specs/` once you ask and the person confirms it is this feature",
      "This step is done when you hold that spec.",
-     "When there is none, or the spec the person names lacks either section, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one."].each { |text| assert_includes create_section, text }
+     "When there is none, or the spec the person names lacks either section or has an increment whose **Code files** line is missing or has a pull request above 15, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one."].each { |text| assert_includes create_section, text }
+  end
+
+  def test_the_final_playback_shows_each_milestones_code_file_count
+    assert_includes create_section, "a milestone's title, its repos in deploy order, its consumers, its code-file count per pull request, what it delivers and its design link"
+  end
+
+  def test_an_added_milestone_is_sized_before_it_is_added
+    assert_includes change_section, %q{add one, sized first as steps 1 to 3 of "Drafting the milestones" in [the brainstorming skill](../brainstorming/SKILL.md) say, as an entry with no `number`, no `spec` and no `design_url`}
   end
 
   def test_it_keeps_the_home_repo_the_launch_prompt_marks
@@ -2079,7 +2087,7 @@ class BrainstormingTest < Minitest::Test
 
   def test_a_milestone_is_the_smallest_step_that_ships_one_feature_and_deploys_alone
     ["one feature", "smallest step", "previous version still runs", "out of users' reach", "a rollback loses no data",
-     "installed mobile app versions", "deploy order", "never on a later one", "aim for 10", "20 code files",
+     "installed mobile app versions", "deploy order", "never on a later one",
      "two smaller", "never invent a split"].each { |text| assert_includes skill, text }
   end
 
@@ -2096,9 +2104,16 @@ class BrainstormingTest < Minitest::Test
     assert_equal 1, skill.scan("out of users' reach").size
   end
 
-  def test_a_large_milestone_says_why_on_its_code_files_line
-    assert_includes skill, "its **Code files** line says why it can't be smaller"
-    ["This is a preference, not a limit", "Don't ask the person this"].each { |text| refute_includes skill, text }
+  def test_a_milestone_holds_15_code_files_at_most
+    assert_includes section(skill, "## What a milestone is"), "- changes about 10 code files per pull request, 15 at most: a milestone has one pull request per repo, or per app when a repo's apps ship apart, and tests, docs and generated files don't count;\n"
+    drafting = section(skill, "## Drafting the milestones")
+    ["1. Read the code to list the code files each milestone changes, per pull request.\n",
+     "2. Size each one: aim for 10. Cut a milestone with a pull request above 15 again: into thinner vertical slices, then by expand–contract with the consumers moved in batches, then by layer. This step is done when every pull request's list holds 15 files or fewer.\n",
+     "4. Play the milestones back with the rest of the design, each with its code-file count per pull request,",
+     "Size a milestone again whenever the design changes it."].each { |text| assert_includes drafting, text }
+    assert_includes skill, "- **Code files:** <for each pull request: its repo or app, the count, 15 at most, and the path of every file counted>\n"
+    assert_includes skill, "A request that fits in one milestone, 15 code files per pull request at most, gets one milestone"
+    ["why it can't be smaller", "20 code files", "prefer"].each { |text| refute_includes skill, text }
   end
 
   def test_skipping_the_questions_leaves_one_approval_before_the_commit
@@ -2289,7 +2304,7 @@ class WritingPlansTest < Minitest::Test
 
   def test_it_rechecks_the_milestone_against_the_code_as_it_is_now
     ["Read this repo's code as it is now, without asking, and estimate its part's code files, counted as \"One pull request\" says.",
-     "When the part no longer ships as one pull request, propose a split to the person",
+     "When the part is above 15 code files or no longer ships as one pull request, propose a split to the person",
      %q{Once the person approves, land it: for a split, add the new milestone right after `<slug>/<n>` as "Change a project" in [project.md](../cadre/project.md) says, and narrow this milestone's spec to what stays in it; for a spec change, apply it.},
      %q{Make either spec edit, the narrowing or the spec change, through "Update a milestone's spec" there, then run only steps 1, 2 and 4 of "Start a milestone" again and come back here. When one of them says to stop, the planning stops too.},
      "When the person declines a split, plan the part as it is: the plan says the person kept it whole.",
@@ -2301,17 +2316,18 @@ class WritingPlansTest < Minitest::Test
   def test_one_pull_request_ships_one_increment
     ["A plan is one pull request that ships one increment: one feature, the smallest step that can be deployed and used on its own, and its consumers named",
      %q{as "What a milestone is" in [the brainstorming skill](../brainstorming/SKILL.md) defines a milestone. Read only that section there.},
-     "Its code files are counted without tests and docs: aim for 10, and prefer 20 or fewer."].each { |text| assert_includes one_pull_request, text }
+     "Its code files are counted without tests, docs and generated files: aim for 10, 15 at most."].each { |text| assert_includes one_pull_request, text }
   end
 
-  def test_a_plan_above_20_code_files_says_kept_whole_or_why_or_stops
-    assert_includes run_section, %q{When the plan's file structure holds more than 20 code files, counted as "One pull request" says: when the person kept the part whole at step 4 of "A Cadre milestone", the plan says so; otherwise it says why it can't be smaller, and when it could be smaller, stop before writing the plan: propose a milestone's split as that step says, then plan again from step 5; take requirements on to `cadre:brainstorming`, as "Requirements with no spec" says.}
+  def test_a_plan_above_15_code_files_stops_unless_the_person_kept_it_whole
+    assert_includes run_section, %q{When the plan's file structure holds more than 15 code files, counted as "One pull request" says: when the person kept the part whole at step 4 of "A Cadre milestone", the plan says so; otherwise stop before writing the plan: propose a milestone's split as that step says, then plan again from step 5; take requirements on to `cadre:brainstorming`, as "Requirements with no spec" says.}
+    ["why it can't be smaller", "20 code files"].each { |text| refute_includes skill, text }
   end
 
   def test_an_untracked_spec_is_registered_before_milestone_1_is_planned
     spec_section = section(skill, "## A spec not tracked in Cadre")
     [%q{Register it first: follow "Create a project" in [project.md](../cadre/project.md) from step 1, with that spec.},
-     "through `cadre:brainstorming` when the spec lacks either",
+     "through `cadre:brainstorming` when the spec lacks either or an increment has a pull request above 15 code files",
      %q{Once `cadre project create` has registered the project, plan milestone `<slug>/1` as "A Cadre milestone" says, from its step 2.}].each do |text|
       assert_includes spec_section, text
     end
