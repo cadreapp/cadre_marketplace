@@ -24,6 +24,12 @@ With no repo to compare with, as when a project's `repos` are written, the name 
 ## Changing a pull request
 
 1. To open one, push its branch to the origin when the origin lacks its last commit. When the origin refuses, tell the person what it printed, and stop.
+
+   On a fork, the pull request merges into the main repo's default branch: in the steps below, `<default>` is the one this command prints, run in the checkout, read as "The default branch" says. It asks the origin's address with the fork's `<path>`, such as `ana/web/api`, replaced by the main repo's `<full_name>`, and cuts from what it prints any token that address holds:
+
+   ```bash
+   git ls-remote --symref "$(git remote get-url origin | sed 's#<path>#<full_name>#')" HEAD 2>&1 | sed -E 's#(://)[^/]*@#\1#'
+   ```
 2. Take `<host>`, the host name without user or port, from the pull request's address or, before there is one, from the origin's, printed as step 1 of "Which repo" prints it.
 3. Run these checks in order until one succeeds; a missing tool fails its check too:
    - `gh auth status --active --hostname <host>`. On `unknown flag: --active`, run it without `--active`;
