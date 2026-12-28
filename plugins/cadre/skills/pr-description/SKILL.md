@@ -149,7 +149,7 @@ Whoever writes the description makes the pictures, and puts them in it or hands 
 2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub. An upload cannot be undone, so first check each file against its marker and Capture's rules, and capture a wrong one again.
 
    To **hand over** a file, keep its marker in the description, and give the person the file with the marker it replaces, to put in before the PR is reviewed. Hand over every file, and end here, when:
-   - "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person;
+   - "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`;
    - `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time.
 
    Otherwise:
