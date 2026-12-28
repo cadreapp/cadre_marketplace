@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.50.0", manifest["version"]
+    assert_equal "0.51.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -196,7 +196,7 @@ class SkillTest < Minitest::Test
 
   def test_every_link_between_skill_files_leads_to_a_file
     skill_files.select { |path| path.end_with?(".md") }.each do |path|
-      File.read(path).scan(/\]\(([^):]+)\)/).flatten.each do |target|
+      File.read(path).scan(/(?<!!)\[[^\]]*\]\(([^):]+)\)/).flatten.each do |target|
         assert File.file?(File.join(File.dirname(path), target)), "#{File.basename(path)} links #{target}"
       end
     end
@@ -1505,10 +1505,8 @@ class SkillTest < Minitest::Test
   def test_no_skill_file_pushes_or_commits_everything
     # An agent pushes only what the person confirmed (EP-I3): in "Release a build", the version bump, its branch when the
     # default branch is protected, and the tag; the tag push of an untagged build is the person's own; a pull request's
-    # branch before it is opened, which code-host.md says in words; and a PR's pictures, to an assets branch of their
-    # own, never to the PR's branch: GitHub has no API that attaches an image to a description.
+    # branch before it is opened, which code-host.md says in words. A PR's pictures need no push: `gh` uploads them.
     allowed = {
-      "pr-description/SKILL.md" => ['git push origin "${sha}:refs/heads/assets/pr-<n>"'],
       "cadre/release.md" => ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`",
                              "`git tag <tag> <commit> && git push origin <tag>`"]
     }
@@ -1644,18 +1642,41 @@ class PrDescriptionTest < Minitest::Test
      "A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review."].each { |text| assert_includes marked, text }
   end
 
-  def test_pictures_are_captured_hosted_embedded_and_cleaned_up
+  def test_pictures_are_captured_hosted_and_embedded
     pictures = section(skill, "## Pictures")
-    ["1. **Capture**", "2. **Host**", "3. **Embed**", "4. **Clean up**", "The braces in `${sha}` matter: zsh reads `$sha:r` as a modifier.",
-     "never by the branch name"].each { |text| assert_includes pictures, text }
+    assert_equal ["1. **Capture**", "2. **Host**", "3. **Embed**"], pictures.scan(/^\d\. \*\*\w+\*\*/)
+  end
+
+  def test_gh_uploads_the_pictures
+    pictures = section(skill, "## Pictures")
+    ["with `gh pr edit --attach`, which uploads each file to GitHub, where whoever can read the repo can see it. An upload cannot be undone, so first check that each file shows the screen its marker names, with development or seed data only, and capture a wrong one again.",
+     "put each picture in its marker's place, `<picture>` being its bare file name: a changed screen's two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells; a new screen is `![<screen>, <state>](<picture>)`, and a flow `![<flow>](<picture>)`, each a paragraph of its own;",
+     "`gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, one `--attach` per file, run in the folder that holds the pictures, with `<file>` by its full path.",
+     "`gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it. After a failure, wait a minute, write the description as it now is to `<file>` again, and repeat both additions for only the files it still lacks. When such a retry uploads no file, as on GitHub Enterprise Server, put back the marker of each missing file, below the table when its other side went up, and hand those files to the person as above, with the line `gh` printed."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_an_uploaded_picture_gets_its_width_in_a_second_edit
+    pictures = section(skill, "## Pictures")
+    ["3. **Embed** each picture at its width, once every file is up or handed to the person. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is a second edit: read the description again,",
+     %q{turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`},
+     "A GIF is a picture and gets its `<img>`; `gh` turns an mp4, mov or webm into a bare URL, alone in its paragraph, where it plays: keep it so.",
+     "Done when the description holds one URL for each file that went up, and no file name."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_the_assets_branch_is_gone
+    refute_match(%r{assets/pr-|assets branch|raw=true|has no API|GIT_INDEX_FILE}, skill)
+    template = skill[/^## Template\n(.*?)^## Not essential\n/m, 1]
+    ['<img src="<url>" width="300" alt="<screen>, <state>, before">', '<img src="<url>" width="300" alt="<screen>, <state>, after">',
+     '<img src="<url>" width="300" alt="<flow>">'].each { |text| assert_includes template, text }
   end
 
   def test_the_person_puts_the_pictures_in_where_gh_cannot
     pictures = section(skill, "## Pictures")
     ["Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.",
-     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
-     "When `gh` makes the change, use an assets branch, pinned by a draft PR.",
-     %q{Update the description as "Changing a pull request" says, replacing the markers and changing nothing else,}].each { |text| assert_includes pictures, text }
+     "The person hosts them instead in either of these cases:",
+     %q{- "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person;},
+     "- `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time.",
+     "Then keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here."].each { |text| assert_includes pictures, text }
     assert_includes part(5), %q{They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then.}
     assert_includes section(skill, "## Marked spots"), %q{or for one the person puts in, as "Pictures" says.}
     assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "<A picture or video the person puts in: its marker, in its place.>"
