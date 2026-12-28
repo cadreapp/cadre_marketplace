@@ -1,5 +1,7 @@
 # The cadre skill changes a GitLab merge request with `glab`: implementation plan
 
+> **Tracked in Cadre as `ready-for-customers/22`.** Its pull request's description has the line `Cadre: ready-for-customers/22`.
+
 **Goal:** where `glab` is signed in, Claude opens and edits a GitLab merge request itself; `gh` keeps its place, and the person still gets the text everywhere else.
 
 **Spec:** `docs/superpowers/specs/ready-for-customers-22.md`, "Changing a pull request", case 2, left out of cadreapp/cadre_marketplace#81 until `glab` had been tried.
@@ -26,6 +28,8 @@ On a stand-in GitLab server on this machine, with a scratch configuration (the r
 | a host that is not signed in, a token refused | exit 1 |
 
 On gitlab.com, read only, a public merge request: `mr view <url> --repo https://gitlab.com/<path>` prints its description from an empty folder.
+
+Later that day, on a second draft David allowed there, now closed and its branch deleted: the skill's own commands, from an empty folder with `--repo https://gitlab.com/<path>`, opened it, read it twice and ticked one item. The text came through unchanged, and no pipeline ran.
 
 So one form fits every case: the repo by its full address, and `mr create` run outside the checkout.
 
@@ -71,18 +75,18 @@ One Sonnet agent each, as in `2026-12-27-ready-for-customers-22-plugin.md`, Task
 - After the review companion, two more: another person's tick landed right after the first read, on GitLab and on GitHub. The second read caught it, and both ticks stayed. On GitLab the agent had written its change only after the second read, which leaves the gap as wide, so the sentence now puts the change first. Two runs on it: on GitLab, change, second read, update, the last two 2 seconds apart; on GitHub, with a tick in between, both stayed.
 - In the token run, the agent's own `git remote -v`, run before it read the skill, printed the token in its session. The skill can't reach that; it was so before.
 
-**Not tried on a real GitLab:** a fork, a subgroup, a self-hosted one, a merged request's edit, and `mr create` with the full address in `--repo`. The stand-in shows what `glab` sends, not what GitLab answers. A refusal leaves the change to the person.
+**Not tried on a real GitLab:** a fork, a subgroup, a self-hosted one and a merged request's edit. The stand-in shows what `glab` sends, not what GitLab answers. A refusal leaves the change to the person.
 
 ## Task 3: review and pull request
 
 - [x] A Fable subagent reviewed this plan on 28 December, nine findings, all taken: nothing is written after a failed read, `<glab-host>`, the "Pictures" wording, the origin printed without its token, the reasons beside `glab`'s two rules, and the runs above.
 - [x] A fresh Fable reviewer read the change on 28 December: no fault in the skill's text, seven findings, all fixed: a test that holds each tool to its own commands, the alias sentence, a signed-out `gh` in the runs, and four lines of this plan.
 - [x] Load `cadre:pr-description`, open into `main`. Not merged: the merge releases the plugin and is David's word.
-- [x] The review companion read `752e9f2` on 28 December: no 🔴, six findings. On David's word three are fixed: every edit, `gh`'s too, reads the description again right before it writes; a rule pinned by two tests; two hand-written copies of `assert_in_order`. Left: a fork whose default branch differs from the main repo's, for `gh` and `glab` alike, in a change of its own; and David's two questions, the `Cadre:` line and one opening on a real GitLab. A fresh Fable reviewer then read the fixes alone: two faults in the new sentence, fixed.
+- [x] The review companion read `752e9f2` on 28 December: no 🔴, six findings. On David's word three are fixed: every edit, `gh`'s too, reads the description again right before it writes; a rule pinned by two tests; two hand-written copies of `assert_in_order`. Left: a fork whose default branch differs from the main repo's, for `gh` and `glab` alike, in a change of its own. Its two questions to David were settled the same day: the `Cadre:` line is in, and the opening on a real GitLab was done. A fresh Fable reviewer then read the fixes alone: two faults in the new sentence, fixed.
 
 **Rulings:**
 
 - A repo signed in with `--api-host` on another port, under its name without the port, fails the check and goes to the person.
 - Opening on a GitLab with its own web port from an ssh origin goes to the person: the origin doesn't hold the web port. Edits there go through `glab`, by the pull request's address.
 - cadreapp/cadre_marketplace#82 merged first: in its "Pictures", the case "leaves the change to the person" becomes "gives the change to the person or to a tool other than `gh`", in the text and in its test. Without it, a session using `glab` would go on to `gh pr edit --attach`.
-- No `Cadre:` line: `ready-for-customers/22` counts this repo's step as deployed with #81, and a new open pull request on it would open the step again while the `cadre` one waits. David can add it.
+- The `Cadre:` line is David's word, given on 28 December: `ready-for-customers/22` counted this repo's step as deployed with #81, and an open pull request on it opens the step again until it deploys.
