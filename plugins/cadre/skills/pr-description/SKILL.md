@@ -101,7 +101,9 @@ flowchart LR
 |---|---|
 | <img src="<url>" width="300" alt="<screen>, <state>, before"> | <img src="<url>" width="300" alt="<screen>, <state>, after"> |
 
-**<flow>.** <img src="<url>" width="300" alt="<flow>">
+**<flow>.** <what it shows>
+
+<img src="<url>" width="300" alt="<flow>">
 
 <A picture or video the person puts in: its marker, in its place.>
 
@@ -144,20 +146,20 @@ Whoever writes the description makes the pictures, and puts them in it or hands 
    - the running app, in a simulator, an emulator or a browser;
    - otherwise a throwaway test that renders the screen with the app's theme and real fonts and writes a PNG, run once on each branch and never committed. In Flutter: load every family listed in `FontManifest.json` with `FontLoader`, wrap the `MaterialApp` (with the app's `theme` and locale) in a keyed `RepaintBoundary`, set `tester.view.physicalSize` to a phone, and write `captureImage(...)` as PNG inside `tester.runAsync`. Move the scroll position with `jumpTo`, not a drag, which can land as a tap;
    - a flow: capture its frames the same way, then `ffmpeg -framerate 0.8 -i frame-%d.png -vf "fps=10,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" flow.gif`.
-2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub, where whoever can read the repo can see it. An upload cannot be undone, so first check that each file shows the screen its marker names, with development or seed data only, and capture a wrong one again.
+2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub. An upload cannot be undone, so first check each file against its marker and Capture's rules, and capture a wrong one again.
 
-   The person hosts them instead in either of these cases:
+   To **hand over** a file, keep its marker in the description, and give the person the file with the marker it replaces, to put in before the PR is reviewed. Hand over every file, and end here, when:
    - "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person;
    - `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time.
 
-   Then keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.
-
-   Otherwise, make the edit as "Changing a pull request" says, with two additions:
-   - in `<file>`, put each picture in its marker's place, `<picture>` being its bare file name: a changed screen's two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells; a new screen is `![<screen>, <state>](<picture>)`, and a flow `![<flow>](<picture>)`, each a paragraph of its own;
-   - `gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, one `--attach` per file, run in the folder that holds the pictures, with `<file>` by its full path.
-
-   `gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it. After a failure, wait a minute, write the description as it now is to `<file>` again, and repeat both additions for only the files it still lacks. When such a retry uploads no file, as on GitHub Enterprise Server, put back the marker of each missing file, below the table when its other side went up, and hand those files to the person as above, with the line `gh` printed.
-3. **Embed** each picture at its width, once every file is up or handed to the person. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is a second edit: read the description again, turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else. A GIF is a picture and gets its `<img>`; `gh` turns an mp4, mov or webm into a bare URL, alone in its paragraph, where it plays: keep it so. Done when the description holds one URL for each file that went up, and no file name.
+   Otherwise:
+   1. **Place.** Write the description to `<file>` as "Changing a pull request" says. There, put each picture in its marker's place, by its bare file name `<picture>`:
+      - a changed screen: its two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells;
+      - a new screen: `![<screen>, <state>](<picture>)`, a paragraph of its own;
+      - a flow: `![<flow>](<picture>)`, a paragraph of its own.
+   2. **Attach.** In the folder that holds the pictures, run `gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, with one `--attach` per file and `<file>` by its full path. `gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it.
+   3. **Retry.** When an upload failed, do this in place of step 5 of "Changing a pull request": wait a minute, then Place and Attach again the files the description still lacks. When a retry uploads none, as on GitHub Enterprise Server, hand over each missing file with the line `gh` printed, its marker back in the description, below the table when the other side went up.
+3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own: in the description as it now is, turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else. An mp4, mov or webm is now a bare URL, alone in its paragraph, where it plays: leave it so. Done when the description holds one URL for each hosted file, and no file name.
 
 ## Rewriting a description
 

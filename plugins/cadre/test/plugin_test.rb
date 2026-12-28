@@ -196,7 +196,7 @@ class SkillTest < Minitest::Test
 
   def test_every_link_between_skill_files_leads_to_a_file
     skill_files.select { |path| path.end_with?(".md") }.each do |path|
-      File.read(path).scan(/(?<!!)\[[^\]]*\]\(([^):]+)\)/).flatten.each do |target|
+      File.read(path).gsub(/!\[[^\]]*\]\([^)]*\)/, "").scan(/\]\(([^):]+)\)/).flatten.each do |target|
         assert File.file?(File.join(File.dirname(path), target)), "#{File.basename(path)} links #{target}"
       end
     end
@@ -1649,34 +1649,45 @@ class PrDescriptionTest < Minitest::Test
 
   def test_gh_uploads_the_pictures
     pictures = section(skill, "## Pictures")
-    ["with `gh pr edit --attach`, which uploads each file to GitHub, where whoever can read the repo can see it. An upload cannot be undone, so first check that each file shows the screen its marker names, with development or seed data only, and capture a wrong one again.",
-     "put each picture in its marker's place, `<picture>` being its bare file name: a changed screen's two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells; a new screen is `![<screen>, <state>](<picture>)`, and a flow `![<flow>](<picture>)`, each a paragraph of its own;",
-     "`gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, one `--attach` per file, run in the folder that holds the pictures, with `<file>` by its full path.",
-     "`gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it. After a failure, wait a minute, write the description as it now is to `<file>` again, and repeat both additions for only the files it still lacks. When such a retry uploads no file, as on GitHub Enterprise Server, put back the marker of each missing file, below the table when its other side went up, and hand those files to the person as above, with the line `gh` printed."].each { |text| assert_includes pictures, text }
+    ["2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub. An upload cannot be undone, so first check each file against its marker and Capture's rules, and capture a wrong one again.",
+     %q{1. **Place.** Write the description to `<file>` as "Changing a pull request" says. There, put each picture in its marker's place, by its bare file name `<picture>`:},
+     "- a changed screen: its two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells;",
+     "- a new screen: `![<screen>, <state>](<picture>)`, a paragraph of its own;",
+     "- a flow: `![<flow>](<picture>)`, a paragraph of its own.",
+     "2. **Attach.** In the folder that holds the pictures, run `gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, with one `--attach` per file and `<file>` by its full path.",
+     "`gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it."].each { |text| assert_includes pictures, text }
   end
 
-  def test_an_uploaded_picture_gets_its_width_in_a_second_edit
+  def test_a_failed_upload_is_retried_then_handed_over
     pictures = section(skill, "## Pictures")
-    ["3. **Embed** each picture at its width, once every file is up or handed to the person. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is a second edit: read the description again,",
-     %q{turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`},
-     "A GIF is a picture and gets its `<img>`; `gh` turns an mp4, mov or webm into a bare URL, alone in its paragraph, where it plays: keep it so.",
-     "Done when the description holds one URL for each file that went up, and no file name."].each { |text| assert_includes pictures, text }
+    ["3. **Retry.** When an upload failed, do this in place of step 5 of \"Changing a pull request\": wait a minute, then Place and Attach again the files the description still lacks.",
+     "When a retry uploads none, as on GitHub Enterprise Server, hand over each missing file with the line `gh` printed, its marker back in the description, below the table when the other side went up."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_an_uploaded_picture_gets_its_width_in_an_edit_of_its_own
+    pictures = section(skill, "## Pictures")
+    ["3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own: in the description as it now is,",
+     %q{turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else.},
+     "An mp4, mov or webm is now a bare URL, alone in its paragraph, where it plays: leave it so.",
+     "Done when the description holds one URL for each hosted file, and no file name."].each { |text| assert_includes pictures, text }
   end
 
   def test_the_assets_branch_is_gone
     refute_match(%r{assets/pr-|assets branch|raw=true|has no API|GIT_INDEX_FILE}, skill)
+  end
+
+  def test_the_template_shows_each_picture_at_its_width
     template = skill[/^## Template\n(.*?)^## Not essential\n/m, 1]
-    ['<img src="<url>" width="300" alt="<screen>, <state>, before">', '<img src="<url>" width="300" alt="<screen>, <state>, after">',
-     '<img src="<url>" width="300" alt="<flow>">'].each { |text| assert_includes template, text }
+    ['| <img src="<url>" width="300" alt="<screen>, <state>, before"> | <img src="<url>" width="300" alt="<screen>, <state>, after"> |',
+     %(**<flow>.** <what it shows>\n\n<img src="<url>" width="300" alt="<flow>">\n)].each { |text| assert_includes template, text }
   end
 
   def test_the_person_puts_the_pictures_in_where_gh_cannot
     pictures = section(skill, "## Pictures")
     ["Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.",
-     "The person hosts them instead in either of these cases:",
+     "To **hand over** a file, keep its marker in the description, and give the person the file with the marker it replaces, to put in before the PR is reviewed. Hand over every file, and end here, when:",
      %q{- "Changing a pull request" in [code-host.md](../cadre/code-host.md) leaves the change to the person;},
-     "- `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time.",
-     "Then keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here."].each { |text| assert_includes pictures, text }
+     "- `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time."].each { |text| assert_includes pictures, text }
     assert_includes part(5), %q{They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then.}
     assert_includes section(skill, "## Marked spots"), %q{or for one the person puts in, as "Pictures" says.}
     assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "<A picture or video the person puts in: its marker, in its place.>"
