@@ -640,8 +640,7 @@ class SkillTest < Minitest::Test
              %q{   - Check the owner, as "Check the owner" says.},
              "   - Pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`.",
              "\n2. This repo's part is the milestone's steps that name this repo. Decide what the pull request covers:"]
-    positions = order.map { |text| start_section.index(text) || flunk(text) }
-    assert_equal positions.sort, positions
+    assert_in_order order, start_section
     ["Which repo", "Check the design", "Check the owner"].each { |name| assert_equal 1, start_section.scan(%("#{name}")).size, name }
   end
 
@@ -784,8 +783,7 @@ class SkillTest < Minitest::Test
     cases = ["- The address ends with a repo's `full_name`, right after a `/` or a `:`: the checkout is that repo.",
              "- Only the address's last part matches, a repo's name or the last part of a repo's `full_name`, as after a move or on a fork: ask the person whether the checkout is that repo. On no, take the next case.",
              "- None: the checkout is another repo. Tell the person so, with the address: a repo renamed on its code host shows there."]
-    positions = cases.map { |text| which_repo.index(text) || flunk(text) }
-    assert_equal positions.sort, positions
+    assert_in_order cases, which_repo
     ["3. Take the first case that fits, whatever the case of the letters:",
      "With no origin, tell the person, and ask which repo the checkout is.",
      "2. Read the `full_name` of each repo in question, a milestone's repos or the one a prompt names: `cadre repo show <repo> --json`.",
@@ -863,8 +861,13 @@ class SkillTest < Minitest::Test
     assert_includes changing, "Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5."
   end
 
+  # An update replaces the whole description: written from an old read, it undoes what someone else changed since.
+  def test_an_edit_is_made_on_the_description_read_right_before_the_update
+    assert_includes changing, "To edit, with the change made, read the description once more right before the update: when it differs from the first read, make the change on the second read instead."
+  end
+
   def test_each_tool_keeps_its_commands_under_step_4
-    assert_in_order ["4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5.",
+    assert_in_order ["4. Use the tool whose check succeeds.", "When one fails,", "To edit, with the change made,",
                      "With `gh`:", "`gh pr create --base", "`gh pr view <pr-url>",
                      "With `glab`, which takes", "`glab mr create --yes", "`glab mr view <pr-url>",
                      "5. Otherwise the person makes the change."], changing

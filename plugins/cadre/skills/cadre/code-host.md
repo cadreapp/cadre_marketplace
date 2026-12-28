@@ -30,7 +30,7 @@ With no repo to compare with, as when a project's `repos` are written, the name 
    - `glab auth status --hostname <glab-host>`, `<glab-host>` being `<host>`, or `<host>:<port>` when the address starts with `http` and holds a port.
 
    When both fail and `<host>` was taken from an ssh origin's address, it can be an alias such as `github-work`: `<host>` becomes the `hostname` that `ssh -G <host>` prints, or `github.com` when that is `ssh.github.com`, or `gitlab.com` when that is `altssh.gitlab.com`. When this changes `<host>`, run the checks once more.
-4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5.
+4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5. To edit, with the change made, read the description once more right before the update: when it differs from the first read, make the change on the second read instead.
 
    With `gh`:
    - to open, on the pull request's branch: `gh pr create --base <default> --title <title> --body-file <file>`; in a checkout on no branch, as a release's worktree, add `--head <branch>`; on a fork, add `--repo <full_name>`;

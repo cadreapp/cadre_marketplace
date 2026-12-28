@@ -32,7 +32,7 @@ So one form fits every case: the repo by its full address, and `mr create` run o
 ## Constraints
 
 - `plugin_test.rb` pins the wording: each assertion changes first and is seen failing.
-- `glab` is named only in `code-host.md`; `fj` nowhere; `gh`'s places stay as they are, its commands word for word.
+- `glab` is named only in `code-host.md`; `fj` nowhere; `gh`'s places stay as they are, its commands word for word; since the review, an edit with it reads the description twice.
 - #83 (0.50.1, `milestone.md`) and #82 (0.51.0, "Pictures") merged first. This one takes 0.52.0 and changes one case of "Pictures".
 - The checks of `AGENTS.md`, each before a commit.
 
@@ -68,6 +68,7 @@ One Sonnet agent each, as in `2026-12-27-ready-for-customers-22-plugin.md`, Task
 - Two wordings came out of the agents' notes, and the review sharpened the second: "each of its commands", and "When both fail and `<host>` was taken from an ssh origin's address". On the final text, three runs: the tick on gitlab.com, the tick on Forgejo and the opening from an alias, each with a signed-out `gh` present. The other rows ran on the wording before.
 - After #82 and #83 were merged in, two more on the merged text: on GitLab, both pictures went to the person with their markers; on GitHub, an upload that failed once was tried again a minute later, as "Retry" says, and both went in.
 - Step 4 then said "go straight to step 5" where it had forbidden another command, as `writing-for-agents` asks. The failed read and that GitHub retry were run again on it, with the same results.
+- After the review companion, two more: another person's tick landed right after the first read, on GitLab and on GitHub. The second read caught it, and both ticks stayed. On GitLab the agent had written its change only after the second read, which leaves the gap as wide, so the sentence now puts the change first. Two runs on it: on GitLab, change, second read, update, the last two 2 seconds apart; on GitHub, with a tick in between, both stayed.
 - In the token run, the agent's own `git remote -v`, run before it read the skill, printed the token in its session. The skill can't reach that; it was so before.
 
 **Not tried on a real GitLab:** a fork, a subgroup, a self-hosted one, a merged request's edit, and `mr create` with the full address in `--repo`. The stand-in shows what `glab` sends, not what GitLab answers. A refusal leaves the change to the person.
@@ -77,6 +78,7 @@ One Sonnet agent each, as in `2026-12-27-ready-for-customers-22-plugin.md`, Task
 - [x] A Fable subagent reviewed this plan on 28 December, nine findings, all taken: nothing is written after a failed read, `<glab-host>`, the "Pictures" wording, the origin printed without its token, the reasons beside `glab`'s two rules, and the runs above.
 - [x] A fresh Fable reviewer read the change on 28 December: no fault in the skill's text, seven findings, all fixed: a test that holds each tool to its own commands, the alias sentence, a signed-out `gh` in the runs, and four lines of this plan.
 - [x] Load `cadre:pr-description`, open into `main`. Not merged: the merge releases the plugin and is David's word.
+- [x] The review companion read `752e9f2` on 28 December: no 🔴, six findings. On David's word three are fixed: every edit, `gh`'s too, reads the description again right before it writes; a rule pinned by two tests; two hand-written copies of `assert_in_order`. Left: a fork whose default branch differs from the main repo's, for `gh` and `glab` alike, in a change of its own; and David's two questions, the `Cadre:` line and one opening on a real GitLab. A fresh Fable reviewer then read the fixes alone: two faults in the new sentence, fixed.
 
 **Rulings:**
 
