@@ -1315,8 +1315,7 @@ class SkillContentTest(unittest.TestCase):
 
         for text in ("The description is rejected", "one 🔴 finding", "not ready for review", '"Pictures" in `cadre:pr-description`'):
             self.assertIn(text, pictures)
-        for text in ("**Capture**", "**Host**", "**Embed**", "**Clean up**", "assets/pr-<n>", "gh pr create --draft", "refs/pull/<m>/head",
-                     "by the commit's SHA, never by the branch name", "?raw=true", "gh pr close <m> --delete-branch", "${sha}"):
+        for text in ("**Capture**", "**Host**", "**Embed**", "gh pr edit --attach"):
             self.assertIn(text, how)
         self.assertIn("| Before | After |", template)
         self.assertNotIn("> **Picture to add:**", template)

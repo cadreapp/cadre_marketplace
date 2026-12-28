@@ -99,9 +99,11 @@ flowchart LR
 
 | Before | After |
 |---|---|
-| <img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/before-<shot>.png?raw=true" width="300" alt="<screen>, <state>, before"> | <img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/after-<shot>.png?raw=true" width="300" alt="<screen>, <state>, after"> |
+| <img src="<url>" width="300" alt="<screen>, <state>, before"> | <img src="<url>" width="300" alt="<screen>, <state>, after"> |
 
-**<flow>.** <img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<flow>.gif?raw=true" width="300" alt="<flow>">
+**<flow>.** <what it shows>
+
+<img src="<url>" width="300" alt="<flow>">
 
 <A picture or video the person puts in: its marker, in its place.>
 
@@ -144,21 +146,20 @@ Whoever writes the description makes the pictures, and puts them in it or hands 
    - the running app, in a simulator, an emulator or a browser;
    - otherwise a throwaway test that renders the screen with the app's theme and real fonts and writes a PNG, run once on each branch and never committed. In Flutter: load every family listed in `FontManifest.json` with `FontLoader`, wrap the `MaterialApp` (with the app's `theme` and locale) in a keyed `RepaintBoundary`, set `tester.view.physicalSize` to a phone, and write `captureImage(...)` as PNG inside `tester.runAsync`. Move the scroll position with `jumpTo`, not a drag, which can land as a tap;
    - a flow: capture its frames the same way, then `ffmpeg -framerate 0.8 -i frame-%d.png -vf "fps=10,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" flow.gif`.
-2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here. When `gh` makes the change, use an assets branch, pinned by a draft PR. GitHub has no API that attaches an image to a description, so the pictures need a commit of their own, built in a scratch index so the checkout is untouched:
+2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub. An upload cannot be undone, so first check each file against its marker and Capture's rules, and capture a wrong one again.
 
-   ```bash
-   export GIT_INDEX_FILE=$(mktemp -u)
-   git read-tree origin/<base>
-   git update-index --add --cacheinfo "100644,$(git hash-object -w before-x.png),assets/pr-<n>/before-x.png"   # once per file
-   tree=$(git write-tree); unset GIT_INDEX_FILE
-   sha=$(git commit-tree "$tree" -p origin/<base> -m "chore: pictures for #<n> (never merge)")
-   git push origin "${sha}:refs/heads/assets/pr-<n>"
-   gh pr create --draft --base <base> --head assets/pr-<n> --title "Assets for #<n>: pictures (never merge)" --body "Hosts the pictures of #<n>. Close it and delete the branch once #<n> is merged or closed."
-   ```
+   To **hand over** a file, keep its marker in the description, and give the person the file with the marker it replaces, to put in before the PR is reviewed. Hand over every file, and end here, when:
+   - "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`;
+   - `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time.
 
-   The braces in `${sha}` matter: zsh reads `$sha:r` as a modifier. The draft PR is what keeps the pictures alive: GitHub keeps its `refs/pull/<m>/head` after the branch is deleted, so the commit stays reachable.
-3. **Embed** each picture by the commit's SHA, never by the branch name, so it survives the cleanup: `<img src="https://github.com/<owner>/<repo>/blob/<sha>/assets/pr-<n>/<file>?raw=true" width="300" alt="<screen>, <state>, <before | after>">`. A changed screen is a `| Before | After |` table, as the template shows. Update the description as "Changing a pull request" says, replacing the markers and changing nothing else, then check that every linked file exists at that SHA (`gh api "repos/<owner>/<repo>/contents/<path>?ref=<sha>"`).
-4. **Clean up** once the PR is merged or closed: `gh pr close <m> --delete-branch` on the assets PR. The SHA links keep working.
+   Otherwise:
+   1. **Place.** Write the description to `<file>` as "Changing a pull request" says. There, put each picture in its marker's place, by its bare file name `<picture>`:
+      - a changed screen: its two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells;
+      - a new screen: `![<screen>, <state>](<picture>)`, a paragraph of its own;
+      - a flow: `![<flow>](<picture>)`, a paragraph of its own.
+   2. **Attach.** In the folder that holds the pictures, run `gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, with one `--attach` per file and `<file>` by its full path. `gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it.
+   3. **Retry.** When an upload failed, do this in place of step 5 of "Changing a pull request": wait a minute, then Place and Attach again the files the description still lacks. When a retry uploads none, as on GitHub Enterprise Server, hand over each file still missing, tried or not, with the line `gh` printed. Its marker goes back in the description; when only one side of a table went up, the other cell stays empty and the marker goes below the table.
+3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own, which can also put back the markers of the files handed over: in the description as it now is, turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else. An mp4, mov or webm is now a bare URL, alone in its paragraph, where it plays: leave it so. Done when the description holds one URL for each hosted file, and no file name.
 
 ## Rewriting a description
 

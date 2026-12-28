@@ -196,7 +196,7 @@ class SkillTest < Minitest::Test
 
   def test_every_link_between_skill_files_leads_to_a_file
     skill_files.select { |path| path.end_with?(".md") }.each do |path|
-      File.read(path).scan(/\]\(([^):]+)\)/).flatten.each do |target|
+      File.read(path).gsub(/!\[[^\]]*\]\([^)]*\)/, "").scan(/\]\(([^):]+)\)/).flatten.each do |target|
         assert File.file?(File.join(File.dirname(path), target)), "#{File.basename(path)} links #{target}"
       end
     end
@@ -632,11 +632,22 @@ class SkillTest < Minitest::Test
     ["creating the folder", "there is nothing to commit"].each { |text| refute_includes start_section, text }
   end
 
+  # The claim takes ownership, so a session in the wrong checkout stops before it.
+  def test_a_checkout_that_is_not_one_of_the_milestones_repos_stops_before_the_claim
+    order = ["1. Pull the project into a temporary `.json` file:", "Then, in this order:",
+             %q{   - Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. When it is none of them, name the milestone's repos to the person in deploy order, name the step the milestone starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.},
+             %q{   - Check the design, as "Check the design" says.},
+             %q{   - Check the owner, as "Check the owner" says.},
+             "   - Pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`.",
+             "\n2. This repo's part is the milestone's steps that name this repo. Decide what the pull request covers:"]
+    positions = order.map { |text| start_section.index(text) || flunk(text) }
+    assert_equal positions.sort, positions
+    ["Which repo", "Check the design", "Check the owner"].each { |name| assert_equal 1, start_section.scan(%("#{name}")).size, name }
+  end
+
   def test_step_two_ends_knowing_this_repos_part_and_its_app
-    [%q{2. Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. That gives this repo's part:},
-     "This step is done when you know this repo's part and, for one app's pull request, its app.",
-     "the app the person named, otherwise the first of this repo's app steps with no pull request",
-     "name the step it starts at, the first step with no pull request", "in its own session in that repo"].each { |text| assert_includes start_section, text }
+    ["This step is done when you know this repo's part and, for one app's pull request, its app.",
+     "the app the person named, otherwise the first of this repo's app steps with no pull request"].each { |text| assert_includes start_section, text }
     assert_operator start_section.index("for one app's pull request, its app"), :<, start_section.index("git switch -c <branch>")
   end
 
@@ -680,16 +691,7 @@ class SkillTest < Minitest::Test
      "its increment `<i>` is milestone `<slug>/<i>`", "as \"Start a milestone\" says"].each { |text| assert_includes track_section, text }
   end
 
-  def test_it_checks_the_design_before_pulling_the_spec
-    assert_includes start_section, %q{Then check the design, as "Check the design" says.}
-    assert_operator start_section.index("cadre project pull"), :<, start_section.index("check the design")
-    assert_operator start_section.index("check the design"), :<, start_section.index("cadre spec pull")
-  end
-
-  def test_it_checks_the_owner_between_the_design_and_the_spec
-    assert_includes start_section, %q{Then check the owner, as "Check the owner" says.}
-    assert_operator start_section.index("check the design"), :<, start_section.index("check the owner")
-    assert_operator start_section.index("check the owner"), :<, start_section.index("cadre spec pull")
+  def test_tracking_an_implementation_leaves_the_owner_alone
     refute_includes track_section, "Check the owner"
   end
 
@@ -858,11 +860,11 @@ class SkillTest < Minitest::Test
 
   # A failed glab mr view prints its error as JSON on stdout: written back, it would replace the description.
   def test_nothing_is_written_after_a_command_that_failed
-    assert_includes changing, "Run each of its commands on its own. When one fails, the read of an edit included, run no other and go on to step 5."
+    assert_includes changing, "Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5."
   end
 
   def test_each_tool_keeps_its_commands_under_step_4
-    assert_in_order ["4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, run no other and go on to step 5.",
+    assert_in_order ["4. Use the tool whose check succeeds. Run each of its commands on its own. When one fails, the read of an edit included, go straight to step 5.",
                      "With `gh`:", "`gh pr create --base", "`gh pr view <pr-url>",
                      "With `glab`, which takes", "`glab mr create --yes", "`glab mr view <pr-url>",
                      "5. Otherwise the person makes the change."], changing
@@ -1546,10 +1548,8 @@ class SkillTest < Minitest::Test
   def test_no_skill_file_pushes_or_commits_everything
     # An agent pushes only what the person confirmed (EP-I3): in "Release a build", the version bump, its branch when the
     # default branch is protected, and the tag; the tag push of an untagged build is the person's own; a pull request's
-    # branch before it is opened, which code-host.md says in words; and a PR's pictures, to an assets branch of their
-    # own, never to the PR's branch: GitHub has no API that attaches an image to a description.
+    # branch before it is opened, which code-host.md says in words. A PR's pictures need no push: `gh` uploads them.
     allowed = {
-      "pr-description/SKILL.md" => ['git push origin "${sha}:refs/heads/assets/pr-<n>"'],
       "cadre/release.md" => ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`",
                              "`git tag <tag> <commit> && git push origin <tag>`"]
     }
@@ -1685,18 +1685,52 @@ class PrDescriptionTest < Minitest::Test
      "A marker is a step while the pictures, the table or the facts are being made or gathered, not a finished description: it is replaced by what it names before the PR is opened for review."].each { |text| assert_includes marked, text }
   end
 
-  def test_pictures_are_captured_hosted_embedded_and_cleaned_up
+  def test_pictures_are_captured_hosted_and_embedded
     pictures = section(skill, "## Pictures")
-    ["1. **Capture**", "2. **Host**", "3. **Embed**", "4. **Clean up**", "The braces in `${sha}` matter: zsh reads `$sha:r` as a modifier.",
-     "never by the branch name"].each { |text| assert_includes pictures, text }
+    assert_equal ["1. **Capture**", "2. **Host**", "3. **Embed**"], pictures.scan(/^\d\. \*\*\w+\*\*/)
+  end
+
+  def test_gh_uploads_the_pictures
+    pictures = section(skill, "## Pictures")
+    ["2. **Host** them with `gh pr edit --attach`, which uploads each file to GitHub. An upload cannot be undone, so first check each file against its marker and Capture's rules, and capture a wrong one again.",
+     %q{1. **Place.** Write the description to `<file>` as "Changing a pull request" says. There, put each picture in its marker's place, by its bare file name `<picture>`:},
+     "- a changed screen: its two markers become the template's `| Before | After |` table, with `![<screen>, <state>, <before | after>](<picture>)` in its cells;",
+     "- a new screen: `![<screen>, <state>](<picture>)`, a paragraph of its own;",
+     "- a flow: `![<flow>](<picture>)`, a paragraph of its own.",
+     "2. **Attach.** In the folder that holds the pictures, run `gh pr edit <pr-url> --body-file <file> --attach before-x.png --attach after-x.png`, with one `--attach` per file and `<file>` by its full path.",
+     "`gh` puts each uploaded file's URL in place of its name, and stops at the first upload that fails, keeping the ones before it."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_a_failed_upload_is_retried_then_handed_over
+    pictures = section(skill, "## Pictures")
+    ["3. **Retry.** When an upload failed, do this in place of step 5 of \"Changing a pull request\": wait a minute, then Place and Attach again the files the description still lacks.",
+     "When a retry uploads none, as on GitHub Enterprise Server, hand over each file still missing, tried or not, with the line `gh` printed. Its marker goes back in the description; when only one side of a table went up, the other cell stays empty and the marker goes below the table."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_an_uploaded_picture_gets_its_width_in_an_edit_of_its_own
+    pictures = section(skill, "## Pictures")
+    ["3. **Embed** each hosted picture, a GIF too, at its width. `gh` fills in only the `![…](<picture>)` form, which holds no width, so this is an edit of its own, which can also put back the markers of the files handed over: in the description as it now is,",
+     %q{turn each `![<alt>](<url>)` you added into `<img src="<url>" width="300" alt="<alt>">`, and change nothing else.},
+     "An mp4, mov or webm is now a bare URL, alone in its paragraph, where it plays: leave it so.",
+     "Done when the description holds one URL for each hosted file, and no file name."].each { |text| assert_includes pictures, text }
+  end
+
+  def test_the_assets_branch_is_gone
+    refute_match(%r{assets/pr-|assets branch|raw=true|has no API|GIT_INDEX_FILE}, skill)
+  end
+
+  def test_the_template_shows_each_picture_at_its_width
+    template = skill[/^## Template\n(.*?)^## Not essential\n/m, 1]
+    ['| <img src="<url>" width="300" alt="<screen>, <state>, before"> | <img src="<url>" width="300" alt="<screen>, <state>, after"> |',
+     %(**<flow>.** <what it shows>\n\n<img src="<url>" width="300" alt="<flow>">\n)].each { |text| assert_includes template, text }
   end
 
   def test_the_person_puts_the_pictures_in_where_gh_cannot
     pictures = section(skill, "## Pictures")
     ["Whoever writes the description makes the pictures, and puts them in it or hands them to the person, as step 2 says. Nobody else will.",
-     %q{2. **Host** them. When "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`, the person hosts them: keep each marker in the description, give the person each file with the marker it replaces, to put in before the PR is reviewed, and end here.},
-     "When `gh` makes the change, use an assets branch, pinned by a draft PR.",
-     %q{Update the description as "Changing a pull request" says, replacing the markers and changing nothing else,}].each { |text| assert_includes pictures, text }
+     "To **hand over** a file, keep its marker in the description, and give the person the file with the marker it replaces, to put in before the PR is reviewed. Hand over every file, and end here, when:",
+     %q{- "Changing a pull request" in [code-host.md](../cadre/code-host.md) gives the change to the person or to a tool other than `gh`;},
+     "- `gh pr edit --help` lists no `--attach`: tell the person that `gh` 2.99.0 or later lets you do it next time."].each { |text| assert_includes pictures, text }
     assert_includes part(5), %q{They are real pictures, embedded in the description, made and put in as "Pictures" says; a marker holds a picture's place until then.}
     assert_includes section(skill, "## Marked spots"), %q{or for one the person puts in, as "Pictures" says.}
     assert_includes skill[/^## Template\n(.*?)^## Not essential\n/m, 1], "<A picture or video the person puts in: its marker, in its place.>"

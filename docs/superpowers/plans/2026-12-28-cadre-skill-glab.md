@@ -33,7 +33,7 @@ So one form fits every case: the repo by its full address, and `mr create` run o
 
 - `plugin_test.rb` pins the wording: each assertion changes first and is seen failing.
 - `glab` is named only in `code-host.md`; `fj` nowhere; `gh`'s places stay as they are, its commands word for word.
-- Two open branches change this plugin: `milestone-repo-check-first` (0.50.1, `milestone.md`) and `gh-attach-pictures` (0.51.0, "Pictures"). This one takes 0.52.0 and changes one sentence of "Pictures".
+- #83 (0.50.1, `milestone.md`) and #82 (0.51.0, "Pictures") merged first. This one takes 0.52.0 and changes one case of "Pictures".
 - The checks of `AGENTS.md`, each before a commit.
 
 ## Task 1: the text
@@ -66,6 +66,8 @@ One Sonnet agent each, as in `2026-12-27-ready-for-customers-22-plugin.md`, Task
 
 - The first `Cadre:` line run tried `cadre pr link`, which the stand-in `cadre` lacked, and stopped: run again, asked for the line. Two openings could not read their merge request back, a fault of the stand-in GitLab, repaired for the later ones.
 - Two wordings came out of the agents' notes, and the review sharpened the second: "each of its commands", and "When both fail and `<host>` was taken from an ssh origin's address". On the final text, three runs: the tick on gitlab.com, the tick on Forgejo and the opening from an alias, each with a signed-out `gh` present. The other rows ran on the wording before.
+- After #82 and #83 were merged in, two more on the merged text: on GitLab, both pictures went to the person with their markers; on GitHub, an upload that failed once was tried again a minute later, as "Retry" says, and both went in.
+- Step 4 then said "go straight to step 5" where it had forbidden another command, as `writing-for-agents` asks. The failed read and that GitHub retry were run again on it, with the same results.
 - In the token run, the agent's own `git remote -v`, run before it read the skill, printed the token in its session. The skill can't reach that; it was so before.
 
 **Not tried on a real GitLab:** a fork, a subgroup, a self-hosted one, a merged request's edit, and `mr create` with the full address in `--repo`. The stand-in shows what `glab` sends, not what GitLab answers. A refusal leaves the change to the person.
@@ -80,5 +82,5 @@ One Sonnet agent each, as in `2026-12-27-ready-for-customers-22-plugin.md`, Task
 
 - A repo signed in with `--api-host` on another port, under its name without the port, fails the check and goes to the person.
 - Opening on a GitLab with its own web port from an ssh origin goes to the person: the origin doesn't hold the web port. Edits there go through `glab`, by the pull request's address.
-- Whichever of this branch and `gh-attach-pictures` (cadreapp/cadre_marketplace#82) merges second rewrites the "Pictures" sentence: its case "leaves the change to the person" becomes "gives the change to the person or to a tool other than `gh`", in the text and in its test.
+- cadreapp/cadre_marketplace#82 merged first: in its "Pictures", the case "leaves the change to the person" becomes "gives the change to the person or to a tool other than `gh`", in the text and in its test. Without it, a session using `glab` would go on to `gh pr edit --attach`.
 - No `Cadre:` line: `ready-for-customers/22` counts this repo's step as deployed with #81, and a new open pull request on it would open the step again while the `cadre` one waits. David can add it.
