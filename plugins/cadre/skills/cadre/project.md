@@ -4,7 +4,7 @@
 
 Cadre's New project prompt starts here, and its `Cadre organization: <slug>.` line sets the session's organization, as "Before you start" in [SKILL.md](SKILL.md) says.
 
-1. Get the feature's spec, one with an `## End goal` and an `## Increments` section: the spec the person names, or a likely one in `docs/superpowers/specs/` once you ask and the person confirms it is this feature. When there is none, or the spec the person names lacks either section, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one. This step is done when you hold that spec.
+1. Get the feature's spec, one with an `## End goal` and an `## Increments` section: the spec the person names, or a likely one in `docs/superpowers/specs/` once you ask and the person confirms it is this feature. When there is none, or the spec the person names lacks either section or has an increment whose **Code files** line is missing or has a pull request above 15, load the `cadre:brainstorming` skill and brainstorm the feature with the person as it says, from that spec when there is one. This step is done when you hold that spec.
 2. Build the project from the spec:
    - `name`: the spec's title without ` — design`.
    - `slug`: the name in kebab case, lowercase letters and digits only.
@@ -20,7 +20,7 @@ Cadre's New project prompt starts here, and its `Cadre organization: <slug>.` li
    When a spec the person named lacks the line, add it and leave the commit to them.
 4. Draw the project's canvas as [canvas.md](canvas.md) says, and keep the canvas link and each milestone's design link, built as "Link a milestone to its design" says. When no milestone has a screen, the project has no canvas: go to step 5.
 5. Write one spec per milestone, as "Write a milestone's spec" says.
-6. Play the project's home repo and every milestone back one last time, as they will be registered: a milestone's title, its repos in deploy order, its consumers, what it delivers and its design link, then the files each app's styles were read from. When this run created the canvas, ask the person to confirm the canvas is shared with the team: you can't change its sharing, and every link must open for the team. Register nothing until the person approves them and, for a new canvas, confirms it is shared. Fix what they correct first. When a correction changes the feature spec, update the spec. When the brainstorm wrote it, commit only the spec file, with the `git` commands "The handoff" in [the brainstorming skill](../brainstorming/SKILL.md) gives; when the person named it, leave the commit to them.
+6. Play the project's home repo and every milestone back one last time, as they will be registered: a milestone's title, its repos in deploy order, its consumers, its code-file count per pull request, what it delivers and its design link, then the files each app's styles were read from. When this run created the canvas, ask the person to confirm the canvas is shared with the team: you can't change its sharing, and every link must open for the team. Register nothing until the person approves them and, for a new canvas, confirms it is shared. Fix what they correct first. When a correction changes the feature spec, update the spec. When the brainstorm wrote it, commit only the spec file, with the `git` commands "The handoff" in [the brainstorming skill](../brainstorming/SKILL.md) gives; when the person named it, leave the commit to them.
 7. Add them to the project: `canvas_url` is the canvas link and, per milestone, `spec` is its markdown and `design_url` its design link.
 8. Write the JSON to a temporary file and run `cadre project create <file> --json`. On a `422`, fix it as "When `cadre` refuses" says.
 9. Report the `url` field of the JSON body the command printed. When the session had no Artifact tool, say the project has no design yet.
@@ -100,7 +100,7 @@ When the person asks to change a project in Cadre, for example to rename it, reo
    - reorder milestones by moving their entries;
    - rename them, and change their design links, repos and deploy order;
    - name their apps, as "A milestone's `repos`" says;
-   - add one as an entry with no `number`, no `spec` and no `design_url`: Cadre numbers it, and its spec and designs come after the update (step 5).
+   - add one, sized first as steps 1 to 3 of "Drafting the milestones" in [the brainstorming skill](../brainstorming/SKILL.md) say, as an entry with no `number`, no `spec` and no `design_url`: Cadre numbers it, and its spec and designs come after the update (step 5).
 
    Keep every `number`, the `slug`, the `version` and the canvas link exactly as pulled. When the person asks to change the canvas link, tell them it clears its design approvals in Cadre: any change to its text does. A milestone that has a `number` takes its spec through "Update a milestone's spec" only: leave `spec` out of its entry.
 3. Leaving a milestone out archives it, and its number is retired for good: say so, and leave one out only once the person agrees.
