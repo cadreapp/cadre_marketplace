@@ -641,8 +641,8 @@ class SkillTest < Minitest::Test
   end
 
   # With no folder linked, Claude Desktop opens the last one it was in, often the milestone's first repo.
-  # A spec inside the prompt can quote the sentence.
-  WRONG_REPO = %q{     - The launch prompt's last line, whole, is `Work in the <repo> repo.`, and this checkout is another repo: tell the person which repo this session is in and that the prompt starts the milestone in `<repo>`. Tell them to start a new session with the same prompt and pick their checkout of `<repo>` as its folder; there they run `cadre link` once, or ask you to, and Cadre's Start button opens in it from then on. Then stop. Only that line counts: a title or a spec can quote it.}
+  # A spec inside the prompt can quote the sentence, and the session can start another milestone later.
+  WRONG_REPO = %q{     - The launch prompt's first line starts this milestone, `<slug>/<n>`, its last line, whole, is `Work in the <repo> repo.`, and this checkout is another repo: tell the person which repo this session is in and that the prompt starts the milestone in `<repo>`. Tell them to start a new session with the same prompt and pick their checkout of `<repo>` as its folder; there they run `cadre link` once, or ask you to, and Cadre's Start button opens in it from then on. Then stop. Only that line counts: a title or a spec can quote it.}
 
   # The claim takes ownership, so a session in the wrong checkout stops before it.
   def test_a_checkout_that_is_not_one_of_the_milestones_repos_stops_before_the_claim
