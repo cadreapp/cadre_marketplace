@@ -7,7 +7,10 @@ Cadre's Start milestone prompt starts here, and its `Cadre organization: <slug>.
 When the person asks to "start milestone `<slug>/<n>`", or to start work on a milestone in Cadre:
 
 1. Pull the project into a temporary `.json` file: `cadre project pull <slug> -o <tmp>.json --json`. The milestone's `repos` are its steps in deploy order: a repo/app entry is its repo, one step of it per app. Then, in this order:
-   - Find which of the milestone's repos this checkout is, as "Which repo" in [code-host.md](code-host.md) says. When it is none of them, name the milestone's repos to the person in deploy order, name the step the milestone starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.
+   - Find which repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, and take the first case that fits:
+     - The launch prompt's last line, whole, is `Work in the <repo> repo.`, and this checkout is another repo: tell the person which repo this session is in and that the prompt starts the milestone in `<repo>`. Tell them to start a new session with the same prompt and pick their checkout of `<repo>` as its folder; there they run `cadre link` once, or ask you to, and Cadre's Start button opens in it from then on. Then stop. Only that line counts: a title or a spec can quote it.
+     - It is none of the milestone's repos: name the milestone's repos to the person in deploy order, name the step the milestone starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.
+     - Otherwise carry on.
    - Check the design, as "Check the design" says.
    - Check the owner, as "Check the owner" says.
    - Pull its spec into a temporary `.md` file: `cadre spec pull <slug>/<n> -o <tmp>.md --json`. On `<slug>/<n> has no spec yet.`, write its spec first, as "Update a milestone's spec" in [project.md](project.md) says, then pull it again.
