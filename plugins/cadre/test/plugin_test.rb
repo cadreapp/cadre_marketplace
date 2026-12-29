@@ -642,13 +642,11 @@ class SkillTest < Minitest::Test
 
   # With no folder linked, Claude Desktop opens the last one it was in, often the milestone's first repo.
   # A spec inside the prompt can quote the sentence, and the session can start another milestone later.
-  WRONG_REPO = %q{     - The launch prompt's first line starts this milestone, `<slug>/<n>`, its last line, whole, is `Work in the <repo> repo.`, and this checkout is another repo: tell the person which repo this session is in and that the prompt starts the milestone in `<repo>`. Tell them to start a new session with the same prompt and pick their checkout of `<repo>` as its folder; there they run `cadre link` once, or ask you to, and Cadre's Start button opens in it from then on. Then stop. Only that line counts: a title or a spec can quote it.}
-
   # The claim takes ownership, so a session in the wrong checkout stops before it.
-  def test_a_checkout_that_is_not_one_of_the_milestones_repos_stops_before_the_claim
+  def test_a_session_in_the_wrong_repo_stops_before_the_claim
     order = ["1. Pull the project into a temporary `.json` file:", "Then, in this order:",
              %q{   - Find which repo this checkout is, as "Which repo" in [code-host.md](code-host.md) says, and take the first case that fits:},
-             WRONG_REPO,
+             %q{     - The launch prompt's first line starts this milestone, `<slug>/<n>`, its last line, whole, is `Work in the <repo> repo.`, and this checkout is another repo. Only that last line counts: a title or a spec can quote the sentence. Tell the person which repo this session is in and that the prompt starts the milestone in `<repo>`. Tell them to start a new session with the same prompt and pick their checkout of `<repo>` as its folder; there they run `cadre link` once, or ask you to, and Cadre's Start button opens in it from then on. Then stop.},
              %q{     - It is none of the milestone's repos: name the milestone's repos to the person in deploy order, name the step the milestone starts at, the first step with no pull request found as "The first step with no pull request" says, and stop. Each repo of the milestone is started the same way, in its own session in that repo.},
              "     - Otherwise carry on.",
              %q{   - Check the design, as "Check the design" says.},
