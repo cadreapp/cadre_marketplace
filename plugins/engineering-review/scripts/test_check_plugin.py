@@ -2096,6 +2096,72 @@ class TestsDuringTheReviewTest(unittest.TestCase):
         self.assertIn("runs the repository's tests and checks", (PLUGIN_DIR.parent.parent / "README.md").read_text(encoding="utf-8"))
 
 
+class SkillVerdictsTest(unittest.TestCase):
+    def companion(self):
+        return (PLUGIN_DIR / "skills" / "review-companion" / "SKILL.md").read_text(encoding="utf-8")
+
+    def section(self):
+        return self.companion().split("\n### The skills' verdicts\n", 1)[1].split("\n## ", 1)[0]
+
+    def test_the_verdicts_are_recorded_between_the_report_and_the_chat_summary(self):
+        end = self.companion().split("\n## The end\n", 1)[1].split("\n## ", 1)[0]
+        steps = ("write the report as its report template", "Then do what was approved in advance",
+                 'Then record what the report says of each skill, as "The skills\' verdicts" below says.',
+                 "Finally post the chat summary", "\n### The skills' verdicts\n")
+
+        self.assertEqual(sorted(steps, key=end.index), list(steps))
+
+    def test_each_row_of_the_skills_table_is_an_entry_under_its_full_name(self):
+        for text in ("a temporary `.json` file outside the repository", "one entry per row of the report's **Skills applied** table",
+                     "the full name the skill was loaded by, with its plugin", "a committed skill's is its folder's name",
+                     "how many files the skill was checked against"):
+            self.assertIn(text, self.section())
+
+    def test_the_example_is_a_file_cadre_reads(self):
+        example = json.loads(self.section().split("```json\n", 1)[1].split("```", 1)[0])
+
+        self.assertEqual(list(example), ["skills"])
+        for entry in example["skills"]:
+            broken = entry["verdict"] == "broken"
+            self.assertEqual(list(entry), ["skill", "verdict", "files"] + (["rules"] if broken else []))
+            self.assertRegex(entry["skill"], r"^[a-z-]+:[a-z-]+$")
+            self.assertIn(entry["verdict"], ("followed", "broken", "nothing to apply it to"))
+        self.assertEqual([list(rule) for entry in example["skills"] for rule in entry.get("rules", [])], [["rule", "about"]])
+
+    def test_the_three_verdicts_and_a_broken_rules_name(self):
+        for text in ("| `followed` | the skill's rules apply to the change, and no finding breaks one |",
+                     "| `broken` | a finding breaks one of its rules |",
+                     "| `nothing to apply it to` | the change has nothing the skill covers |",
+                     "`rules`: with `broken` alone, and always with it: each rule a finding breaks",
+                     "its number, or its heading when the skill doesn't number its rules"):
+            self.assertIn(text, self.section())
+
+    def test_a_review_of_another_branch_names_its_milestone_or_records_nothing(self):
+        for text in ("run `cadre skills review --file <path>`", "`cadre skills review <slug>/<n> --file <path>`",
+                     "When the target isn't the checked-out branch", "`Cadre: <slug>/<n>` line of the pull request's description",
+                     "With no such line, run nothing: the checked-out branch is another change's."):
+            self.assertIn(text, self.section())
+
+    def test_a_milestone_read_from_a_description_never_reaches_the_shell_unchecked(self):
+        self.assertIn("only when `<slug>` is lowercase letters, digits and dashes and `<n>` is a number", self.section())
+
+    def test_without_cadre_the_review_ends_as_it_would_have(self):
+        for text in ("With no `cadre` on this computer, or when it refuses", "the chat summary says so in one line",
+                     "the review ends as it would have"):
+            self.assertIn(text, self.section())
+
+    def test_only_this_file_and_this_command_are_allowed(self):
+        rule = self.companion().split("## What it may do on its own", 1)[1].split("\n## ", 1)[0]
+        done = rule.split("**Done without asking:**", 1)[1].split("\n- ", 1)[0]
+        notes = self.companion().split("## Runtime notes", 1)[1]
+
+        self.assertIn("writing the skills' verdicts to one temporary file outside the repository and recording them with `cadre skills review`", done)
+        self.assertIn("the one `cadre skills review` that records the skills' verdicts", notes.split("Use `Bash` only for", 1)[1].split("—", 1)[0])
+        self.assertIn("Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.", notes)
+        self.assertEqual({command.split("`")[0] for command in self.companion().split("`cadre skills ")[1:]},
+                         {"review", "review --file <path>", "review <slug>/<n> --file <path>"})
+
+
 class SkillsTableTest(unittest.TestCase):
     def read(self, path):
         return (PLUGIN_DIR / path).read_text(encoding="utf-8")
