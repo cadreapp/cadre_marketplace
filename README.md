@@ -20,6 +20,8 @@ Or commit them to a repo's `.claude/settings.json` so the whole team gets them a
 - **engineering-review** — language-agnostic engineering principles, `break-check`, which proves each branch a change adds or changes has a test, `docs-pages` (the contract for `docs/` pages: diagrams, tables and short captions), and `review-companion`, which reviews a change in any language and writes a report for the human reviewer, who decides. The review loads the skills the repository's `AGENTS.md` Skills table lists, runs the repository's tests and checks, and runs Cloudflare's `security-audit` skill as its security layer. Installing it installs `security-audit` and `cadre`, whose `cadre:pr-description` the review checks PR titles and descriptions against. Start a review with `/engineering-review:review-companion`.
 - **security-audit** — Cloudflare's [security-audit skill](https://github.com/cloudflare/security-audit-skill), pinned to one commit.
 
+On a milestone's branch, cadre records which skills load, and engineering-review records whether a review found each one followed. Both records stay on your computer.
+
 ## Development
 
 To run the checks, follow "Checks" in [AGENTS.md](AGENTS.md). To release a plugin, follow "Release" in [AGENTS.md](AGENTS.md).

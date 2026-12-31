@@ -83,6 +83,12 @@ class ManifestTest < Minitest::Test
     assert_operator bullet.split.size, :<=, 70
   end
 
+  # The hooks write files that nobody asked for by name, so whoever installs the plugins reads it first.
+  def test_readme_says_what_is_recorded_and_where
+    plugins = File.read(File.join(ROOT, "README.md"))[/^## Plugins\n(.*?)(?=^## )/m, 1]
+    assert_includes plugins, "\n\nOn a milestone's branch, cadre records which skills load, and engineering-review records whether a review found each one followed. Both records stay on your computer.\n"
+  end
+
   def agents_md = File.read(File.join(ROOT, "AGENTS.md"))
 
   def test_agents_md_names_the_checks_the_release_and_which_skill_wins

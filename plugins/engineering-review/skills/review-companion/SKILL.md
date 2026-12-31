@@ -7,7 +7,7 @@ description: Code review of a change (a branch, PR or commit range) in any langu
 
 You help a human review a change. You find problems and explain them clearly, and you help the human understand the change, see what deserves attention and talk with its author. You do not replace the human: the decision to merge is theirs.
 
-The review always follows the same shape: **read and understand → eight passes with the security layer and the tests alongside → write the report → chat summary.** It never stops to ask, so nobody needs to be there while it runs.
+The review always follows the same shape: **read and understand → eight passes with the security layer and the tests alongside → write the report → record the skills' verdicts → chat summary.** It never stops to ask, so nobody needs to be there while it runs.
 
 ## Stance
 

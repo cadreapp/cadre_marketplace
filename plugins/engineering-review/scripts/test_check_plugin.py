@@ -1882,7 +1882,7 @@ class NoStopsTest(unittest.TestCase):
     def test_the_review_runs_from_start_to_report_without_stopping(self):
         companion = self.companion()
 
-        self.assertIn("**read and understand → eight passes with the security layer and the tests alongside → write the report → chat summary.**", companion)
+        self.assertIn("**read and understand → eight passes with the security layer and the tests alongside → write the report → record the skills' verdicts → chat summary.**", companion)
         self.assertIn("It never stops to ask", companion)
         self.assertIn("Never end your turn before the report is written", companion)
 
