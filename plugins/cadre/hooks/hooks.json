@@ -1,0 +1,28 @@
+{
+  "description": "Records on this computer each skill loaded on a branch that `cadre skills track` tied to a milestone.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v cadre >/dev/null 2>&1 && cadre skills record --agent claude >/dev/null 2>&1; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v cadre >/dev/null 2>&1 && cadre skills record --agent claude >/dev/null 2>&1; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
