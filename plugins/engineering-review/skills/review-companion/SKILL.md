@@ -187,11 +187,9 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
 
 ### The skills' verdicts
 
-`cadre` keeps, on this computer, whether the change followed each skill the review applied.
-
 1. Find the milestone. Take the first case that fits:
-   - The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record, so that the whole branch's verdicts stand. Go to step 3. A new review of the whole branch isn't one: it records.
-   - The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line, where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits, with or without an app after `<n>`, which the command leaves out: the command is `cadre skills review <slug>/<n> --file <path>`.
+   - The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record, so that the whole branch's verdicts stand. Go to step 3. A new review of the whole branch records.
+   - The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line, where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits: the command is `cadre skills review <slug>/<n> --file <path>`, without the app the line may end with.
    - The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.
    - Otherwise, nothing to record: the checked-out branch is another change's. Go to step 3.
 2. Write a temporary `.json` file outside the repository, with one entry per row of the report's **Skills applied** table, then run the command from the repository:
@@ -213,11 +211,11 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
      | `broken` | a finding that counts breaks one of its rules |
      | `nothing to apply it to` | the change has nothing the skill covers |
 
-   - `files`: how many files the row's **Applied to** names, 0 when it names none.
-   - `rules`: with `broken` alone, and always with it: each rule that a finding that counts breaks. `rule` is its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
+   - `files`: how many files the row's **Applied to** covers.
+   - `rules`: for `broken` only, and required there: each of this skill's rules that a finding that counts breaks. `rule` is its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
 
-   This step is done when it prints `Recorded the review of …`. When it refuses an entry of the file, correct that entry and run it once more. When it couldn't ask Cadre about the milestone, as offline or signed out, and the target is the checked-out branch, run `cadre skills review --file <path>` once in its place.
-3. When nothing was recorded (no milestone, no `cadre` on this computer, a call that wasn't allowed, or a refusal that stays), the chat summary says why, where `review-report` places it, and the review ends as it would have.
+   This step is done when it prints `Recorded the review of …`. When it refuses the file, correct it and run it once more. When it got no answer from Cadre about the milestone, as offline, signed out or with several logins, and step 1's third case fits too, run that case's command once.
+3. When nothing was recorded, whatever the cause, the chat summary says why, where `review-report` places it.
 
 ## Memory
 
@@ -248,6 +246,6 @@ When `.reviews/` holds an earlier report for the same branch or PR, read it befo
   - The whole review runs in one turn. Never end your turn before the report is written, except to wait for the security layer: its result arrives as a notification and you go on.
   - Load these skills with `Skill`: `engineering-review:engineering-principles`, `engineering-review:review-passes`, `engineering-review:review-report`, `engineering-review:break-check` and `cadre:pr-description`. Every available skill is listed in your context with its description; load each stack skill with `Skill` by its full name — a skill from another plugin is always named `<plugin>:<skill>`, for example `elixir-phoenix-conventions:elixir-phoenix-conventions` or `flutter-conventions-guide:flutter-conventions-guide`.
   - The question about the PR comment is plain text in the final message, so it also works with nobody there.
-  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance, the post approved at the end and `cadre skills review`, which records the skills' verdicts — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.
+  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance, the post approved at the end and `cadre skills review` — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.
   - Start the security layer with the `Agent` tool and the subagent type `engineering-review:security-layer`, and the tests with the subagent type `engineering-review:checks-runner`, adding `isolation: "worktree"` when the target is not checked out with a clean tree. Let both run in the background.
 - **Other runtimes** (for example the Strands harness): list the skills the runtime offers and apply the same stack rule; load them by name with that runtime's tools. If you cannot run git, say so in the report and review what you were given. A runtime with no subagents reports the security layer as `not run: no subagents`, and lists the tests under **Not run:**.

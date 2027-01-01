@@ -2114,14 +2114,14 @@ class SkillVerdictsTest(unittest.TestCase):
     def test_each_row_of_the_skills_table_is_an_entry_under_its_full_name(self):
         for text in ("a temporary `.json` file outside the repository", "one entry per row of the report's **Skills applied** table",
                      "the full name the skill was loaded by, with its plugin", "a committed skill's is its folder's name",
-                     "how many files the row's **Applied to** names, 0 when it names none"):
+                     "how many files the row's **Applied to** covers"):
             self.assertIn(text, self.section())
 
     def test_a_skill_with_nothing_to_check_keeps_its_row(self):
         passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
         report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
 
-        self.assertIn("A loaded skill that covers nothing in the change keeps its row, with \"none\" under Applied to.", passes)
+        self.assertIn("A stack skill that covers nothing in the change keeps its row, with \"none\" under Applied to.", passes)
         self.assertNotIn("say so rather than listing it", passes)
         self.assertIn('<the files checked against it, or "none">', report)
 
@@ -2140,7 +2140,7 @@ class SkillVerdictsTest(unittest.TestCase):
         for text in ("| `followed` | the skill's rules apply to the change, and no finding that counts breaks one |",
                      "| `broken` | a finding that counts breaks one of its rules |",
                      "| `nothing to apply it to` | the change has nothing the skill covers |",
-                     "`rules`: with `broken` alone, and always with it: each rule that a finding that counts breaks",
+                     "`rules`: for `broken` only, and required there: each of this skill's rules that a finding that counts breaks",
                      "its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules"):
             self.assertIn(text, self.section())
 
@@ -2160,32 +2160,30 @@ class SkillVerdictsTest(unittest.TestCase):
                  "\n2. Write a temporary `.json` file", "then run the command from the repository:")
 
         self.assertEqual(sorted(cases, key=self.section().index), list(cases))
-        self.assertIn("with or without an app after `<n>`, which the command leaves out", self.section())
+        self.assertIn("without the app the line may end with", self.section())
 
     def test_a_new_review_of_the_whole_branch_replaces_its_verdicts(self):
-        self.assertIn("A new review of the whole branch isn't one: it records.", self.section())
+        self.assertIn("A new review of the whole branch records.", self.section())
 
     def test_a_tracked_branch_is_recorded_when_cadre_cannot_be_asked(self):
-        self.assertIn("When it couldn't ask Cadre about the milestone, as offline or signed out, and the target is the checked-out branch, run `cadre skills review --file <path>` once in its place.", self.section())
+        self.assertIn("When it got no answer from Cadre about the milestone, as offline, signed out or with several logins, and step 1's third case fits too, run that case's command once.", self.section())
 
     def test_a_milestone_read_from_a_description_never_reaches_the_shell_unchecked(self):
         self.assertIn("where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits", self.section())
 
-    def test_a_refused_entry_is_corrected_once(self):
+    def test_a_refused_file_is_corrected_once(self):
         for text in ("This step is done when it prints `Recorded the review of …`.",
-                     "When it refuses an entry of the file, correct that entry and run it once more."):
+                     "When it refuses the file, correct it and run it once more."):
             self.assertIn(text, self.section())
 
-    def test_without_a_record_the_summary_says_why_and_the_review_ends_as_it_would_have(self):
+    def test_without_a_record_the_summary_says_why(self):
         report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
         summary = report.split("\n## Chat summary\n", 1)[1].split("\n## ", 1)[0]
         items = ("8. the report path", "9. when the skills' verdicts were not recorded, why, in one line;",
                  '10. "The decision to merge is yours."', "11. when the change has a GitHub PR")
 
         self.assertEqual(sorted(items, key=summary.index), list(items))
-        for text in ("no milestone, no `cadre` on this computer, a call that wasn't allowed, or a refusal that stays",
-                     "the chat summary says why, where `review-report` places it, and the review ends as it would have"):
-            self.assertIn(text, self.section())
+        self.assertIn("3. When nothing was recorded, whatever the cause, the chat summary says why, where `review-report` places it.", self.section())
 
     def test_only_this_file_and_this_command_are_allowed(self):
         rule = self.companion().split("## What it may do on its own", 1)[1].split("\n## ", 1)[0]
@@ -2193,7 +2191,7 @@ class SkillVerdictsTest(unittest.TestCase):
         notes = self.companion().split("## Runtime notes", 1)[1]
 
         self.assertIn("writing the skills' verdicts to one temporary file outside the repository and recording them with `cadre skills review`", done)
-        self.assertIn("`cadre skills review`, which records the skills' verdicts", notes.split("Use `Bash` only for", 1)[1].split("—", 1)[0])
+        self.assertIn("the post approved at the end and `cadre skills review`", notes.split("Use `Bash` only for", 1)[1].split("—", 1)[0])
         self.assertIn("Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.", notes)
         self.assertEqual({command.split("`")[0] for command in self.companion().split("`cadre skills ")[1:]},
                          {"review", "review --file <path>", "review <slug>/<n> --file <path>"})
