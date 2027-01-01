@@ -976,6 +976,8 @@ class SkillContentTest(unittest.TestCase):
         cadre_line = next(line for line in passes.splitlines() if line.startswith("- **Cadre line (EP-F5).**"))
         self.assertIn("and no line of the description is a Cadre line in a form `cadre:pr-description` gives", cadre_line)
         self.assertNotIn("reads exactly", cadre_line)
+        self.assertIn("On a PR from a fork, for which `gh pr view <n> --json isCrossRepository` says true, Cadre ignores the line: the finding also gives the command that links it, "
+                      "`cadre pr link <pr-url> <slug>/<n>`, with `--app <app>` for one app.", cadre_line)
         self.assertIn("or `Cadre: <slug>/<n> <app>` for a pull request for one app", parts)
         self.assertIn("| Cadre line | <present · missing · not needed> | <…> |", report)
 
