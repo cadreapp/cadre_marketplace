@@ -190,7 +190,7 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
 `cadre` keeps, on this computer, whether the change followed each skill the review applied.
 
 1. Find the milestone. Take the first case that fits:
-   - The review covers only a part of the branch, as a commit range or a later round does: nothing to record, so that the whole branch's verdicts stand. Go to step 3.
+   - The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record, so that the whole branch's verdicts stand. Go to step 3. A new review of the whole branch isn't one: it records.
    - The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line, where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits, with or without an app after `<n>`, which the command leaves out: the command is `cadre skills review <slug>/<n> --file <path>`.
    - The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.
    - Otherwise, nothing to record: the checked-out branch is another change's. Go to step 3.
@@ -216,7 +216,7 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
    - `files`: how many files the row's **Applied to** names, 0 when it names none.
    - `rules`: with `broken` alone, and always with it: each rule that a finding that counts breaks. `rule` is its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
 
-   This step is done when it prints `Recorded the review of …`. When it refuses an entry of the file, correct that entry and run it once more.
+   This step is done when it prints `Recorded the review of …`. When it refuses an entry of the file, correct that entry and run it once more. When it couldn't ask Cadre about the milestone, as offline or signed out, and the target is the checked-out branch, run `cadre skills review --file <path>` once in its place.
 3. When nothing was recorded (no milestone, no `cadre` on this computer, a call that wasn't allowed, or a refusal that stays), the chat summary says why, where `review-report` places it, and the review ends as it would have.
 
 ## Memory

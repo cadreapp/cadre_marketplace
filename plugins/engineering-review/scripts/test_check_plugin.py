@@ -2121,7 +2121,7 @@ class SkillVerdictsTest(unittest.TestCase):
         passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
         report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
 
-        self.assertIn("A skill that covers nothing in the change keeps its row, with \"none\" under Applied to.", passes)
+        self.assertIn("A loaded skill that covers nothing in the change keeps its row, with \"none\" under Applied to.", passes)
         self.assertNotIn("say so rather than listing it", passes)
         self.assertIn('<the files checked against it, or "none">', report)
 
@@ -2152,7 +2152,7 @@ class SkillVerdictsTest(unittest.TestCase):
 
     def test_the_pull_requests_milestone_comes_before_the_branchs(self):
         cases = ("1. Find the milestone. Take the first case that fits:",
-                 "The review covers only a part of the branch, as a commit range or a later round does: nothing to record",
+                 "The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record",
                  "The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line",
                  "the command is `cadre skills review <slug>/<n> --file <path>`",
                  "The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.",
@@ -2161,6 +2161,12 @@ class SkillVerdictsTest(unittest.TestCase):
 
         self.assertEqual(sorted(cases, key=self.section().index), list(cases))
         self.assertIn("with or without an app after `<n>`, which the command leaves out", self.section())
+
+    def test_a_new_review_of_the_whole_branch_replaces_its_verdicts(self):
+        self.assertIn("A new review of the whole branch isn't one: it records.", self.section())
+
+    def test_a_tracked_branch_is_recorded_when_cadre_cannot_be_asked(self):
+        self.assertIn("When it couldn't ask Cadre about the milestone, as offline or signed out, and the target is the checked-out branch, run `cadre skills review --file <path>` once in its place.", self.section())
 
     def test_a_milestone_read_from_a_description_never_reaches_the_shell_unchecked(self):
         self.assertIn("where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits", self.section())
