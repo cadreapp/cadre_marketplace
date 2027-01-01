@@ -26,7 +26,7 @@ When the person asks to "start milestone `<slug>/<n>`", or to start work on a mi
 
    In the worktree, when `git branch --show-current` prints another branch, as in a worktree the native tool or the session made, run `git switch -c <branch>`, or `git switch <branch>` when it already exists.
 
-   On `<branch>`, in the worktree, run `cadre skills track <slug>/<n>`: it records on this computer the skills this branch loads. When it fails, whatever it prints, tell the person what it printed and go on: it never stops the work.
+   On `<branch>`, in the worktree, run `cadre skills track <slug>/<n>`, as "Track the skills" says.
 
    This step is done when `git branch --show-current` prints `<branch>` in a worktree under the main checkout and `cadre skills track` has run there. The main checkout stays on its branch: the record, the plan and the pull request start from the worktree.
 4. Copy the spec into this repo's `docs/superpowers/specs/<slug>-<n>.md` as a record and commit only that file: `git add <path>`, then `git commit -m "docs: spec of <slug>/<n>" -- <path>`. When `<path>` already holds this text, as when a milestone is started again, skip the commit. Cadre's copy stays the original: cadre reads only its own.
@@ -36,10 +36,14 @@ When the person asks to "start milestone `<slug>/<n>`", or to start work on a mi
 
 A spec or plan tracked in Cadre says so on the line under its title. When you implement one, for example while executing such a plan:
 
-- Before the first task, in the milestone's worktree, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names: it records on this computer the skills this branch loads. When it fails, whatever it prints, tell the person what it printed and go on: it never stops the work.
+- Before the first task you build in this session, on the milestone's branch, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names, as "Track the skills" says.
 - Before building the first task you build in this session, check the design of `<slug>`, the project the line under its title names, as "Check the design" says. The session running the plan checks, not a subagent handed one task.
 - When its pull request is already open without its `Cadre:` line, add that line, as "Changing a pull request" in [code-host.md](code-host.md) says.
 - A feature spec names only its project, `<slug>`: its increment `<i>` is milestone `<slug>/<i>`. Start it as "Start a milestone" says, so its plan says it is tracked too.
+
+## Track the skills
+
+`cadre skills track <slug>/<n>` ties the branch it runs on to the milestone, so that the skills loaded there are recorded, on this computer. When it fails, whatever it prints, tell the person what it printed and go on.
 
 ## Check the design
 

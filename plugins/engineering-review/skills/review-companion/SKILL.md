@@ -189,7 +189,12 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
 
 `cadre` keeps, on this computer, whether the change followed each skill the review applied.
 
-1. Write a temporary `.json` file outside the repository, with one entry per row of the report's **Skills applied** table:
+1. Find the milestone. Take the first case that fits:
+   - The review covers only a part of the branch, as a commit range or a later round does: nothing to record, so that the whole branch's verdicts stand. Go to step 3.
+   - The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line, where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits, with or without an app after `<n>`, which the command leaves out: the command is `cadre skills review <slug>/<n> --file <path>`.
+   - The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.
+   - Otherwise, nothing to record: the checked-out branch is another change's. Go to step 3.
+2. Write a temporary `.json` file outside the repository, with one entry per row of the report's **Skills applied** table, then run the command from the repository:
 
    ```json
    {"skills": [
@@ -200,18 +205,19 @@ Then do what was approved in advance, as `review-report` says: post as its "The 
    ```
 
    - `skill`: the full name the skill was loaded by, with its plugin, even when the table shortens it; a committed skill's is its folder's name.
-   - `verdict`: one of these three.
+   - `verdict`: one of these three. A finding counts when it is confirmed, isn't a ❓ and isn't marked `existed before this change`.
 
      | Verdict | When |
      |---|---|
-     | `followed` | the skill's rules apply to the change, and no finding breaks one |
-     | `broken` | a finding breaks one of its rules |
+     | `followed` | the skill's rules apply to the change, and no finding that counts breaks one |
+     | `broken` | a finding that counts breaks one of its rules |
      | `nothing to apply it to` | the change has nothing the skill covers |
 
-   - `files`: how many files the skill was checked against.
-   - `rules`: with `broken` alone, and always with it: each rule a finding breaks. `rule` is its number, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
-2. From the repository, run `cadre skills review --file <path>`. When the target isn't the checked-out branch, run `cadre skills review <slug>/<n> --file <path>` in its place, with the milestone of the `Cadre: <slug>/<n>` line of the pull request's description, and only when `<slug>` is lowercase letters, digits and dashes and `<n>` is a number. With no such line, run nothing: the checked-out branch is another change's.
-3. With no `cadre` on this computer, or when it refuses, or when step 2 ran nothing, the chat summary says so in one line, right before "The decision to merge is yours.", and the review ends as it would have.
+   - `files`: how many files the row's **Applied to** names, 0 when it names none.
+   - `rules`: with `broken` alone, and always with it: each rule that a finding that counts breaks. `rule` is its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
+
+   This step is done when it prints `Recorded the review of …`. When it refuses an entry of the file, correct that entry and run it once more.
+3. When nothing was recorded (no milestone, no `cadre` on this computer, a call that wasn't allowed, or a refusal that stays), the chat summary says why, where `review-report` places it, and the review ends as it would have.
 
 ## Memory
 
@@ -242,6 +248,6 @@ When `.reviews/` holds an earlier report for the same branch or PR, read it befo
   - The whole review runs in one turn. Never end your turn before the report is written, except to wait for the security layer: its result arrives as a notification and you go on.
   - Load these skills with `Skill`: `engineering-review:engineering-principles`, `engineering-review:review-passes`, `engineering-review:review-report`, `engineering-review:break-check` and `cadre:pr-description`. Every available skill is listed in your context with its description; load each stack skill with `Skill` by its full name — a skill from another plugin is always named `<plugin>:<skill>`, for example `elixir-phoenix-conventions:elixir-phoenix-conventions` or `flutter-conventions-guide:flutter-conventions-guide`.
   - The question about the PR comment is plain text in the final message, so it also works with nobody there.
-  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance, the post approved at the end and the one `cadre skills review` that records the skills' verdicts — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.
+  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance, the post approved at the end and `cadre skills review`, which records the skills' verdicts — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.
   - Start the security layer with the `Agent` tool and the subagent type `engineering-review:security-layer`, and the tests with the subagent type `engineering-review:checks-runner`, adding `isolation: "worktree"` when the target is not checked out with a clean tree. Let both run in the background.
 - **Other runtimes** (for example the Strands harness): list the skills the runtime offers and apply the same stack rule; load them by name with that runtime's tools. If you cannot run git, say so in the report and review what you were given. A runtime with no subagents reports the security layer as `not run: no subagents`, and lists the tests under **Not run:**.

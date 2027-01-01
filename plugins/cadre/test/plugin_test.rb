@@ -712,14 +712,19 @@ class SkillTest < Minitest::Test
   # The skills a branch loads are recorded only once it is tracked. A failure costs the record, never the work.
   def test_starting_a_milestone_tracks_the_skills_of_its_branch
     assert_in_order ["3. Work on the milestone's branch", "`git switch -c <branch>`",
-                     "On `<branch>`, in the worktree, run `cadre skills track <slug>/<n>`: it records on this computer the skills this branch loads. When it fails, whatever it prints, tell the person what it printed and go on: it never stops the work.",
+                     %q{On `<branch>`, in the worktree, run `cadre skills track <slug>/<n>`, as "Track the skills" says.},
                      "This step is done when `git branch --show-current` prints", "\n4. Copy the spec"], start_section
-    assert_equal 1, start_section.scan("run `cadre skills track").size
   end
 
-  def test_tracking_an_implementation_starts_with_the_skills_of_its_branch
-    first = track_section[/^- .*$/]
-    assert_equal "- Before the first task, in the milestone's worktree, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names: it records on this computer the skills this branch loads. When it fails, whatever it prints, tell the person what it printed and go on: it never stops the work.", first
+  # A plan goes on in new sessions, some in a fresh container whose git config ties no branch to a milestone.
+  def test_each_session_that_implements_starts_with_the_skills_of_its_branch
+    assert_equal %q{- Before the first task you build in this session, on the milestone's branch, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names, as "Track the skills" says.}, track_section[/^- .*$/]
+  end
+
+  def test_what_tracking_does_and_its_failure_are_said_once
+    assert_equal "`cadre skills track <slug>/<n>` ties the branch it runs on to the milestone, so that the skills loaded there are recorded, on this computer. When it fails, whatever it prints, tell the person what it printed and go on.",
+                 section(milestone, "## Track the skills").strip
+    assert_equal 3, milestone.scan("`cadre skills track <slug>/<n>`").size
   end
 
   def test_tracking_an_implementation_leaves_the_owner_alone
