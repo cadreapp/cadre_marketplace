@@ -54,4 +54,4 @@ With no repo to compare with, as when a project's `repos` are written, the name 
    Then give them all it takes, word for word, and stop until they say it is done:
    - to open: the branch, the `<default>` it merges into, the title and the whole description. Ask for the new pull request's address;
    - to edit: the pull request's address and the exact change, the line to add or the item to tick, named as the person or `cadre deploy` named it.
-6. When the change opened a pull request from a fork with a `Cadre:` line, or added that line to one, by you or by the person, link it to the milestone and the app the added line names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.
+6. When the change opened a pull request from a fork with a `Cadre:` line, or added or changed that line on one, by you or by the person, link it to the milestone and the app the line now names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.

@@ -976,7 +976,7 @@ class SkillTest < Minitest::Test
   # Cadre ignores a fork's line: without this step, the pull request stays on no milestone.
   def test_a_pull_request_from_a_fork_is_linked_once_its_line_is_there
     assert_in_order ["4. Use the tool whose check succeeds.", "5. Otherwise the person makes the change.", "and stop until they say it is done:",
-                     %q{6. When the change opened a pull request from a fork with a `Cadre:` line, or added that line to one, by you or by the person, link it to the milestone and the app the added line names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.}], changing
+                     %q{6. When the change opened a pull request from a fork with a `Cadre:` line, or added or changed that line on one, by you or by the person, link it to the milestone and the app the line now names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.}], changing
   end
 
   def test_the_person_hears_why_the_change_is_theirs
