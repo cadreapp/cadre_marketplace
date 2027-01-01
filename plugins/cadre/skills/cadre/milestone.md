@@ -67,7 +67,7 @@ Then take the first case that fits the answer. `<email>` is `milestone_owner`'s 
 
 ## Link a pull request by hand
 
-A pull request opened without the `Cadre:` line, or before Cadre was connected to its code host, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line.
+A pull request from a fork, one opened without the `Cadre:` line, or one opened before Cadre was connected to its code host, is linked by hand with `cadre pr link <pr-url> <slug>/<n> --json`, with `--app <app>` for one app (it takes a connected app's name from `cadre repo show <repo> --json`), or `--none` in place of `<slug>/<n>` to unlink it. Report the `project_url` field of the JSON body. A `Cadre:` line in the description overrides this link, so edit that line; on a pull request from a fork, this link stays.
 
 ## The first step with no pull request
 
