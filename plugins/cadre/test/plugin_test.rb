@@ -51,7 +51,7 @@ class ManifestTest < Minitest::Test
   # No place in the list is pinned: the marketplace lists other plugins too.
   def test_marketplace_lists_cadre_at_the_plugin_version
     assert_equal "./plugins/cadre", entry["source"]
-    assert_equal "0.53.2", manifest["version"]
+    assert_equal "0.54.0", manifest["version"]
     assert_equal manifest["version"], entry["version"]
   end
 
@@ -81,6 +81,12 @@ class ManifestTest < Minitest::Test
     bullet = File.read(File.join(ROOT, "README.md"))[/^- \*\*cadre\*\* — .*?(?=^- \*\*|^#|\z)/m]
     assert_equal "- **cadre** \u2014 runs Cadre from Claude Code: it starts milestones and links their pull requests, connects repos to where they deploy or release, deploys them and writes Skills tables. [`cadre:brainstorming`](plugins/cadre/skills/brainstorming/SKILL.md) brainstorms a feature into a Cadre project; [`cadre:writing-plans`](plugins/cadre/skills/writing-plans/SKILL.md) plans a milestone's pull request; [`cadre:pr-description`](plugins/cadre/skills/pr-description/SKILL.md) sets the standard for PR descriptions. It installs the `cadre` CLI and signs you in; cadre installs `superpowers` from `claude-plugins-official` with it. [The skill](plugins/cadre/skills/cadre/SKILL.md).", bullet.strip
     assert_operator bullet.split.size, :<=, 70
+  end
+
+  # The hooks write files that nobody asked for by name, so whoever installs the plugins reads it first.
+  def test_readme_says_what_is_recorded_and_where
+    plugins = File.read(File.join(ROOT, "README.md"))[/^## Plugins\n(.*?)(?=^## )/m, 1]
+    assert_includes plugins, "\n\nOn a milestone's branch, cadre records which skills load, and engineering-review records whether a review found each one followed. Both records stay on your computer.\n"
   end
 
   def agents_md = File.read(File.join(ROOT, "AGENTS.md"))
@@ -218,8 +224,8 @@ class SkillTest < Minitest::Test
   def install_section = section(skill, "## Install or update the CLI")
 
   def test_it_installs_a_missing_cli_and_upgrades_an_old_one
-    ["When the command is missing, download it.", "below `0.34.1`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, download it."].each { |text| assert_includes install_section, text }
-    ["0.1.0", "below `0.31.0`", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
+    ["When the command is missing, download it.", "below `0.36.0`", "run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, download it."].each { |text| assert_includes install_section, text }
+    ["0.1.0", "below `0.34.1`", "below `0.31.0`", "below `0.23.0`", "below `0.21.0`", "below `0.19.0`", "below `0.18.0`", "below `0.17.0`", "below `0.16.0`", "below `0.15.0`", "below `0.14.0`", "below `0.13.0`", "below `0.12.0`", "below `0.11.0`", "below `0.2.0`", "below `0.3.0`", "below `0.4.0`", "below `0.5.0`", "below `0.6.0`", "below `0.7.0`", "below `0.8.0`"].each { |text| refute_includes everything, text }
   end
 
   # The release is public: the download needs no account anywhere, and a new computer has no ~/.local/bin yet.
@@ -626,7 +632,7 @@ class SkillTest < Minitest::Test
      "a hidden folder of the main checkout", "`.claude/worktrees/<branch>`", "`.worktrees/<branch>`",
      "`git worktree list`", "git worktree add .worktrees/<branch> <branch>",
      "`git switch -c <branch>`, or `git switch <branch>` when it already exists",
-     "This step is done when `git branch --show-current` prints `<branch>` in a worktree under the main checkout.",
+     "This step is done when `git branch --show-current` prints `<branch>` in a worktree under the main checkout and `cadre skills track` has run there.",
      "The main checkout stays on its branch"].each { |text| assert_includes start_section, text }
     assert_equal 1, start_section.scan("git switch -c").size
     assert_operator start_section.index("superpowers:using-git-worktrees"), :<, start_section.index("git add <path>")
@@ -701,6 +707,24 @@ class SkillTest < Minitest::Test
   def test_it_tracks_the_implementation_of_a_spec_or_plan
     ["When its pull request is already open without its `Cadre:` line, add that line,",
      "its increment `<i>` is milestone `<slug>/<i>`", "as \"Start a milestone\" says"].each { |text| assert_includes track_section, text }
+  end
+
+  # The skills a branch loads are recorded only once it is tracked. A failure costs the record, never the work.
+  def test_starting_a_milestone_tracks_the_skills_of_its_branch
+    assert_in_order ["3. Work on the milestone's branch", "`git switch -c <branch>`",
+                     %q{On `<branch>`, in the worktree, run `cadre skills track <slug>/<n>`, as "Track the skills" says.},
+                     "This step is done when `git branch --show-current` prints", "\n4. Copy the spec"], start_section
+  end
+
+  # A plan goes on in new sessions, some in a fresh container whose git config ties no branch to a milestone.
+  def test_each_session_that_implements_starts_with_the_skills_of_its_branch
+    assert_equal %q{- Before the first task you build in this session, on the milestone's branch, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names, as "Track the skills" says.}, track_section[/^- .*$/]
+  end
+
+  def test_what_tracking_does_and_its_failure_are_said_once
+    assert_equal "`cadre skills track <slug>/<n>` ties the branch it runs on to the milestone, so that the skills loaded there are recorded, on this computer. When it fails, whatever it prints, tell the person what it printed and go on.",
+                 section(milestone, "## Track the skills").strip
+    assert_equal 3, milestone.scan("`cadre skills track <slug>/<n>`").size
   end
 
   def test_tracking_an_implementation_leaves_the_owner_alone
@@ -1640,6 +1664,54 @@ class SkillTest < Minitest::Test
     ["`git push origin HEAD:<default>`", "`git push origin HEAD:refs/heads/release-<version>-<build>`"].each do |push|
       assert_equal 1, release.scan(push).size, push
       assert_equal 1, release_build.scan(push).size, push
+    end
+  end
+end
+
+# The hooks run on every skill load of every session, tracked by Cadre or not, whatever the cadre on the machine.
+class HooksTest < Minitest::Test
+  COMMAND = "command -v cadre >/dev/null 2>&1 && cadre skills record --agent claude >/dev/null 2>&1; exit 0"
+  EVENT = JSON.generate("hook_event_name" => "PostToolUse", "tool_name" => "Skill", "tool_input" => { "skill" => "cadre:cadre" })
+
+  def hooks = JSON.parse(File.read(File.join(PLUGIN, "hooks", "hooks.json"))).fetch("hooks")
+
+  def test_there_are_two_hooks_for_a_loaded_skill_and_a_typed_one
+    hook = { "type" => "command", "command" => COMMAND, "timeout" => 5 }
+    assert_equal({ "PostToolUse" => [{ "matcher" => "Skill", "hooks" => [hook] }],
+                   "UserPromptExpansion" => [{ "hooks" => [hook] }] }, hooks)
+  end
+
+  # Runs each hook's command as Claude Code does, with only a fake cadre, or none, ahead of the system's own tools.
+  def assert_silent_success(fake = nil)
+    commands = hooks.values.flatten.flat_map { |group| group["hooks"] }.map { |hook| hook["command"] }
+    refute_empty commands
+    commands.each do |command|
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "cadre"), "#!/bin/sh\n#{fake}\n", perm: 0o755) if fake
+        output, errors, status = Open3.capture3({ "PATH" => "#{dir}:/usr/bin:/bin", "SEEN" => dir }, "/bin/sh", "-c", command, stdin_data: EVENT)
+        assert_equal ["", "", 0], [output, errors, status.exitstatus], command
+        yield dir if block_given?
+      end
+    end
+  end
+
+  def test_without_cadre_a_hook_does_nothing
+    assert_silent_success
+  end
+
+  # An older cadre exits 2 on a command it doesn't know, which Claude Code can take as "block this".
+  def test_a_cadre_that_refuses_blocks_nothing
+    assert_silent_success "echo 'unknown command' >&2\nexit 2"
+  end
+
+  def test_what_cadre_prints_stays_out_of_the_session
+    assert_silent_success "echo out\necho err >&2"
+  end
+
+  def test_cadre_gets_the_hooks_json
+    assert_silent_success(%(echo "$@" > "$SEEN/arguments"\ncat > "$SEEN/stdin")) do |dir|
+      assert_equal "skills record --agent claude\n", File.read(File.join(dir, "arguments"))
+      assert_equal EVENT, File.read(File.join(dir, "stdin"))
     end
   end
 end

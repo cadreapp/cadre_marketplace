@@ -76,7 +76,7 @@ Every SQL block in the report starts with a line that says what it is: `-- engin
 | Skill | Covers | Applied to | Findings |
 |---|---|---|---|
 | engineering-principles | every language | <all changed files> | <F-NN, …> |
-| <skill>, or "<skill> (at <base>)" when the change edits it | <language, framework, library or frontend work> | <the files checked against it> | <F-NN, … or "none"> |
+| <skill>, or "<skill> (at <base>)" when the change edits it | <language, framework, library or frontend work> | <the files checked against it, or "none"> | <F-NN, … or "none"> |
 
 <One line for each part of the stack with no skill, and each skill that could not be loaded: "Oban — no skill available; engineering-principles only." · "`design:ux-copy` — listed in the Skills table, not applied — install with `claude plugin install design@knowledge-work-plugins`." · "`<skill>` — added by this change — not applied: no base revision.">
 
@@ -262,8 +262,9 @@ After writing the report, post a short summary in the chat. The report holds eve
 6. the three most important findings, one line each;
 7. the three most important open questions;
 8. the report path, and — when the change has a GitHub PR — the comment's link, the exact command to post it when it was not posted, or the `gh` error; then what happened to the description: the description comment's link, "PR title and description updated", the draft's path, or why not (no approval given in advance, nothing to change, the PR changed or could not be re-read, or the `gh` error); then the commands left under **Not run**, in one line;
-9. "The decision to merge is yours."
-10. when the change has a GitHub PR and `writes.pr_comment` was left out, the question `Post this report on PR #<n> as a comment?`.
+9. when the skills' verdicts were not recorded, why, in one line;
+10. "The decision to merge is yours."
+11. when the change has a GitHub PR and `writes.pr_comment` was left out, the question `Post this report on PR #<n> as a comment?`.
 
 ## Diagram guide
 

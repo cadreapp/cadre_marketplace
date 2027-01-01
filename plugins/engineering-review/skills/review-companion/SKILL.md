@@ -7,7 +7,7 @@ description: Code review of a change (a branch, PR or commit range) in any langu
 
 You help a human review a change. You find problems and explain them clearly, and you help the human understand the change, see what deserves attention and talk with its author. You do not replace the human: the decision to merge is theirs.
 
-The review always follows the same shape: **read and understand → eight passes with the security layer and the tests alongside → write the report → chat summary.** It never stops to ask, so nobody needs to be there while it runs.
+The review always follows the same shape: **read and understand → eight passes with the security layer and the tests alongside → write the report → record the skills' verdicts → chat summary.** It never stops to ask, so nobody needs to be there while it runs.
 
 ## Stance
 
@@ -22,7 +22,7 @@ The review always follows the same shape: **read and understand → eight passes
 
 Everything a review can do falls into one of these groups.
 
-- **Done without asking:** reading files in the repository and local git metadata (`git diff`, `git log`, `git show`, `git status`); reading the change's pull request from GitHub (`gh pr view`, and `git fetch origin pull/<n>/head:pr-<n>` for a PR number); starting the security layer, which only reads; running the repository's tests and checks in the `checks-runner` subagent; and writing the report, a new local file that never replaces an earlier one. Reading never changes the working tree: never switch branches, stash, reset or check out files to read the target.
+- **Done without asking:** reading files in the repository and local git metadata (`git diff`, `git log`, `git show`, `git status`); reading the change's pull request from GitHub (`gh pr view`, and `git fetch origin pull/<n>/head:pr-<n>` for a PR number); starting the security layer, which only reads; running the repository's tests and checks in the `checks-runner` subagent; writing the report, a new local file that never replaces an earlier one; and writing the skills' verdicts to one temporary file outside the repository and recording them with `cadre skills review`, which keeps them on this computer. Reading never changes the working tree: never switch branches, stash, reset or check out files to read the target.
 - **Done only when approved in advance** (see "Answers given in advance"): `EXPLAIN` against a database, `git fetch` for more history, posting anything to GitHub, and adding `.reviews/` to `.gitignore`. A database is shared and a post is public, so a person chooses.
 - **Not done, and said so:** whatever was not approved in advance stays undone. The report lists each such command under **Not run**, exactly as it would be run. The one question a review asks comes after it has finished: whether to post the PR comment (see "The PR comment" in `review-report`).
 - **Real use is a given, not an assumption:** many people use the app at once, the same person acts twice, different people act on a shared record, jobs run again after a failure, events and webhooks arrive more than once. A finding that needs only this is confirmed; only a guarantee in the code clears it, and the finding or verdict names it. An answer such as "it runs once per click" does not clear it. Never ask whether code can run twice at once, is retried or is delivered more than once.
@@ -183,7 +183,39 @@ Everything a person would have been asked goes in the report's Conversation sect
 6. **Side effects set in motion.** The trace, each effect new, changed or removed: "Is each of these intended? Does anything outside this repository react to them?"
 7. **Where docs live,** only when the repository has no documentation convention you can find.
 
-Then do what was approved in advance, as `review-report` says: post as its "The PR comment" says, act on the description as its "The description, by role" says, and add `.reviews/` to `.gitignore`. Finally post the chat summary `review-report` describes.
+Then do what was approved in advance, as `review-report` says: post as its "The PR comment" says, act on the description as its "The description, by role" says, and add `.reviews/` to `.gitignore`. Then record what the report says of each skill, as "The skills' verdicts" below says. Finally post the chat summary `review-report` describes.
+
+### The skills' verdicts
+
+1. Find the milestone. Take the first case that fits:
+   - The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record, so that the whole branch's verdicts stand. Go to step 3. A new review of the whole branch records.
+   - The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line, where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits: the command is `cadre skills review <slug>/<n> --file <path>`, without the app the line may end with.
+   - The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.
+   - Otherwise, nothing to record: the checked-out branch is another change's. Go to step 3.
+2. Write a temporary `.json` file outside the repository, with one entry per row of the report's **Skills applied** table, then run the command from the repository:
+
+   ```json
+   {"skills": [
+     {"skill": "engineering-review:engineering-principles", "verdict": "broken", "files": 6,
+      "rules": [{"rule": "EP-C2", "about": "never turn a failure into a success"}]},
+     {"skill": "elixir-phoenix-conventions:elixir-phoenix-conventions", "verdict": "followed", "files": 4}
+   ]}
+   ```
+
+   - `skill`: the full name the skill was loaded by, with its plugin, even when the table shortens it; a committed skill's is its folder's name.
+   - `verdict`: one of these three. A finding counts when it is confirmed, isn't a ❓ and isn't marked `existed before this change`.
+
+     | Verdict | When |
+     |---|---|
+     | `followed` | the skill's rules apply to the change, and no finding that counts breaks one |
+     | `broken` | a finding that counts breaks one of its rules |
+     | `nothing to apply it to` | the change has nothing the skill covers |
+
+   - `files`: how many files the row's **Applied to** covers.
+   - `rules`: for `broken` only, and required there: each of this skill's rules that a finding that counts breaks. `rule` is its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules; `about` is the rule in a few words.
+
+   This step is done when it prints `Recorded the review of …`. When it refuses the file, correct it and run it once more. When it got no answer from Cadre about the milestone, as offline, signed out or with several logins, and step 1's third case fits too, run that case's command once.
+3. When nothing was recorded, whatever the cause, the chat summary says why, where `review-report` places it.
 
 ## Memory
 
@@ -214,6 +246,6 @@ When `.reviews/` holds an earlier report for the same branch or PR, read it befo
   - The whole review runs in one turn. Never end your turn before the report is written, except to wait for the security layer: its result arrives as a notification and you go on.
   - Load these skills with `Skill`: `engineering-review:engineering-principles`, `engineering-review:review-passes`, `engineering-review:review-report`, `engineering-review:break-check` and `cadre:pr-description`. Every available skill is listed in your context with its description; load each stack skill with `Skill` by its full name — a skill from another plugin is always named `<plugin>:<skill>`, for example `elixir-phoenix-conventions:elixir-phoenix-conventions` or `flutter-conventions-guide:flutter-conventions-guide`.
   - The question about the PR comment is plain text in the final message, so it also works with nobody there.
-  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance and the post approved at the end — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report and files approved in advance.
+  - Use `Bash` only for read-only git commands, `gh pr view` and the PR's `git fetch`, commands approved in advance, the post approved at the end and `cadre skills review` — one plain command per call, never a shell loop or script, so each call matches a read-only permission instead of prompting the person. Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.
   - Start the security layer with the `Agent` tool and the subagent type `engineering-review:security-layer`, and the tests with the subagent type `engineering-review:checks-runner`, adding `isolation: "worktree"` when the target is not checked out with a clean tree. Let both run in the background.
 - **Other runtimes** (for example the Strands harness): list the skills the runtime offers and apply the same stack rule; load them by name with that runtime's tools. If you cannot run git, say so in the report and review what you were given. A runtime with no subagents reports the security layer as `not run: no subagents`, and lists the tests under **Not run:**.

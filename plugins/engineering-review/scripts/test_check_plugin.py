@@ -1882,7 +1882,7 @@ class NoStopsTest(unittest.TestCase):
     def test_the_review_runs_from_start_to_report_without_stopping(self):
         companion = self.companion()
 
-        self.assertIn("**read and understand → eight passes with the security layer and the tests alongside → write the report → chat summary.**", companion)
+        self.assertIn("**read and understand → eight passes with the security layer and the tests alongside → write the report → record the skills' verdicts → chat summary.**", companion)
         self.assertIn("It never stops to ask", companion)
         self.assertIn("Never end your turn before the report is written", companion)
 
@@ -2094,6 +2094,107 @@ class TestsDuringTheReviewTest(unittest.TestCase):
     def test_the_soul_and_the_docs_say_so(self):
         self.assertIn("`checks-runner`", self.read("agents/review-companion.md"))
         self.assertIn("runs the repository's tests and checks", (PLUGIN_DIR.parent.parent / "README.md").read_text(encoding="utf-8"))
+
+
+class SkillVerdictsTest(unittest.TestCase):
+    def companion(self):
+        return (PLUGIN_DIR / "skills" / "review-companion" / "SKILL.md").read_text(encoding="utf-8")
+
+    def section(self):
+        return self.companion().split("\n### The skills' verdicts\n", 1)[1].split("\n## ", 1)[0]
+
+    def test_the_verdicts_are_recorded_between_the_report_and_the_chat_summary(self):
+        end = self.companion().split("\n## The end\n", 1)[1].split("\n## ", 1)[0]
+        steps = ("write the report as its report template", "Then do what was approved in advance",
+                 'Then record what the report says of each skill, as "The skills\' verdicts" below says.',
+                 "Finally post the chat summary", "\n### The skills' verdicts\n")
+
+        self.assertEqual(sorted(steps, key=end.index), list(steps))
+
+    def test_each_row_of_the_skills_table_is_an_entry_under_its_full_name(self):
+        for text in ("a temporary `.json` file outside the repository", "one entry per row of the report's **Skills applied** table",
+                     "the full name the skill was loaded by, with its plugin", "a committed skill's is its folder's name",
+                     "how many files the row's **Applied to** covers"):
+            self.assertIn(text, self.section())
+
+    def test_a_skill_with_nothing_to_check_keeps_its_row(self):
+        passes = (PLUGIN_DIR / "skills" / "review-passes" / "SKILL.md").read_text(encoding="utf-8")
+        report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
+
+        self.assertIn("A stack skill that covers nothing in the change keeps its row, with \"none\" under Applied to.", passes)
+        self.assertNotIn("say so rather than listing it", passes)
+        self.assertIn('<the files checked against it, or "none">', report)
+
+    def test_the_example_is_a_file_cadre_reads(self):
+        example = json.loads(self.section().split("```json\n", 1)[1].split("```", 1)[0])
+
+        self.assertEqual(list(example), ["skills"])
+        for entry in example["skills"]:
+            broken = entry["verdict"] == "broken"
+            self.assertEqual(list(entry), ["skill", "verdict", "files"] + (["rules"] if broken else []))
+            self.assertRegex(entry["skill"], r"^[a-z-]+:[a-z-]+$")
+            self.assertIn(entry["verdict"], ("followed", "broken", "nothing to apply it to"))
+        self.assertEqual([list(rule) for entry in example["skills"] for rule in entry.get("rules", [])], [["rule", "about"]])
+
+    def test_the_three_verdicts_and_a_broken_rules_name(self):
+        for text in ("| `followed` | the skill's rules apply to the change, and no finding that counts breaks one |",
+                     "| `broken` | a finding that counts breaks one of its rules |",
+                     "| `nothing to apply it to` | the change has nothing the skill covers |",
+                     "`rules`: for `broken` only, and required there: each of this skill's rules that a finding that counts breaks",
+                     "its number as the skill itself writes it, such as `EP-C2` or `#55`, or its heading when the skill doesn't number its rules"):
+            self.assertIn(text, self.section())
+
+    def test_only_a_confirmed_finding_the_change_caused_counts(self):
+        rule = "A finding counts when it is confirmed, isn't a ❓ and isn't marked `existed before this change`."
+
+        self.assertEqual(self.section().count(rule), 1)
+        self.assertLess(self.section().index(rule), self.section().index("| `broken` |"))
+
+    def test_the_pull_requests_milestone_comes_before_the_branchs(self):
+        cases = ("1. Find the milestone. Take the first case that fits:",
+                 "The review covers only a part of the branch, as a commit range does, or a round limited to the commits since the last review: nothing to record",
+                 "The pull request's description, read or pasted, has a `Cadre: <slug>/<n>` line",
+                 "the command is `cadre skills review <slug>/<n> --file <path>`",
+                 "The target is the checked-out branch, or a pull request whose head is that branch: the command is `cadre skills review --file <path>`.",
+                 "Otherwise, nothing to record: the checked-out branch is another change's.",
+                 "\n2. Write a temporary `.json` file", "then run the command from the repository:")
+
+        self.assertEqual(sorted(cases, key=self.section().index), list(cases))
+        self.assertIn("without the app the line may end with", self.section())
+
+    def test_a_new_review_of_the_whole_branch_replaces_its_verdicts(self):
+        self.assertIn("A new review of the whole branch records.", self.section())
+
+    def test_a_tracked_branch_is_recorded_when_cadre_cannot_be_asked(self):
+        self.assertIn("When it got no answer from Cadre about the milestone, as offline, signed out or with several logins, and step 1's third case fits too, run that case's command once.", self.section())
+
+    def test_a_milestone_read_from_a_description_never_reaches_the_shell_unchecked(self):
+        self.assertIn("where `<slug>` is only lowercase letters, digits and dashes and `<n>` only digits", self.section())
+
+    def test_a_refused_file_is_corrected_once(self):
+        for text in ("This step is done when it prints `Recorded the review of …`.",
+                     "When it refuses the file, correct it and run it once more."):
+            self.assertIn(text, self.section())
+
+    def test_without_a_record_the_summary_says_why(self):
+        report = (PLUGIN_DIR / "skills" / "review-report" / "SKILL.md").read_text(encoding="utf-8")
+        summary = report.split("\n## Chat summary\n", 1)[1].split("\n## ", 1)[0]
+        items = ("8. the report path", "9. when the skills' verdicts were not recorded, why, in one line;",
+                 '10. "The decision to merge is yours."', "11. when the change has a GitHub PR")
+
+        self.assertEqual(sorted(items, key=summary.index), list(items))
+        self.assertIn("3. When nothing was recorded, whatever the cause, the chat summary says why, where `review-report` places it.", self.section())
+
+    def test_only_this_file_and_this_command_are_allowed(self):
+        rule = self.companion().split("## What it may do on its own", 1)[1].split("\n## ", 1)[0]
+        done = rule.split("**Done without asking:**", 1)[1].split("\n- ", 1)[0]
+        notes = self.companion().split("## Runtime notes", 1)[1]
+
+        self.assertIn("writing the skills' verdicts to one temporary file outside the repository and recording them with `cadre skills review`", done)
+        self.assertIn("the post approved at the end and `cadre skills review`", notes.split("Use `Bash` only for", 1)[1].split("—", 1)[0])
+        self.assertIn("Use `Write` and `Edit` only for the report, the skills' verdicts file and files approved in advance.", notes)
+        self.assertEqual({command.split("`")[0] for command in self.companion().split("`cadre skills ")[1:]},
+                         {"review", "review --file <path>", "review <slug>/<n> --file <path>"})
 
 
 class SkillsTableTest(unittest.TestCase):

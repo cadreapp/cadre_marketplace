@@ -16,7 +16,7 @@ The session's organization is the one a launch prompt's `Cadre organization: <sl
 Run `cadre version`.
 
 - When the command is missing, download it.
-- When it reports a version below `0.34.1`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, download it.
+- When it reports a version below `0.36.0`, run `cadre upgrade`: it prints `Upgraded cadre from <old> to <new>.` When it fails, download it.
 
 The download:
 
