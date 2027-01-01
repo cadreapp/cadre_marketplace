@@ -38,7 +38,7 @@ A spec or plan tracked in Cadre says so on the line under its title. When you im
 
 - Before the first task you build in this session, on the milestone's branch, run `cadre skills track <slug>/<n>`, with the milestone the line under the title names, as "Track the skills" says.
 - Before building the first task you build in this session, check the design of `<slug>`, the project the line under its title names, as "Check the design" says. The session running the plan checks, not a subagent handed one task.
-- When its pull request is already open without its `Cadre:` line, add that line, as "Changing a pull request" in [code-host.md](code-host.md) says.
+- When its pull request is already open without its `Cadre:` line, add that line, as "Changing a pull request" in [code-host.md](code-host.md) says. When it is from a fork and has that line, but `cadre status <slug> --json` lists it under none of the milestone's steps, link it as "Link a pull request by hand" says.
 - A feature spec names only its project, `<slug>`: its increment `<i>` is milestone `<slug>/<i>`. Start it as "Start a milestone" says, so its plan says it is tracked too.
 
 ## Track the skills
@@ -71,7 +71,7 @@ A pull request from a fork, one opened without the `Cadre:` line, or one opened 
 
 ## The first step with no pull request
 
-Run `cadre status <slug> --json`. Its `milestones` entry whose `number` is `<n>` lists its `steps` in deploy order, each with its `repo`, its `app` (null for a whole-repo step) and the open and merged `pull_requests` that count on it. The first step whose `pull_requests` is empty is the first step with no pull request. Ask the person which step is next when every step already has a pull request, or when they say one isn't linked yet: `cadre status` counts only linked pull requests, and one opened before Cadre was connected to its code host is linked as "Link a pull request by hand" says.
+Run `cadre status <slug> --json`. Its `milestones` entry whose `number` is `<n>` lists its `steps` in deploy order, each with its `repo`, its `app` (null for a whole-repo step) and the open and merged `pull_requests` that count on it. The first step whose `pull_requests` is empty is the first step with no pull request. Ask the person which step is next when every step already has a pull request, or when they say one isn't linked yet: `cadre status` counts only linked pull requests, and one from a fork, or opened before Cadre was connected to its code host, is linked as "Link a pull request by hand" says.
 
 ## When `cadre` refuses
 

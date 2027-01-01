@@ -682,7 +682,7 @@ class SkillTest < Minitest::Test
      "the open and merged `pull_requests` that count on it", "The first step whose `pull_requests` is empty",
      "Ask the person which step is next when every step already has a pull request, or when they say one isn't linked yet",
      "`cadre status` counts only linked pull requests",
-     %q{one opened before Cadre was connected to its code host is linked as "Link a pull request by hand" says}].each { |text| assert_includes first_step, text }
+     %q{and one from a fork, or opened before Cadre was connected to its code host, is linked as "Link a pull request by hand" says}].each { |text| assert_includes first_step, text }
     refute_includes first_step, "When it is unclear"
     ["gh pr list", "<slug>/20", "owner.login"].each { |text| refute_includes milestone, text }
   end
@@ -706,6 +706,7 @@ class SkillTest < Minitest::Test
 
   def test_it_tracks_the_implementation_of_a_spec_or_plan
     ["When its pull request is already open without its `Cadre:` line, add that line,",
+     %q{When it is from a fork and has that line, but `cadre status <slug> --json` lists it under none of the milestone's steps, link it as "Link a pull request by hand" says.},
      "its increment `<i>` is milestone `<slug>/<i>`", "as \"Start a milestone\" says"].each { |text| assert_includes track_section, text }
   end
 
@@ -975,12 +976,7 @@ class SkillTest < Minitest::Test
   # Cadre ignores a fork's line: without this step, the pull request stays on no milestone.
   def test_a_pull_request_from_a_fork_is_linked_once_its_line_is_there
     assert_in_order ["4. Use the tool whose check succeeds.", "5. Otherwise the person makes the change.", "and stop until they say it is done:",
-                     %q{6. On a fork, once the pull request is open with a `Cadre:` line, or gets one, by you or by the person, link it to the milestone and the app that line names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.}], changing
-  end
-
-  def test_the_pr_standard_sends_a_fork_to_the_link
-    assert_includes File.read(File.join(PLUGIN, "skills", "pr-description", "SKILL.md"), encoding: "UTF-8"),
-                    %q{and a PR without it shows as not linked. A PR from a fork keeps the line and is linked once open, as step 6 of "Changing a pull request" in [code-host.md](../cadre/code-host.md) says.}
+                     %q{6. When the change opened a pull request from a fork with a `Cadre:` line, or added that line to one, by you or by the person, link it to the milestone and the app the added line names, as "Link a pull request by hand" in [milestone.md](milestone.md) says: Cadre follows the line only on a pull request from a branch of the repo itself.}], changing
   end
 
   def test_the_person_hears_why_the_change_is_theirs
@@ -1789,6 +1785,10 @@ class PrDescriptionTest < Minitest::Test
      "A spec that names only its project `<slug>` maps its increment to a milestone as \"Track a milestone's implementation\" in the `cadre:cadre` skill says.",
      "A PR that Cadre does not track has no such line."].each { |text| assert_includes cadre_line, text }
     ["Follow the `cadre:cadre` skill", "milestone `<slug>/<i>`"].each { |text| refute_includes cadre_line, text }
+  end
+
+  def test_a_pull_request_from_a_fork_keeps_the_line_and_is_linked_once_open
+    assert_includes part(7), %q{and a PR without it shows as not linked. A PR from a fork keeps the line, which Cadre ignores there: once it is open, link it as step 6 of "Changing a pull request" in [code-host.md](../cadre/code-host.md) says.}
   end
 
   def test_what_it_does_opens_on_a_story
